@@ -57,7 +57,7 @@ export async function deleteWarehouseRackSafely(rack) {
 
 /**
  * Soft-deletes a product only after verifying it is not referenced by active
- * production orders, batch records, recipes, yields, fill checks, or rework.
+ * production orders, batch records, yields, fill checks, or rework.
  */
 export async function archiveProductSafely(product, deletedBy = "Admin") {
   if (!product?.id) return;
@@ -74,38 +74,6 @@ export async function archiveProductSafely(product, deletedBy = "Admin") {
     supabase.from("finished_goods_inventory").update({ deleted: true, updated_at: now }).eq("product_id", product.id),
   ]);
   await productService.softDeleteProduct(product.id, deletedBy);
-}
-
-/**
- * Archives a recipe and clears stale recipe_id references on any products
- * pointing to it so Product Master / Insert Data do not hold broken links.
- */
-export async function archiveRecipeSafely(recipeIdOrIds, recipeName = "") {
-  const ids = (Array.isArray(recipeIdOrIds) ? recipeIdOrIds : [recipeIdOrIds]).filter(Boolean);
-  if (!ids.length) return;
-  const now = new Date().toISOString();
-
-  const { error: unlinkErr } = await supabase
-    .from("products")
-    .update({ recipe_id: null, recipe_name: "", updated_at: now })
-    .in("recipe_id", ids);
-  if (unlinkErr) {
-    throw new Error(`Failed to unlink products from recipe: ${unlinkErr.message}`);
-  }
-  if (recipeName) {
-    await supabase
-      .from("products")
-      .update({ recipe_id: null, recipe_name: "", updated_at: now })
-      .ilike("recipe_name", recipeName);
-  }
-
-  const { error } = await supabase
-    .from("recipes")
-    .update({ deleted: true, updated_at: now })
-    .in("id", ids);
-  if (error) {
-    throw new Error(error.message);
-  }
 }
 
 /**

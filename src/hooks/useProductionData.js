@@ -1,15 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
-import { loadMachines, loadPackagingItems, loadProducts, loadRecipes } from "@/lib/planning";
+import { loadMachines, loadPackagingItems, loadProducts } from "@/lib/planning";
 import { loadOrders, loadProductionSettings, loadReceipts } from "@/lib/production";
 
 // Everything the production pages need in one load: orders plus the Product
-// Master, Machines, recipes, packaging stock and warehouse receipts they link to.
+// Master, Machines, packaging stock and warehouse receipts they link to.
 export default function useProductionData() {
   const [data, setData] = useState({
     orders: [],
     products: [],
     machines: [],
-    recipes: [],
     packagingItems: [],
     receipts: [],
     settings: { id: "", batch_pattern: "", default_cph: 300 },
@@ -17,11 +16,10 @@ export default function useProductionData() {
   const [loading, setLoading] = useState(true);
 
   const reload = useCallback(async () => {
-    const [orders, products, rawMachines, recipes, packagingItems, receipts, settings] = await Promise.all([
+    const [orders, products, rawMachines, packagingItems, receipts, settings] = await Promise.all([
       loadOrders(),
       loadProducts(),
       loadMachines(),
-      loadRecipes(),
       loadPackagingItems(),
       loadReceipts(),
       loadProductionSettings(),
@@ -56,7 +54,7 @@ export default function useProductionData() {
       }
     });
     const machines = Array.from(machineMap.values()).sort((a, b) => String(a.name).localeCompare(String(b.name)));
-    setData({ orders, products, machines, recipes, packagingItems, receipts, settings });
+    setData({ orders, products, machines, packagingItems, receipts, settings });
     setLoading(false);
   }, []);
 

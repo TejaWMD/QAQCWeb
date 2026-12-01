@@ -4,7 +4,6 @@
 import { base44 } from "@/api/base44Client";
 import { actingUserName } from "@/lib/permissions";
 import { num } from "@/lib/planning";
-import { activeRecipeFor } from "@/lib/recipeMaster";
 import { loadReceipts, localDateStr } from "@/lib/production";
 import { todayStr } from "@/lib/warehouse";
 
@@ -44,10 +43,6 @@ export const loadMovements = async () => {
 
 export { loadReceipts as loadLotReceipts };
 
-// The recipe is shared by every product with the same recipe name, so the lookup
-// goes through the product's recipe link (product id accepted as well).
-export const productRecipe = (recipes, product) => activeRecipeFor(recipes, product);
-
 // ---- downtime --------------------------------------------------------------
 const stampOn = (dateStr, timeStr) => {
   const [y, m, d] = (dateStr || "").split("-").map(Number);
@@ -81,29 +76,49 @@ export const downtimeInBatchWindow = ({ record, order, downtimes = [] }) => {
 };
 
 // ---- lots ------------------------------------------------------------------
-export const ingredientLotsForBatch = ({ recipe, receipts = [] }) =>
-  (recipe?.ingredients || []).map((ing) => {
-    const code = upper(ing.item_code);
+export const ingredientLotsForBatch = ({ record, movements = [], receipts = [] }) => {
+  if (!record) return [];
+  const orderNo = upper(record?.order_number);
+  const batchNo = upper(record?.batch_number);
+  const machine = upper(record?.machine);
+  const date = String(record?.production_date || "").slice(0, 10);
+
+  const rawMoves = (movements || []).filter((m) => {
+    const kind = (m.type || "").toLowerCase();
+    const isIssue = kind === "use" || (m.source || "").toLowerCase() === "goods issued";
+    if (!isIssue || upper(m.category) !== "RAW MATERIAL") return false;
+    if (batchNo && upper(m.batch_number) === batchNo) return true;
+    if (orderNo && upper(m.production_order) === orderNo) return true;
+    return !!machine && upper(m.production_line) === machine && String(m.movement_date || "").slice(0, 10) === date;
+  });
+
+  const byCode = new Map();
+  rawMoves.forEach((m) => {
+    const code = upper(m.item_code);
+    if (!code || byCode.has(code)) return;
     const lots = (receipts || [])
       .filter((r) => upper(r.item_code) === code)
       .map((r) => ({
         lot: r.batch_number || "—",
         supplier: r.supplier || "",
         quantity: num(r.quantity),
-        unit: r.unit || ing.unit || "",
+        unit: r.unit || m.unit || "",
         expiry_date: r.expiry_date || "",
         date_received: r.date_received || "",
         rack_location: r.rack_location || "",
       }))
       .sort((a, b) => (b.date_received || "").localeCompare(a.date_received || ""));
-    return {
-      code: ing.item_code || "",
-      name: ing.material_name || ing.item_code || "Material",
-      unit: ing.unit || "",
-      perBatch: num(ing.quantity_per_batch),
+    byCode.set(code, {
+      code: m.item_code || "",
+      name: m.item_name || m.item_code || "Material",
+      unit: m.unit || "",
+      perBatch: num(m.quantity),
       lots,
-    };
+    });
   });
+
+  return Array.from(byCode.values());
+};
 
 export const packagingIssuedForBatch = ({ record, movements = [] }) => {
   const orderNo = upper(record?.order_number);
@@ -143,12 +158,10 @@ export const packagingIssuedForBatch = ({ record, movements = [] }) => {
   return Array.from(grouped.values()).sort((a, b) => (a.code || "").localeCompare(b.code || ""));
 };
 
-// Forward trace: which finished batches consumed a supplier lot (ingredient lots
-// from goods receipts, packaging lots from stock movements).
-export const batchesUsingLot = ({ lot, records = [], recipes = [], receipts = [], movements = [] }) => {
+// Forward trace: which finished batches consumed a supplier lot (material/packaging lots from stock movements).
+export const batchesUsingLot = ({ lot, records = [], movements = [] }) => {
   const target = upper(lot);
   if (!target) return [];
-  const codes = new Set((receipts || []).filter((r) => upper(r.batch_number) === target).map((r) => upper(r.item_code)));
   const orderNumbers = new Set(
     (movements || []).filter((m) => upper(m.batch_number) === target).map((m) => upper(m.production_order)).filter(Boolean)
   );
@@ -156,12 +169,7 @@ export const batchesUsingLot = ({ lot, records = [], recipes = [], receipts = []
   return (records || [])
     .map((record) => {
       const reasons = [];
-      if (codes.size) {
-        const recipe = productRecipe(recipes, record.product_id);
-        const used = (recipe?.ingredients || []).find((ing) => codes.has(upper(ing.item_code)));
-        if (used) reasons.push(`Ingredient: ${used.material_name || used.item_code}`);
-      }
-      if (orderNumbers.size && orderNumbers.has(upper(record.order_number))) reasons.push("Packaging issued to this order");
+      if (orderNumbers.size && orderNumbers.has(upper(record.order_number))) reasons.push("Material / packaging issued to this order");
       return reasons.length ? { record, via: reasons.join(" · ") } : null;
     })
     .filter(Boolean)

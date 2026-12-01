@@ -10,14 +10,13 @@ import DatasheetFields from "@/components/productmaster/DatasheetFields";
 import PackagingPerCartonEditor from "@/components/planning/PackagingPerCartonEditor";
 import Field from "@/components/planning/Field";
 import {
-  auditFieldChanges, barcodeKey, blankProduct, itemCodeKey, logProductAudit, productPayload, productToForm,
+  auditFieldChanges, blankProduct, itemCodeKey, logProductAudit, productPayload, productToForm,
 } from "@/lib/productMaster";
-import { ensureRecipeLinks } from "@/lib/recipeMaster";
 import { dialogClass, primaryButton, subtleButton, inputClass, labelClass } from "@/components/planning/styles";
 
 // Add or edit one product on the master datasheet.
 export default function ProductDatasheetDialog({
-  open, onClose, product, products = [], machines = [], brands = [], customers = [], recipes = [], packagingItems = [], onSaved,
+  open, onClose, product, products = [], machines = [], brands = [], customers = [], packagingItems = [], onSaved,
 }) {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -42,21 +41,13 @@ export default function ProductDatasheetDialog({
       setError(`Item Code ${payload.product_code} is already used by another product.`);
       return;
     }
-    const scanned = [payload.barcode, payload.carton_barcode].filter(Boolean).map(barcodeKey);
-    const clash = others.find((row) =>
-      [row.barcode, row.carton_barcode, ...(row.carton_skus || []).map((sku) => sku.barcode)]
-        .filter(Boolean)
-        .some((code) => scanned.includes(barcodeKey(code)))
-    );
-    if (clash) { setError(`That barcode is already used by ${clash.product_code} · ${clash.product_name}.`); return; }
 
     setSaving(true);
     try {
-      const saved = product
-        ? await productService.updateProduct(product.id, payload)
-        : await productService.createProduct(payload);
-      if (payload.recipe_name) {
-        await ensureRecipeLinks({ products: [{ ...payload, id: saved.id }], recipes, user });
+      if (product) {
+        await productService.updateProduct(product.id, payload);
+      } else {
+        await productService.createProduct(payload);
       }
       if (product) {
         await auditFieldChanges({ user, recordId: payload.product_code, before: product, after: payload });
@@ -66,7 +57,7 @@ export default function ProductDatasheetDialog({
           details: `${payload.product_code} added to the master`, newValue: payload.product_name,
         });
       }
-      toast({ title: product ? "Product updated" : "Product added", description: `${payload.product_code} · ${payload.product_name}` });
+      toast({ title: product ? "Product updated" : "Product added", description: `${payload.product_code} · ${payload.display_name || payload.product_name}` });
       onSaved?.();
     } catch (e) {
       setError(e?.message || "Could not save this product.");
@@ -88,7 +79,6 @@ export default function ProductDatasheetDialog({
           brands={brands}
           customers={customers}
           machines={machines}
-          recipeNames={[...new Set(recipes.map((row) => row.recipe_name).filter(Boolean))]}
         />
 
         <div className="space-y-2">

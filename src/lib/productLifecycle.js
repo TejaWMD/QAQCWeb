@@ -8,7 +8,6 @@ import { logProductAudit, productStatus, statusPayload } from "@/lib/productMast
 const REFERENCING = [
   ["ProductionOrder", "production order(s)"],
   ["BatchRecord", "batch record(s)"],
-  ["Recipe", "recipe(s)"],
   ["BatchYield", "batch yield(s)"],
   ["FillCheck", "fill check(s)"],
   ["ReworkRecord", "rework record(s)"],

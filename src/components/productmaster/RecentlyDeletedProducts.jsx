@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { RotateCcw } from "lucide-react";
 import { restoreProduct } from "@/lib/productLifecycle";
+import { productDisplayName } from "@/lib/productMaster";
 import { subtleButton, panelClass } from "@/components/planning/styles";
 import { useToast } from "@/components/ui/use-toast";
 
@@ -35,6 +36,7 @@ export default function RecentlyDeletedProducts({ products = [], user, onReload 
         <thead>
           <tr className="text-[10px] uppercase tracking-widest text-[#64748B] border-b border-[#E2E8F0]">
             <th className="text-left font-semibold px-3 py-2">Item Code</th>
+            <th className="text-left font-semibold px-3 py-2">Product Name</th>
             <th className="text-left font-semibold px-3 py-2">Carton Description</th>
             <th className="text-left font-semibold px-3 py-2">Brand</th>
             <th className="text-left font-semibold px-3 py-2">Deleted by</th>
@@ -44,11 +46,12 @@ export default function RecentlyDeletedProducts({ products = [], user, onReload 
         </thead>
         <tbody>
           {products.length === 0 ? (
-            <tr><td colSpan={6} className="px-3 py-8 text-center text-[#64748B]">Nothing in Recently Deleted.</td></tr>
+            <tr><td colSpan={7} className="px-3 py-8 text-center text-[#64748B]">Nothing in Recently Deleted.</td></tr>
           ) : products.map((p) => (
             <tr key={p.id} className="border-b border-[#E2E8F0]">
               <td className="px-3 py-2 text-[#0F294A] font-semibold whitespace-nowrap">{p.product_code}</td>
-              <td className="px-3 py-2 text-[#64748B] max-w-[280px] truncate" title={p.product_name}>{p.product_name}</td>
+              <td className="px-3 py-2 text-[#0F294A] max-w-[220px] truncate" title={productDisplayName(p)}>{productDisplayName(p) || "—"}</td>
+              <td className="px-3 py-2 text-[#64748B] max-w-[260px] truncate" title={p.product_name}>{p.product_name}</td>
               <td className="px-3 py-2 text-[#64748B]">{p.brand || "—"}</td>
               <td className="px-3 py-2 text-[#64748B]">{p.deleted_by || "—"}</td>
               <td className="px-3 py-2 text-[#64748B] whitespace-nowrap">{when(p.deleted_at || p.deleted_date)}</td>

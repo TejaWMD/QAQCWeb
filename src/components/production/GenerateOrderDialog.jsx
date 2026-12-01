@@ -8,7 +8,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Loader2, Plus, Trash2, Clock, ListOrdered, Flame, Save } from "lucide-react";
 import { todayStr } from "@/lib/warehouse";
 import { num } from "@/lib/planning";
-import { recipeOf } from "@/lib/productLinks";
+import { productDisplayName } from "@/lib/productMaster";
 import {
   addMinutes, batchCount, buildBatchCodes, capacityOf, fmtDateTime, fmtQty,
   fromLocalInput, logProductionAudit, nextOrderNumber, runMinutes, suggestedMachine,
@@ -43,7 +43,6 @@ export default function GenerateOrderDialog({
   onSaved,
   products = [],
   machines = [],
-  recipes = [],
   orders = [],
   settings,
   user,
@@ -68,7 +67,7 @@ export default function GenerateOrderDialog({
       .map((p) => ({
         value: p.id,
         label: [p.product_name, p.product_code].filter(Boolean).join(" · "),
-        sublabel: p.recipe_name || p.brand || undefined,
+        sublabel: productDisplayName(p) || p.brand || undefined,
       }));
   }, [products]);
 
@@ -107,7 +106,6 @@ export default function GenerateOrderDialog({
       const cartons = num(row.cartons);
       if (!product) return { ...row, valid: false, cartons, product: null };
 
-      const recipe = recipeOf(recipes, product);
       const machine = suggestedMachine(product, machines) || machines[0] || null;
       const cph = capacityOf(machine, settings);
 
@@ -117,10 +115,7 @@ export default function GenerateOrderDialog({
         0;
       const requiredKg = Number((cartons * netFillingPerCarton).toFixed(1));
 
-      const batchYieldKg =
-        num(recipe?.batch_output_kg) ||
-        num(recipe?.expected_output_kg) ||
-        num(product.batch_output_kg);
+      const batchYieldKg = num(product.batch_output_kg);
       const cartonsPerBatch =
         num(product.cartons_per_batch) ||
         num(product.standard_batch_cartons);
@@ -135,8 +130,6 @@ export default function GenerateOrderDialog({
       }
 
       const unitCookHr =
-        num(recipe?.cooking_time_hr) ||
-        num(recipe?.cooking_time_hours) ||
         num(product.cooking_time_hr) ||
         (num(product.cooking_time_min) ? num(product.cooking_time_min) / 60 : 0);
 
@@ -144,7 +137,7 @@ export default function GenerateOrderDialog({
         ? Number((unitCookHr * batches).toFixed(1))
         : Number(((runMinutes(cartons, cph) || 60) / 60).toFixed(1));
 
-      const recipeName = recipe?.recipe_name || product.recipe_name || "—";
+      const displayName = productDisplayName(product) || "—";
       const incomplete = !(netFillingPerCarton > 0) && !(unitCookHr > 0);
 
       return {
@@ -152,8 +145,7 @@ export default function GenerateOrderDialog({
         valid: cartons > 0,
         incomplete,
         product,
-        recipe,
-        recipeName,
+        displayName,
         machine,
         cph,
         cartons,
@@ -162,7 +154,7 @@ export default function GenerateOrderDialog({
         requiredKg,
       };
     });
-  }, [items, products, recipes, machines, settings]);
+  }, [items, products, machines, settings]);
 
   // Sorted: manually-marked Critical first, then longest cooking time first (auto-assigning High / Medium / Low).
   const sequence = useMemo(() => {
@@ -416,7 +408,7 @@ export default function GenerateOrderDialog({
                   <th className="text-left font-semibold px-4 py-2.5 w-10">#</th>
                   <th className="text-left font-semibold px-4 py-2.5">Item Description</th>
                   <th className="text-left font-semibold px-4 py-2.5">Item Code</th>
-                  <th className="text-left font-semibold px-4 py-2.5">Recipe</th>
+                  <th className="text-left font-semibold px-4 py-2.5">Product Name</th>
                   <th className="text-right font-semibold px-4 py-2.5">Cartons</th>
                   <th className="text-right font-semibold px-4 py-2.5">Required KG</th>
                   <th className="text-right font-semibold px-4 py-2.5">Batches</th>
@@ -444,7 +436,7 @@ export default function GenerateOrderDialog({
                           )}
                         </td>
                         <td className="px-4 py-3 font-mono text-[11px] text-[#64748B]">{row.product.product_code || "—"}</td>
-                        <td className="px-4 py-3 text-[#64748B]">{row.recipeName}</td>
+                        <td className="px-4 py-3 text-[#64748B]">{row.displayName}</td>
                         <td className="px-4 py-3 text-right font-medium text-[#0F294A]">{fmtQty(row.cartons)}</td>
                         <td className="px-4 py-3 text-right font-semibold text-[#1D4ED8]">
                           {row.requiredKg > 0 ? row.requiredKg.toLocaleString() : "—"}

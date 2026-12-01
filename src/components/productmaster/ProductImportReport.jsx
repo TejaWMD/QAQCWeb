@@ -1,5 +1,5 @@
 import React from "react";
-import { CheckCircle2, XCircle, AlertTriangle, BookOpen } from "lucide-react";
+import { CheckCircle2, XCircle, AlertTriangle } from "lucide-react";
 import { panelClass, labelClass } from "@/components/planning/styles";
 
 const Stat = ({ label, value, tone }) => (
@@ -12,7 +12,7 @@ const Stat = ({ label, value, tone }) => (
 // The import report shown once the rows have been saved.
 export default function ProductImportReport({ report }) {
   if (!report) return null;
-  const { fileName, entries = [], created = 0, updated = 0, errors = 0, warnings = 0, recipes = [] } = report;
+  const { fileName, entries = [], created = 0, updated = 0, errors = 0, warnings = 0 } = report;
   const errorRows = entries.filter((entry) => entry.action === "error");
   const warnRows = entries.filter((entry) => entry.action !== "error" && entry.warnings.length);
   const imported = entries.filter((entry) => entry.action !== "error");
@@ -29,11 +29,6 @@ export default function ProductImportReport({ report }) {
         <Stat label="Updated" value={updated} tone="text-[#1D4ED8]" />
         <Stat label="Warnings" value={warnings} tone="text-amber-700" />
         <Stat label="Errors" value={errors} tone="text-rose-600" />
-      </div>
-
-      <div className={`${panelClass} p-3 space-y-1`}>
-        <p className={`${labelClass} flex items-center gap-1.5`}><BookOpen className="w-3.5 h-3.5 text-[#1D4ED8]" /> Recipes created ({recipes.length})</p>
-        <p className="text-xs text-[#64748B]">{recipes.length ? recipes.join(" · ") : "No new recipe was needed — every recipe already existed."}</p>
       </div>
 
       {warnRows.length > 0 && (
@@ -60,6 +55,7 @@ export default function ProductImportReport({ report }) {
             <tr className="text-[10px] uppercase tracking-widest text-[#64748B] border-b border-[#E2E8F0]">
               <th className="text-left font-semibold px-2 py-2">Row</th>
               <th className="text-left font-semibold px-2 py-2">Item Code</th>
+              <th className="text-left font-semibold px-2 py-2">Product Name</th>
               <th className="text-left font-semibold px-2 py-2">Carton Description</th>
               <th className="text-right font-semibold px-2 py-2">Net Fill</th>
               <th className="text-right font-semibold px-2 py-2">Ctn/Batch</th>
@@ -71,7 +67,8 @@ export default function ProductImportReport({ report }) {
               <tr key={entry.row} className="border-b border-[#E2E8F0]">
                 <td className="px-2 py-1.5 text-[#64748B]">{entry.row}</td>
                 <td className="px-2 py-1.5 text-[#0F294A] whitespace-nowrap">{entry.record.product_code}</td>
-                <td className="px-2 py-1.5 text-[#64748B] max-w-[280px] truncate" title={entry.record.product_name}>{entry.record.product_name}</td>
+                <td className="px-2 py-1.5 text-[#0F294A] max-w-[220px] truncate" title={entry.record.display_name}>{entry.record.display_name || "—"}</td>
+                <td className="px-2 py-1.5 text-[#64748B] max-w-[240px] truncate" title={entry.record.product_name}>{entry.record.product_name}</td>
                 <td className="px-2 py-1.5 text-right text-[#1D4ED8]">{entry.record.net_filling_kg}</td>
                 <td className="px-2 py-1.5 text-right text-[#1D4ED8]">{entry.record.cartons_per_batch}</td>
                 <td className="px-2 py-1.5 text-emerald-700">{entry.action === "create" ? "created" : "updated"}</td>

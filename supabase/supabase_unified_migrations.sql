@@ -149,7 +149,7 @@ CREATE TABLE IF NOT EXISTS public.product_logs (
   deleted BOOLEAN DEFAULT FALSE
 );
 ALTER TABLE public.product_logs ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Allow authenticated product_logs" ON public.product_logs FOR ALL TO authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "Allow authenticated product_logs" ON public.product_logs FOR ALL USING (true) WITH CHECK (true);
 
 CREATE TABLE IF NOT EXISTS public.batch_logs (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
@@ -163,7 +163,7 @@ CREATE TABLE IF NOT EXISTS public.batch_logs (
   deleted BOOLEAN DEFAULT FALSE
 );
 ALTER TABLE public.batch_logs ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Allow authenticated batch_logs" ON public.batch_logs FOR ALL TO authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "Allow authenticated batch_logs" ON public.batch_logs FOR ALL USING (true) WITH CHECK (true);
 
 -- 3. Demand Planning, Finished Goods Inventory & Scheduling (from wmg-smart-plan)
 CREATE TABLE IF NOT EXISTS public.sales_planning (
@@ -185,7 +185,7 @@ CREATE TABLE IF NOT EXISTS public.sales_planning (
   deleted BOOLEAN DEFAULT FALSE
 );
 ALTER TABLE public.sales_planning ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Allow authenticated sales_planning" ON public.sales_planning FOR ALL TO authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "Allow authenticated sales_planning" ON public.sales_planning FOR ALL USING (true) WITH CHECK (true);
 
 CREATE TABLE IF NOT EXISTS public.finished_goods_inventory (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
@@ -203,7 +203,7 @@ CREATE TABLE IF NOT EXISTS public.finished_goods_inventory (
   deleted BOOLEAN DEFAULT FALSE
 );
 ALTER TABLE public.finished_goods_inventory ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Allow authenticated finished_goods_inventory" ON public.finished_goods_inventory FOR ALL TO authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "Allow authenticated finished_goods_inventory" ON public.finished_goods_inventory FOR ALL USING (true) WITH CHECK (true);
 
 CREATE TABLE IF NOT EXISTS public.production_schedules (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
@@ -230,7 +230,7 @@ CREATE TABLE IF NOT EXISTS public.production_schedules (
   deleted BOOLEAN DEFAULT FALSE
 );
 ALTER TABLE public.production_schedules ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Allow authenticated production_schedules" ON public.production_schedules FOR ALL TO authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "Allow authenticated production_schedules" ON public.production_schedules FOR ALL USING (true) WITH CHECK (true);
 
 -- 4. Procurement: Suppliers, Purchase Requests & Purchase Orders (from wmg-smart-plan)
 CREATE TABLE IF NOT EXISTS public.suppliers (
@@ -249,7 +249,7 @@ CREATE TABLE IF NOT EXISTS public.suppliers (
   deleted BOOLEAN DEFAULT FALSE
 );
 ALTER TABLE public.suppliers ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Allow authenticated suppliers" ON public.suppliers FOR ALL TO authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "Allow authenticated suppliers" ON public.suppliers FOR ALL USING (true) WITH CHECK (true);
 
 CREATE TABLE IF NOT EXISTS public.purchase_requests (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
@@ -271,7 +271,7 @@ CREATE TABLE IF NOT EXISTS public.purchase_requests (
   deleted BOOLEAN DEFAULT FALSE
 );
 ALTER TABLE public.purchase_requests ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Allow authenticated purchase_requests" ON public.purchase_requests FOR ALL TO authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "Allow authenticated purchase_requests" ON public.purchase_requests FOR ALL USING (true) WITH CHECK (true);
 
 CREATE TABLE IF NOT EXISTS public.purchase_orders (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
@@ -293,7 +293,7 @@ CREATE TABLE IF NOT EXISTS public.purchase_orders (
   deleted BOOLEAN DEFAULT FALSE
 );
 ALTER TABLE public.purchase_orders ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Allow authenticated purchase_orders" ON public.purchase_orders FOR ALL TO authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "Allow authenticated purchase_orders" ON public.purchase_orders FOR ALL USING (true) WITH CHECK (true);
 
 -- 5. Finished Goods Warehouse & Rack WMS (from wmd-warehouse-tracker)
 CREATE TABLE IF NOT EXISTS public.rack_lines (
@@ -305,7 +305,7 @@ CREATE TABLE IF NOT EXISTS public.rack_lines (
   deleted BOOLEAN DEFAULT FALSE
 );
 ALTER TABLE public.rack_lines ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Allow authenticated rack_lines" ON public.rack_lines FOR ALL TO authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "Allow authenticated rack_lines" ON public.rack_lines FOR ALL USING (true) WITH CHECK (true);
 
 CREATE TABLE IF NOT EXISTS public.staging_areas (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
@@ -315,7 +315,7 @@ CREATE TABLE IF NOT EXISTS public.staging_areas (
   deleted BOOLEAN DEFAULT FALSE
 );
 ALTER TABLE public.staging_areas ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Allow authenticated staging_areas" ON public.staging_areas FOR ALL TO authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "Allow authenticated staging_areas" ON public.staging_areas FOR ALL USING (true) WITH CHECK (true);
 
 CREATE TABLE IF NOT EXISTS public.wms_stock_items (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
@@ -347,7 +347,7 @@ CREATE TABLE IF NOT EXISTS public.wms_stock_items (
   deleted BOOLEAN DEFAULT FALSE
 );
 ALTER TABLE public.wms_stock_items ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Allow authenticated wms_stock_items" ON public.wms_stock_items FOR ALL TO authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "Allow authenticated wms_stock_items" ON public.wms_stock_items FOR ALL USING (true) WITH CHECK (true);
 
 CREATE TABLE IF NOT EXISTS public.wms_stock_in_logs (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
@@ -371,7 +371,7 @@ CREATE TABLE IF NOT EXISTS public.wms_stock_in_logs (
   deleted BOOLEAN DEFAULT FALSE
 );
 ALTER TABLE public.wms_stock_in_logs ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Allow authenticated wms_stock_in_logs" ON public.wms_stock_in_logs FOR ALL TO authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "Allow authenticated wms_stock_in_logs" ON public.wms_stock_in_logs FOR ALL USING (true) WITH CHECK (true);
 
 CREATE TABLE IF NOT EXISTS public.pl_outs (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
@@ -384,7 +384,7 @@ CREATE TABLE IF NOT EXISTS public.pl_outs (
   deleted BOOLEAN DEFAULT FALSE
 );
 ALTER TABLE public.pl_outs ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Allow authenticated pl_outs" ON public.pl_outs FOR ALL TO authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "Allow authenticated pl_outs" ON public.pl_outs FOR ALL USING (true) WITH CHECK (true);
 
 CREATE TABLE IF NOT EXISTS public.pl_out_items (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
@@ -403,7 +403,7 @@ CREATE TABLE IF NOT EXISTS public.pl_out_items (
   deleted BOOLEAN DEFAULT FALSE
 );
 ALTER TABLE public.pl_out_items ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Allow authenticated pl_out_items" ON public.pl_out_items FOR ALL TO authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "Allow authenticated pl_out_items" ON public.pl_out_items FOR ALL USING (true) WITH CHECK (true);
 
 CREATE TABLE IF NOT EXISTS public.stock_takes (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
@@ -416,7 +416,7 @@ CREATE TABLE IF NOT EXISTS public.stock_takes (
   deleted BOOLEAN DEFAULT FALSE
 );
 ALTER TABLE public.stock_takes ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Allow authenticated stock_takes" ON public.stock_takes FOR ALL TO authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "Allow authenticated stock_takes" ON public.stock_takes FOR ALL USING (true) WITH CHECK (true);
 
 CREATE TABLE IF NOT EXISTS public.stock_take_items (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
@@ -432,7 +432,7 @@ CREATE TABLE IF NOT EXISTS public.stock_take_items (
   deleted BOOLEAN DEFAULT FALSE
 );
 ALTER TABLE public.stock_take_items ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Allow authenticated stock_take_items" ON public.stock_take_items FOR ALL TO authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "Allow authenticated stock_take_items" ON public.stock_take_items FOR ALL USING (true) WITH CHECK (true);
 
 CREATE TABLE IF NOT EXISTS public.customer_orders (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
@@ -449,7 +449,7 @@ CREATE TABLE IF NOT EXISTS public.customer_orders (
   deleted BOOLEAN DEFAULT FALSE
 );
 ALTER TABLE public.customer_orders ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Allow authenticated customer_orders" ON public.customer_orders FOR ALL TO authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "Allow authenticated customer_orders" ON public.customer_orders FOR ALL USING (true) WITH CHECK (true);
 
 CREATE TABLE IF NOT EXISTS public.shipping_transfers (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
@@ -467,7 +467,7 @@ CREATE TABLE IF NOT EXISTS public.shipping_transfers (
   deleted BOOLEAN DEFAULT FALSE
 );
 ALTER TABLE public.shipping_transfers ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Allow authenticated shipping_transfers" ON public.shipping_transfers FOR ALL TO authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "Allow authenticated shipping_transfers" ON public.shipping_transfers FOR ALL USING (true) WITH CHECK (true);
 
 -- 6. Performance Indexes
 CREATE INDEX IF NOT EXISTS idx_products_code ON public.products(product_code);

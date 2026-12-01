@@ -9,14 +9,14 @@ import { useAuth } from "@/lib/AuthContext";
 import { useToast } from "@/components/ui/use-toast";
 import { base44 } from "@/api/base44Client";
 import { actingUserName } from "@/lib/permissions";
-import { activeRecipe, num } from "@/lib/planning";
+import { num } from "@/lib/planning";
 import { SHIFTS, fmtKg, fmtPct, issuedIngredientsForBatch, logYieldAudit, outputKgFor, yieldPctFor, yieldVariance } from "@/lib/yieldLoss";
 
 const round2 = (v) => Math.round(num(v) * 100) / 100;
 
 // Ingredient yield for one batch: the input kg comes from the goods issued to the
 // batch, the output from the batch cartons and the product net weight.
-export default function BatchYieldDialog({ open, onClose, settings, records = [], products = [], recipes = [], orders = [], movements = [], yields = [], onSaved }) {
+export default function BatchYieldDialog({ open, onClose, settings, records = [], products = [], orders = [], movements = [], yields = [], onSaved }) {
   const { user } = useAuth();
   const { toast } = useToast();
   const [batchId, setBatchId] = useState("");
@@ -35,14 +35,13 @@ export default function BatchYieldDialog({ open, onClose, settings, records = []
 
   const record = records.find((r) => r.id === batchId) || null;
   const product = products.find((p) => p.id === record?.product_id) || null;
-  const recipe = product ? activeRecipe(recipes, product.id) : null;
   const order = record
     ? orders.find((o) => (record.order_id && o.id === record.order_id) || (o.batch_codes || []).includes(record.batch_number)) || null
     : null;
-  const auto = issuedIngredientsForBatch({ record, order, recipe, movements });
+  const auto = issuedIngredientsForBatch({ record, order, movements });
   const outputKg = outputKgFor({ cartons: record?.quantity_cartons, cartonSize: product?.carton_size, netWeightG: product?.target_net_weight_g });
   const yieldNow = yieldPctFor(outputKg, inputKg);
-  const variance = yieldVariance({ yieldPct: yieldNow, standardPct: num(recipe?.standard_yield_pct), tolerancePct: settings.yield_tolerance_pct });
+  const variance = yieldVariance({ yieldPct: yieldNow, standardPct: 0, tolerancePct: settings.yield_tolerance_pct });
   const overridden = touched && Math.abs(num(inputKg) - round2(auto.kg)) > 0.01;
 
   useEffect(() => {
@@ -60,12 +59,10 @@ export default function BatchYieldDialog({ open, onClose, settings, records = []
     setBatchId(id);
     setTouched(false);
     const picked = records.find((r) => r.id === id) || null;
-    const pickedProduct = products.find((p) => p.id === picked?.product_id) || null;
-    const pickedRecipe = pickedProduct ? activeRecipe(recipes, pickedProduct.id) : null;
     const pickedOrder = picked
       ? orders.find((o) => (picked.order_id && o.id === picked.order_id) || (o.batch_codes || []).includes(picked.batch_number)) || null
       : null;
-    const calc = issuedIngredientsForBatch({ record: picked, order: pickedOrder, recipe: pickedRecipe, movements });
+    const calc = issuedIngredientsForBatch({ record: picked, order: pickedOrder, movements });
     setInputKg(calc.kg ? String(round2(calc.kg)) : "");
   };
 
@@ -97,7 +94,7 @@ export default function BatchYieldDialog({ open, onClose, settings, records = []
         issued_lines: auto.lineCount,
         override_reason: overridden ? reason.trim() : "",
         yield_pct: Math.round(yieldNow * 10) / 10,
-        standard_yield_pct: num(recipe?.standard_yield_pct),
+        standard_yield_pct: 0,
         tolerance_pct: num(settings.yield_tolerance_pct),
         variance_pct: variance.variance_pct,
         within_tolerance: variance.within_tolerance,
@@ -177,8 +174,8 @@ export default function BatchYieldDialog({ open, onClose, settings, records = []
         {record && (
           <div className={`${panelClass} p-3 grid grid-cols-2 sm:grid-cols-4 gap-2`}>
             <div><p className={labelClass}>Yield</p><p className="text-[#0F294A] text-sm font-semibold">{fmtPct(yieldNow)}</p></div>
-            <div><p className={labelClass}>Standard</p><p className="text-[#0F294A] text-sm font-semibold">{recipe?.standard_yield_pct ? fmtPct(recipe.standard_yield_pct) : "not set"}</p></div>
-            <div><p className={labelClass}>Variance</p><p className={`text-sm font-semibold ${variance.within_tolerance ? "text-emerald-700" : "text-rose-600"}`}>{variance.variance_pct > 0 ? "+" : ""}{variance.variance_pct}%</p></div>
+            <div><p className={labelClass}>Output</p><p className="text-[#0F294A] text-sm font-semibold">{fmtKg(outputKg)}</p></div>
+            <div><p className={labelClass}>Input</p><p className="text-[#0F294A] text-sm font-semibold">{fmtKg(inputKg)}</p></div>
             <div><p className={labelClass}>Flag</p><p className={`text-sm font-semibold ${variance.within_tolerance ? "text-emerald-700" : "text-rose-600"}`}>{variance.within_tolerance ? "Within tolerance" : "Below tolerance"}</p></div>
           </div>
         )}
@@ -186,7 +183,6 @@ export default function BatchYieldDialog({ open, onClose, settings, records = []
         {record && !product?.target_net_weight_g && (
           <p className="text-xs text-amber-700">Set the target net weight on the product in Product Master so the output kg can be calculated.</p>
         )}
-        {record && !recipe && <p className="text-xs text-amber-700">This product has no active recipe, so there is no standard yield to compare against.</p>}
         {error && <p className="text-sm text-rose-600">{error}</p>}
 
         <DialogFooter>

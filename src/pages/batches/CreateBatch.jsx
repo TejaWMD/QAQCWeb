@@ -159,7 +159,7 @@ export default function CreateBatch() {
 
   const pcsPerCarton = num(product?.carton_size) || num(product?.pcs_per_carton) || 24;
   const cartonBarcode = String(product?.carton_barcode || product?.barcode || "").replace(/^\*+/, "").trim();
-  const productDisplayName = String(product?.recipe_name || product?.product_name || "").trim();
+  const productDisplayName = String(product?.display_name || product?.recipe_name || product?.product_name || "").trim();
   const cartonDescription = String(
     product?.carton_skus?.[0]?.description || product?.product_name_original || product?.product_name || ""
   ).trim();

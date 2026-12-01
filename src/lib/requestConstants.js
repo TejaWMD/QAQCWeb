@@ -206,21 +206,39 @@ const userMatchesTeam = (user, team) => {
   const t = (canonical || String(team)).trim().toLowerCase();
   if (!t) return false;
 
-  // Maintenance is general for now — any signed-in user can edit/change status.
+  const dept = String(user.dept || user.department || "").trim().toLowerCase();
+  const roleLabel = String(user.role_label || "").trim().toLowerCase();
+  const appRole = String(user.app_role || "").trim().toLowerCase();
+  const fullName = String(user.full_name || user.name || "").trim().toLowerCase();
+  const email = String(user.email || "").trim().toLowerCase();
+
+  // Maintenance: only users in the Maintenance department / role can update status.
   if (t.includes("maintenance")) {
-    return true;
+    if (user.view_as_role) {
+      return user.view_as_role === "maintenance";
+    }
+    return (
+      appRole === "maintenance" ||
+      /\bmaintenance\b/.test(dept) ||
+      /\bmaintenance\b/.test(roleLabel)
+    );
   }
 
-  // QAQC: only users whose department is QAQC can change status.
+  // QAQC: only users in the QAQC department / QA Officer role can update status.
   if (t === "qaqc" || t.includes("qa") || t.includes("qc")) {
     if (user.view_as_role) {
       return user.view_as_role === "qa_officer";
     }
-    const dept = String(user.dept || user.department || "").trim().toLowerCase();
-    return dept === "qaqc" || dept === "qa/qc" || dept === "qa & qc";
+    return (
+      appRole === "qa_officer" ||
+      dept === "qaqc" ||
+      dept === "qa/qc" ||
+      dept === "qa & qc" ||
+      /\b(qaqc|qa\s*\/?\s*qc|quality)\b/.test(dept)
+    );
   }
 
-  // Admin (formerly MD): only Admin users can change status.
+  // Admin (formerly MD): only Admin users can update status.
   if (t === "admin" || t === "md" || t.includes("managing director")) {
     if (user.view_as_role) {
       return false;
@@ -228,9 +246,8 @@ const userMatchesTeam = (user, team) => {
     return isAdminUser(user);
   }
 
-  // Fallback for any custom team name
-  const dept = String(user.dept || user.department || "").trim().toLowerCase();
-  return dept === t;
+  // Fallback for any custom team name or individual owner name/email
+  return dept === t || roleLabel === t || (!!fullName && fullName === t) || (!!email && email === t);
 };
 
 // Purchase department users (non-admin) only see Approved Item / Material Requests.
@@ -252,9 +269,9 @@ export const canDecideRequests = (user) => {
 export const coversTeam = (user, teams) =>
   normalizeOwnerTeams(teams).some((t) => userMatchesTeam(user, t));
 
-// Only the assigned owner can change the status of a request or stoppage:
-// - Maintenance: any signed-in user
-// - QAQC: only users with department = QAQC
+// Strictly only the assigned owner(s) can update the status of a request or stoppage:
+// - Maintenance: only Maintenance department / role users
+// - QAQC: only QAQC department / QA Officer users
 // - Admin: only Admin users
 export const canChangeRequestStatus = (user, row) => {
   if (!user || !row || isPurchaseDeptUser(user)) return false;

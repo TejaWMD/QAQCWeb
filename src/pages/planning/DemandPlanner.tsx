@@ -49,16 +49,14 @@ export default function DemandPlanner() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [prodRes, recRes, invRes, wmsRes, planRes, machRes] = await Promise.all([
+      const [prodRes, invRes, wmsRes, planRes, machRes] = await Promise.all([
         supabase.from('products').select('*').eq('deleted', false),
-        supabase.from('recipes').select('*').eq('deleted', false),
         supabase.from('finished_goods_inventory').select('*').eq('deleted', false),
         supabase.from('wms_stock_items').select('item_code, carton, quantity, pcs_per_carton').eq('deleted', false).neq('status', 'shipped'),
         supabase.from('sales_planning').select('*').eq('deleted', false),
         supabase.from('machines').select('*').eq('deleted', false),
       ]);
 
-      const recipesById = new Map((recRes.data || []).map((r: any) => [r.id, r]));
       const invByProd = new Map((invRes.data || []).map((i: any) => [i.product_id, i]));
       const planByProd = new Map((planRes.data || []).map((p: any) => [p.product_id, p]));
       setProductsMap(new Map((prodRes.data || []).map((p: any) => [p.id, p])));
@@ -74,7 +72,6 @@ export default function DemandPlanner() {
       });
 
       const calculated = (prodRes.data || []).map((p: any) => {
-        const rec: any = recipesById.get(p.recipe_id);
         const inv: any = invByProd.get(p.id);
         const plan: any = planByProd.get(p.id);
         const codeUpper = String(p.product_code || '').trim().toUpperCase();
@@ -82,15 +79,17 @@ export default function DemandPlanner() {
 
         const pcsPerCarton = Number(p.carton_size) || Number(p.pcs_per_carton) || 1;
         const netFilling = Number(p.net_filling_kg) || (Number(p.net_weight_kg) || 0.1) * pcsPerCarton;
-        const batchOut = Number(p.batch_output_kg) || Number(rec?.batch_output_kg) || 200;
-        const cookHr = Number(p.cooking_time_hr) || Number(rec?.cooking_time_hr) || 2;
+        const batchOut = Number(p.batch_output_kg) || 200;
+        const cookHr =
+          Number(p.cooking_time_hr) ||
+          (Number(p.cooking_time_min) ? Number(p.cooking_time_min) / 60 : 2);
 
         return calculateShortageAndPriority({
           productId: p.id,
           productCode: p.product_code || '',
           productName: p.product_name || '',
           brand: p.brand || '',
-          batchPrefix: p.batch_prefix || rec?.batch_prefix || 'WMG',
+          batchPrefix: p.batch_prefix || 'WMG',
           pcsPerCarton,
           netFillingKgPerCarton: netFilling,
           batchOutputKg: batchOut,

@@ -189,7 +189,8 @@ export default function RequestsStoppages() {
 
   const changeStatus = async (row, status) => {
     if (!canChangeRequestStatus(user, row)) {
-      toast.error("Only the assigned owner can change the status of this record.");
+      const ownersLabel = rowOwnerTeams(row).join(", ") || "Owner";
+      toast.error(`Only the assigned owner (${ownersLabel}) can update the status of this record.`);
       return;
     }
     try {

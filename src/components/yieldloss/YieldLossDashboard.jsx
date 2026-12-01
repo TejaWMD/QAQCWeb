@@ -5,8 +5,20 @@ import { Download } from "lucide-react";
 import { panelClass, labelClass, subtleButton } from "@/components/planning/styles";
 import { productionLines } from "@/lib/shiftLogConstants";
 import { downloadCsv, todayStr } from "@/lib/warehouse";
-import { num } from "@/lib/planning";
-import { SHIFTS, fmtKg, fmtPct, loadBatchYields, loadFillChecks, loadPackagingWastes, loadReworks } from "@/lib/yieldLoss";
+import { loadProducts, num } from "@/lib/planning";
+import { loadOrders } from "@/lib/production";
+import {
+  SHIFTS,
+  computeResidualProductLoss,
+  fmtKg,
+  fmtPct,
+  loadBatchYields,
+  loadFillChecks,
+  loadOperationLogs,
+  loadPackagingWastes,
+  loadReworks,
+  loadShiftEntries,
+} from "@/lib/yieldLoss";
 
 const isoDaysAgo = (days) => {
   const d = new Date();
@@ -31,8 +43,18 @@ export default function YieldLossDashboard({ settings }) {
 
   useEffect(() => {
     (async () => {
-      const [yields, wastes, checks, reworks] = await Promise.all([loadBatchYields(), loadPackagingWastes(), loadFillChecks(), loadReworks()]);
-      setRaw({ yields, wastes, checks, reworks });
+      const [yields, wastes, checks, reworks, orders, shiftLogs, operationLogs, products] = await Promise.all([
+        loadBatchYields(),
+        loadPackagingWastes(),
+        loadFillChecks(),
+        loadReworks(),
+        loadOrders(),
+        loadShiftEntries(),
+        loadOperationLogs(),
+        loadProducts(),
+      ]);
+      const residuals = computeResidualProductLoss({ orders, shiftLogs, operationLogs, products });
+      setRaw({ yields, wastes, checks, reworks, residuals });
     })();
   }, []);
 
@@ -51,6 +73,14 @@ export default function YieldLossDashboard({ settings }) {
     const wastes = raw.wastes.filter((r) => inRange(r.waste_date) && lineOk(r.production_line) && shiftOk(r.shift_type));
     const checks = raw.checks.filter((r) => inRange(r.check_date) && lineOk(r.production_line) && shiftOk(r.shift_type) && (filters.product === "all" || r.product_id === filters.product));
     const reworks = raw.reworks.filter((r) => inRange(r.rework_date) && lineOk(r.production_line) && shiftOk(r.shift_type) && (filters.product === "all" || r.product_id === filters.product));
+    const residuals = (raw.residuals || []).filter(
+      (r) =>
+        r.match_status === "Matched" &&
+        inRange(r.date) &&
+        (filters.line === "all" || r.machine === filters.line || (r.packaging_lines || []).includes(filters.line)) &&
+        (filters.shift === "all" || (r.shifts || []).includes(filters.shift)) &&
+        (filters.product === "all" || r.product_id === filters.product)
+    );
 
     const yieldByProduct = Object.values(yields.reduce((acc, r) => {
       const key = r.product_name || r.product_code || "Unknown";
@@ -106,9 +136,12 @@ export default function YieldLossDashboard({ settings }) {
 
     const totalOutput = yields.reduce((sum, r) => sum + num(r.output_kg), 0);
     const reworkKg = reworks.reduce((sum, r) => sum + num(r.quantity_kg), 0);
+    const residualPlannedCtn = residuals.reduce((sum, r) => sum + num(r.planned_cartons), 0);
+    const residualLossCtn = residuals.reduce((sum, r) => sum + num(r.residual_loss_cartons), 0);
+    const residualLossPct = residualPlannedCtn > 0 ? (residualLossCtn / residualPlannedCtn) * 100 : 0;
 
     return {
-      yields, wastes, checks, reworks, yieldByProduct, byDay, wasteByLine, giveaway, giveawayByProduct, topReasons,
+      yields, wastes, checks, reworks, residuals, yieldByProduct, byDay, wasteByLine, giveaway, giveawayByProduct, topReasons,
       avgYield: avg(yields.map((r) => num(r.yield_pct))),
       flagged: yields.filter((r) => r.within_tolerance === false).length,
       avgWaste: avg(wastes.map((r) => num(r.waste_pct))),
@@ -118,12 +151,15 @@ export default function YieldLossDashboard({ settings }) {
       underweight: checks.filter((r) => r.compliance_risk).length,
       reworkKg,
       reworkRate: totalOutput > 0 ? (reworkKg / totalOutput) * 100 : 0,
+      residualLossCtn: Math.round(residualLossCtn * 100) / 100,
+      residualLossPct: Math.round(residualLossPct * 10) / 10,
     };
   }, [raw, filters]);
 
   const exportCsv = () => {
     const rows = [
       ...view.yields.map((r) => ({ type: "Batch yield", date: r.shift_date, line: r.production_line, product: r.product_name, ref: r.batch_number, value: `${r.yield_pct}%`, detail: `input ${r.input_kg} kg · output ${r.output_kg} kg` })),
+      ...view.residuals.map((r) => ({ type: "Residual product loss", date: r.date, line: r.machine || (r.packaging_lines || []).join("/"), product: r.display_name || r.product_name, ref: r.batch_number, value: `${r.residual_loss_cartons} ctn (${r.residual_loss_pct}%)`, detail: `planned ${r.planned_cartons} ctn · actual ${r.actual_cartons} ctn` })),
       ...view.wastes.map((r) => ({ type: "Packaging waste", date: r.waste_date, line: r.production_line, product: "", ref: r.reason, value: `${r.waste_pct}%`, detail: `${r.waste_units} of ${r.used_units} pcs` })),
       ...view.checks.map((r) => ({ type: "Giveaway", date: r.check_date, line: r.production_line, product: r.product_name, ref: r.batch_number, value: `${r.giveaway_pct}%`, detail: `avg ${r.avg_g} g · cost ${r.cost_per_batch}` })),
       ...view.reworks.map((r) => ({ type: "Rework", date: r.rework_date, line: r.production_line, product: r.product_name, ref: r.rework_lot_id, value: `${r.quantity_kg} kg`, detail: `${r.reason} · ${r.disposition}` })),
@@ -175,8 +211,14 @@ export default function YieldLossDashboard({ settings }) {
         </Button>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
         <Tile label="Average yield" value={fmtPct(view.avgYield)} sub={`${view.yields.length} batches · ${view.flagged} flagged`} tone={view.flagged ? "text-rose-600" : "text-emerald-700"} />
+        <Tile
+          label="Residual loss"
+          value={`${view.residualLossCtn > 0 ? "+" : ""}${view.residualLossCtn} ctn`}
+          sub={`${view.residuals.length} matched · ${fmtPct(view.residualLossPct)}`}
+          tone={view.residualLossCtn > 0 ? "text-rose-600" : "text-emerald-700"}
+        />
         <Tile label="Packaging waste" value={fmtPct(view.avgWaste)} sub={`${view.wasteFlags} above ${settings.packaging_waste_threshold_pct}%`} tone={view.wasteFlags ? "text-rose-600" : "text-emerald-700"} />
         <Tile label="Giveaway" value={fmtPct(view.avgGiveaway)} sub={`${view.underweight} underweight check(s)`} tone="text-amber-700" />
         <Tile label="Giveaway cost" value={view.giveawayCost ? view.giveawayCost.toLocaleString("en-US") : "—"} sub="estimated per batch" />

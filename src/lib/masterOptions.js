@@ -56,29 +56,10 @@ export async function loadProductOptions() {
     ...p,
     value: p.product_code || p.product_name,
     label: p.product_code ? `${p.product_code} — ${p.product_name}` : p.product_name,
-    sublabel: [p.brand, p.default_machine, p.carton_size ? `${p.carton_size} pcs/ctn` : ""]
+    sublabel: [p.display_name, p.brand, p.default_machine, p.carton_size ? `${p.carton_size} pcs/ctn` : ""]
       .filter(Boolean)
       .join(" · "),
   }));
-}
-
-export async function loadRecipeOptions() {
-  const rows = await productService.getRecipes();
-  const seen = new Set();
-  const out = [];
-  for (const r of rows || []) {
-    if (!r.recipe_name || seen.has(r.recipe_name)) continue;
-    seen.add(r.recipe_name);
-    out.push({
-      id: r.id,
-      value: r.recipe_name,
-      label: r.recipe_name,
-      sublabel: r.product_code ? `Product: ${r.product_code}` : undefined,
-      cooking_time_hr: r.cooking_time_hr,
-      batch_output_kg: r.batch_output_kg,
-    });
-  }
-  return out;
 }
 
 export async function loadSupplierOptions() {

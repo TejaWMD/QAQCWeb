@@ -52,7 +52,6 @@ export const ENTITY_TABLE_MAP: Record<string, string> = {
   PurchaseRequest: 'purchase_requests',
   QualityDefect: 'quality_defects',
   RackLine: 'rack_lines',
-  Recipe: 'recipes',
   RegistrationRequest: 'registration_requests',
   Request: 'requests',
   ReworkRecord: 'rework_records',

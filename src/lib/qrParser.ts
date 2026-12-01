@@ -191,6 +191,7 @@ export function matchParsedQrToProduct(parsed: ParsedQR, products: any[] = []): 
         p.carton_barcode,
         p.product_code,
         p.item_code,
+        p.display_name,
         p.product_name,
         p.product_name_original,
         p.carton_description,

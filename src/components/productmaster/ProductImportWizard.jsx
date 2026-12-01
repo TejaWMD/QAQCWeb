@@ -16,7 +16,7 @@ import { primaryButton, subtleButton, labelClass } from "@/components/planning/s
 const STEPS = ["1 · Upload", "2 · Column mapping", "3 · Preview", "4 · Report"];
 
 // Four-step import: read the file, map the columns, check the rows, then report.
-export default function ProductImportWizard({ open, onClose, products = [], recipes = [], settings = {}, onSaved }) {
+export default function ProductImportWizard({ open, onClose, products = [], settings = {}, onSaved }) {
   const { user } = useAuth();
   const { toast } = useToast();
   const [step, setStep] = useState(0);
@@ -41,8 +41,8 @@ export default function ProductImportWizard({ open, onClose, products = [], reci
 
   const signature = useMemo(() => mappingSignature(table.columns), [table.columns]);
   const preview = useMemo(
-    () => buildImportPreview({ columns: table.columns, rows: table.rows, mapping, products, recipes }),
-    [table, mapping, products, recipes]
+    () => buildImportPreview({ columns: table.columns, rows: table.rows, mapping, products }),
+    [table, mapping, products]
   );
 
   const onFile = async (event) => {
@@ -78,7 +78,7 @@ export default function ProductImportWizard({ open, onClose, products = [], reci
     setImporting(true);
     try {
       const settingsForImport = saveMapping ? { ...settings, mapping, mapping_signature: signature } : settings;
-      const result = await runImport({ user, fileName, entries, settings: settingsForImport, recipes });
+      const result = await runImport({ user, fileName, entries, settings: settingsForImport });
       setReport({
         fileName,
         entries,
@@ -86,7 +86,6 @@ export default function ProductImportWizard({ open, onClose, products = [], reci
         updated: result.record.updated_count,
         errors: result.record.errors_count,
         warnings: result.record.warnings_count,
-        recipes: result.recipesCreated,
       });
       setStep(3);
       onSaved?.();

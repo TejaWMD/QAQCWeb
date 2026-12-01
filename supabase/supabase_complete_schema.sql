@@ -761,6 +761,7 @@ CREATE TABLE IF NOT EXISTS public.products (
   updated_at TIMESTAMPTZ DEFAULT NOW(),
   product_code TEXT,
   product_name TEXT,
+  display_name TEXT,
   product_name_original TEXT,
   brand TEXT,
   recipe_name TEXT,

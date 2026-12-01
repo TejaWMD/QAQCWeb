@@ -1,11 +1,13 @@
 // Shared logic for the Yield & Loss module: settings, role gates, the yield maths,
-// the packaging waste comparison and the giveaway calculations. Data is reused from
-// Batch Records, Goods Issued (PackagingMovement), Packaging Stock, Product Master,
-// Recipe Master and the Daily Packaging Entry (ShiftLog) rather than duplicated.
+// the packaging waste comparison, residual product loss and the giveaway calculations.
+// Data is reused from Batch Records, Production Orders (Schedule), Goods Issued,
+// Packaging Stock, Product Master and Daily Packaging Data rather than duplicated.
 import { base44 } from "@/api/base44Client";
 import { actingUserName, appRoleOf, canAccess, isAdminUser } from "@/lib/permissions";
 import { eventStamp } from "@/lib/warehouse";
 import { num } from "@/lib/planning";
+import { pcsPerCarton as parsePcsPerCarton } from "@/lib/packingConfig";
+import { productDisplayName } from "@/lib/productMaster";
 
 const upper = (v) => (v || "").trim().toUpperCase();
 
@@ -95,8 +97,233 @@ export const loadIssues = async () => {
   return Array.isArray(rows) ? rows : [];
 };
 export const loadShiftEntries = async () => {
-  const rows = await base44.entities.ShiftLog.list("-shift_date", 800).catch(() => []);
+  const rows = await base44.entities.ShiftLog.list("-shift_date", 1500).catch(() => []);
   return Array.isArray(rows) ? rows : [];
+};
+export const loadOperationLogs = async () => {
+  const rows = await base44.entities.OperationLog.list("-shift_date", 1500).catch(() => []);
+  return Array.isArray(rows) ? rows : [];
+};
+
+const normBatchKey = (v) => String(v || "").trim().toUpperCase().replace(/\s+/g, "");
+
+// Auto-calculate Residual Product Loss (product retained in tanks, pipes, and equipment)
+// by matching planned output (cartons) in Production Schedule (ProductionOrder) against
+// actual quantity produced (cartons) from Daily Packaging Data (ShiftLog / OperationLog)
+// using the same batch number.
+export const computeResidualProductLoss = ({
+  orders = [],
+  shiftLogs = [],
+  operationLogs = [],
+  products = [],
+} = {}) => {
+  const productById = new Map();
+  const productByCode = new Map();
+  const productByName = new Map();
+  (products || []).forEach((p) => {
+    if (p?.id) productById.set(p.id, p);
+    if (p?.product_code) productByCode.set(upper(p.product_code), p);
+    if (p?.product_name) productByName.set(upper(p.product_name), p);
+    const dn = productDisplayName(p);
+    if (dn) productByName.set(upper(dn), p);
+  });
+
+  const resolveProduct = ({ product_id, product_code, product_name }) =>
+    (product_id && productById.get(product_id)) ||
+    (product_code && productByCode.get(upper(product_code))) ||
+    (product_name && productByName.get(upper(product_name))) ||
+    null;
+
+  const netFillingFor = (product) => {
+    if (!product) return 0;
+    const direct = num(product.net_filling_kg);
+    if (direct > 0) return direct;
+    const cs = num(product.carton_size);
+    const wt = num(product.net_weight_kg) || num(product.target_net_weight_g) / 1000;
+    return cs > 0 && wt > 0 ? Math.round(cs * wt * 1000) / 1000 : 0;
+  };
+
+  // 1. Planned output (cartons) per batch number from Production Schedule (ProductionOrder)
+  const plannedMap = new Map();
+  (orders || [])
+    .filter((o) => !o?.deleted && o?.status !== "Cancelled")
+    .forEach((o) => {
+      const codes = Array.isArray(o.batch_codes) ? o.batch_codes.filter(Boolean) : [];
+      if (!codes.length) return;
+      const totalCartons = num(o.quantity_cartons);
+      const perOccurrence = totalCartons > 0 ? totalCartons / codes.length : num(o.batch_cartons);
+      const product = resolveProduct(o);
+      const plannedDate = String(o.planned_start || o.due_date || "").slice(0, 10);
+
+      codes.forEach((rawCode) => {
+        const key = normBatchKey(rawCode);
+        if (!key) return;
+        const entry = plannedMap.get(key) || {
+          batch_number: String(rawCode).trim().toUpperCase(),
+          order_numbers: new Set(),
+          planned_cartons: 0,
+          scheduled_batches: 0,
+          planned_date: plannedDate,
+          machine: o.machine || "",
+          product_id: o.product_id || product?.id || "",
+          product_code: o.product_code || product?.product_code || "",
+          product_name: o.product_name || product?.product_name || "",
+          display_name: productDisplayName(product) || o.product_name || "",
+          order_status: o.status || "",
+          product,
+        };
+        if (o.order_number) entry.order_numbers.add(o.order_number);
+        entry.planned_cartons += perOccurrence;
+        entry.scheduled_batches += 1;
+        if (!entry.planned_date && plannedDate) entry.planned_date = plannedDate;
+        if (!entry.machine && o.machine) entry.machine = o.machine;
+        if (!entry.product && product) entry.product = product;
+        plannedMap.set(key, entry);
+      });
+    });
+
+  // 2. Actual quantity produced (cartons) per batch number from Daily Packaging Data
+  // Deduplicate OperationLog rows already mirrored from ShiftLog via session_id.
+  const seenSessions = new Set();
+  const packagingRows = [];
+  (shiftLogs || []).forEach((s) => {
+    if (s?.session_id) seenSessions.add(String(s.session_id));
+    if (normBatchKey(s?.batch_number)) {
+      packagingRows.push({
+        source: "ShiftLog",
+        batch_number: String(s.batch_number).trim().toUpperCase(),
+        actual_pcs: num(s.actual_output),
+        rejected_pcs: num(s.rejected_qty),
+        pcs_per_carton: num(s.pcs_per_carton),
+        shift_date: String(s.shift_date || "").slice(0, 10),
+        shift_type: s.shift_type || "",
+        production_line: s.production_line || "",
+        product_name: s.product_name || "",
+      });
+    }
+  });
+  (operationLogs || []).forEach((op) => {
+    if (op?.session_id && seenSessions.has(String(op.session_id))) return;
+    if (normBatchKey(op?.batch_number)) {
+      packagingRows.push({
+        source: "OperationLog",
+        batch_number: String(op.batch_number).trim().toUpperCase(),
+        actual_pcs: num(op.actual_good_output),
+        rejected_pcs: num(op.rejected_wasted_qty),
+        pcs_per_carton: num(op.pcs_per_carton),
+        shift_date: String(op.shift_date || "").slice(0, 10),
+        shift_type: op.shift_type || "",
+        production_line: op.production_line || "",
+        product_name: op.product_name || "",
+      });
+    }
+  });
+
+  const actualMap = new Map();
+  packagingRows.forEach((row) => {
+    const key = normBatchKey(row.batch_number);
+    if (!key) return;
+    const planned = plannedMap.get(key);
+    const product = planned?.product || resolveProduct({ product_name: row.product_name });
+    const ppc =
+      num(row.pcs_per_carton) ||
+      num(product?.carton_size) ||
+      num(parsePcsPerCarton(row.product_name || planned?.product_name)) ||
+      1;
+    const cartons = ppc > 0 ? row.actual_pcs / ppc : 0;
+
+    const entry = actualMap.get(key) || {
+      batch_number: row.batch_number,
+      actual_cartons: 0,
+      actual_pcs: 0,
+      rejected_pcs: 0,
+      pcs_per_carton: ppc,
+      log_count: 0,
+      latest_date: row.shift_date,
+      lines: new Set(),
+      shifts: new Set(),
+      product_name: row.product_name,
+      product,
+    };
+    entry.actual_cartons += cartons;
+    entry.actual_pcs += row.actual_pcs;
+    entry.rejected_pcs += row.rejected_pcs;
+    entry.log_count += 1;
+    if (row.shift_date && (!entry.latest_date || row.shift_date > entry.latest_date)) {
+      entry.latest_date = row.shift_date;
+    }
+    if (row.production_line) entry.lines.add(row.production_line);
+    if (row.shift_type) entry.shifts.add(row.shift_type);
+    if (!entry.product && product) entry.product = product;
+    actualMap.set(key, entry);
+  });
+
+  // 3. Join by batch number
+  const allKeys = new Set([...plannedMap.keys(), ...actualMap.keys()]);
+  const rows = [];
+  allKeys.forEach((key) => {
+    const planned = plannedMap.get(key) || null;
+    const actual = actualMap.get(key) || null;
+    const product = planned?.product || actual?.product || null;
+
+    const plannedCartons = Math.round(num(planned?.planned_cartons) * 100) / 100;
+    const actualCartons = Math.round(num(actual?.actual_cartons) * 100) / 100;
+    const hasPlanned = !!planned && plannedCartons > 0;
+    const hasActual = !!actual && actual.log_count > 0;
+
+    const residualCartons = hasPlanned && hasActual
+      ? Math.round((plannedCartons - actualCartons) * 100) / 100
+      : null;
+    const residualPct =
+      residualCartons !== null && plannedCartons > 0
+        ? Math.round((residualCartons / plannedCartons) * 1000) / 10
+        : null;
+
+    const netFillKg = netFillingFor(product);
+    const plannedKg = netFillKg > 0 ? Math.round(plannedCartons * netFillKg * 100) / 100 : 0;
+    const actualKg = netFillKg > 0 ? Math.round(actualCartons * netFillKg * 100) / 100 : 0;
+    const residualKg =
+      residualCartons !== null && netFillKg > 0
+        ? Math.round(residualCartons * netFillKg * 100) / 100
+        : null;
+
+    const matchStatus =
+      hasPlanned && hasActual
+        ? "Matched"
+        : hasPlanned
+          ? "Pending packaging"
+          : "Unscheduled";
+
+    rows.push({
+      batch_number: planned?.batch_number || actual?.batch_number || key,
+      order_numbers: planned ? Array.from(planned.order_numbers) : [],
+      date: actual?.latest_date || planned?.planned_date || "",
+      planned_date: planned?.planned_date || "",
+      packaging_date: actual?.latest_date || "",
+      machine: planned?.machine || "",
+      packaging_lines: actual ? Array.from(actual.lines) : [],
+      shifts: actual ? Array.from(actual.shifts) : [],
+      product_id: planned?.product_id || product?.id || "",
+      product_code: planned?.product_code || product?.product_code || "",
+      product_name: planned?.product_name || product?.product_name || actual?.product_name || "",
+      display_name: productDisplayName(product) || planned?.display_name || actual?.product_name || "",
+      planned_cartons: plannedCartons,
+      actual_cartons: actualCartons,
+      actual_pcs: Math.round(num(actual?.actual_pcs)),
+      pcs_per_carton: actual?.pcs_per_carton || num(product?.carton_size) || 0,
+      log_count: actual?.log_count || 0,
+      residual_loss_cartons: residualCartons,
+      residual_loss_pct: residualPct,
+      planned_kg: plannedKg,
+      actual_kg: actualKg,
+      residual_loss_kg: residualKg,
+      match_status: matchStatus,
+      order_status: planned?.order_status || "",
+    });
+  });
+
+  rows.sort((a, b) => (b.date || "").localeCompare(a.date || "") || a.batch_number.localeCompare(b.batch_number));
+  return rows;
 };
 
 // ---- maths -----------------------------------------------------------------

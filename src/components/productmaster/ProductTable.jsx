@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Download, Pencil, Trash2 } from "lucide-react";
 import {
-  PRODUCT_CSV_HEADERS, downloadCsv, num, productExportRow, productStatus,
+  PRODUCT_CSV_HEADERS, downloadCsv, num, productDisplayName, productExportRow, productStatus,
 } from "@/lib/productMaster";
 import { inputClass, selectClass, subtleButton, panelClass } from "@/components/planning/styles";
 
@@ -34,7 +34,7 @@ export default function ProductTable({ products = [], brands = [], customers = [
       .filter((p) => brand === "all" || (p.brand || "") === brand)
       .filter((p) => customer === "all" || (p.customer || "") === customer)
       .filter((p) => status === "all" || productStatus(p) === status)
-      .filter((p) => !needle || `${p.brand} ${p.product_code} ${p.product_name} ${p.recipe_name} ${p.barcode} ${p.carton_barcode}`.toLowerCase().includes(needle));
+      .filter((p) => !needle || `${p.brand} ${p.product_code} ${productDisplayName(p)} ${p.product_name} ${p.recipe_name} ${p.barcode} ${p.carton_barcode}`.toLowerCase().includes(needle));
   }, [products, search, brand, customer, status]);
 
   const exportCsv = () =>
@@ -44,7 +44,7 @@ export default function ProductTable({ products = [], brands = [], customers = [
     <div className="space-y-3">
       <div className={`${panelClass} p-3`}>
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search code, description, recipe or barcode" className={`${inputClass} xl:col-span-2`} />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search code, product name, carton description or barcode" className={`${inputClass} xl:col-span-2`} />
           <Select value={brand} onValueChange={setBrand}>
             <SelectTrigger className={selectClass}><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -81,6 +81,7 @@ export default function ProductTable({ products = [], brands = [], customers = [
             <tr className="text-[10px] uppercase tracking-widest text-[#64748B] border-b border-[#E2E8F0]">
               <th className="text-left font-semibold px-3 py-2">Brand</th>
               <th className="text-left font-semibold px-3 py-2">Item Code</th>
+              <th className="text-left font-semibold px-3 py-2">Product Name</th>
               <th className="text-left font-semibold px-3 py-2">Carton Description</th>
               <th className="text-right font-semibold px-3 py-2">Pcs/Ctn</th>
               <th className="text-right font-semibold px-3 py-2">Net Wt (kg)</th>
@@ -96,7 +97,7 @@ export default function ProductTable({ products = [], brands = [], customers = [
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={12} className="px-3 py-8 text-center text-[#64748B]">
+                <td colSpan={13} className="px-3 py-8 text-center text-[#64748B]">
                   {products.length === 0 ? "No products yet. Add one, or import the datasheet." : "No products match these filters."}
                 </td>
               </tr>
@@ -105,7 +106,8 @@ export default function ProductTable({ products = [], brands = [], customers = [
                 <tr key={p.id} className="border-b border-[#E2E8F0] hover:bg-[#F1F5F9]">
                   <td className="px-3 py-2 text-[#64748B] whitespace-nowrap">{p.brand || "—"}</td>
                   <td className="px-3 py-2 text-[#0F294A] font-semibold whitespace-nowrap">{p.product_code}</td>
-                  <td className="px-3 py-2 text-[#0F294A] max-w-[280px] truncate" title={p.product_name}>{p.product_name}</td>
+                  <td className="px-3 py-2 text-[#0F294A] font-medium max-w-[240px] truncate" title={productDisplayName(p)}>{productDisplayName(p) || "—"}</td>
+                  <td className="px-3 py-2 text-[#64748B] max-w-[260px] truncate" title={p.product_name}>{p.product_name}</td>
                   <td className="px-3 py-2 text-right text-[#64748B]">{dash(num(p.carton_size))}</td>
                   <td className="px-3 py-2 text-right text-[#64748B]">{dash(num(p.net_weight_kg))}</td>
                   <td className="px-3 py-2 text-right text-[#64748B]">{dash(num(p.net_filling_kg))}</td>

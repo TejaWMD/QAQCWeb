@@ -7,7 +7,7 @@ import NotificationBell from "@/components/NotificationBell";
 import {
   Radar, Clock, ShieldCheck, AlertTriangle, ScrollText,
   LayoutDashboard, Users, Upload, Layers,
-  Package, PackageCheck, FlaskConical, ListChecks,
+  Package, PackageCheck, ListChecks,
   CalendarDays, Trash2, Tag, Scale, X, PanelLeftClose, PanelLeftOpen, TrendingUp, ShoppingCart, LayoutGrid, QrCode, MessageSquareText
 } from "lucide-react";
 
@@ -23,7 +23,6 @@ const factoryItems = [
 
 const planningItems = [
   { key: "product_master", label: "Product Master", icon: Package },
-  { key: "recipe_master", label: "Recipe Master", icon: FlaskConical },
   { key: "demand_planner", label: "Demand Planner", icon: TrendingUp },
   { key: "procurement", label: "Procurement (PR/PO)", icon: ShoppingCart },
   { key: "production_orders", label: "Production Orders", icon: ListChecks },

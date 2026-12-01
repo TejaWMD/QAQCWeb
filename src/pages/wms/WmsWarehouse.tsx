@@ -63,6 +63,10 @@ export default function WmsWarehouse() {
       loadBatchOptions(),
       supabase.from('batch_records').select('batch_number, product_code, product_name, production_date, expiry_date, pcs_per_carton, quantity_cartons, carton_barcode').eq('deleted', false).order('created_at', { ascending: false }).limit(500),
     ]);
+    if (sRes.error) {
+      console.error('[WMS] Failed to load wms_stock_items:', sRes.error.message);
+      toast.error(`Failed to load WMS stock: ${sRes.error.message}`);
+    }
     setStockItems(sRes.data || []);
     setRackLines(lRes.data || []);
     setStagingAreas(stRes.data || []);
@@ -169,11 +173,19 @@ export default function WmsWarehouse() {
     }
     const targetRack = scanForm.rack || DEFAULT_STAGING_AREA;
     const nowIso = new Date().toISOString();
+    const resolvedItemCode = scanForm.item_code.trim();
+    const resolvedItemName = scanForm.item_name.trim() || resolvedItemCode;
+    const resolvedBatch = scanForm.batch_number.trim().toUpperCase();
+
+    const formatWmsError = (msg: string) =>
+      /row-level security policy/i.test(msg)
+        ? `${msg}. Run supabase/rev06_migration.sql in the Supabase SQL Editor to grant WMS table permissions.`
+        : msg;
 
     const existing = stockItems.find(
       (s) =>
-        String(s.item_code || '').trim().toUpperCase() === scanForm.item_code.trim().toUpperCase() &&
-        String(s.batch_number || '').trim().toUpperCase() === scanForm.batch_number.trim().toUpperCase() &&
+        String(s.item_code || '').trim().toUpperCase() === resolvedItemCode.toUpperCase() &&
+        String(s.batch_number || '').trim().toUpperCase() === resolvedBatch &&
         String(s.rack || DEFAULT_STAGING_AREA).trim().toUpperCase() === targetRack.trim().toUpperCase()
     );
 
@@ -194,13 +206,13 @@ export default function WmsWarehouse() {
         .eq('id', existing.id)
         .select()
         .single();
-      if (error) return toast.error(error.message);
+      if (error) return toast.error(formatWmsError(error.message));
       savedId = updated.id;
     } else {
       const payload = {
-        item_code: scanForm.item_code,
-        item_name: scanForm.item_name,
-        batch_number: scanForm.batch_number,
+        item_code: resolvedItemCode,
+        item_name: resolvedItemName,
+        batch_number: resolvedBatch,
         manufacturing_date: scanForm.production_date || null,
         gtin: scanForm.barcode || null,
         expiry_date: scanForm.expiry_date,
@@ -214,15 +226,15 @@ export default function WmsWarehouse() {
         scanned_at: nowIso,
       };
       const { data: inserted, error } = await supabase.from('wms_stock_items').insert(payload).select().single();
-      if (error) return toast.error(error.message);
+      if (error) return toast.error(formatWmsError(error.message));
       savedId = inserted.id;
     }
 
-    await supabase.from('wms_stock_in_logs').insert({
+    const { error: logErr } = await supabase.from('wms_stock_in_logs').insert({
       stock_item_id: savedId,
-      item_code: scanForm.item_code,
-      item_name: scanForm.item_name,
-      batch_number: scanForm.batch_number,
+      item_code: resolvedItemCode,
+      item_name: resolvedItemName,
+      batch_number: resolvedBatch,
       manufacturing_date: scanForm.production_date || null,
       gtin: scanForm.barcode || null,
       carton: cartonNum,
@@ -232,6 +244,9 @@ export default function WmsWarehouse() {
       rack: targetRack,
       scanned_at: nowIso,
     });
+    if (logErr) {
+      console.warn('[WMS] wms_stock_in_logs insert failed:', logErr.message);
+    }
 
     toast.success(`Received ${formatQtyBreakdown(totalQty, pcsPerCartonNum)} → ${targetRack}`);
     setQrInput('');

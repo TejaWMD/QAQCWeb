@@ -29,8 +29,9 @@ ALTER TABLE public.packaging_movements ADD COLUMN IF NOT EXISTS product_id TEXT;
 ALTER TABLE public.packaging_movements ADD COLUMN IF NOT EXISTS product_code TEXT;
 ALTER TABLE public.packaging_movements ADD COLUMN IF NOT EXISTS product_name TEXT;
 
--- 6. Ensure soft-delete date column exists on products
+-- 6. Ensure soft-delete date & Product Name (display_name) columns exist on products
 ALTER TABLE public.products ADD COLUMN IF NOT EXISTS deleted_date TIMESTAMPTZ;
+ALTER TABLE public.products ADD COLUMN IF NOT EXISTS display_name TEXT;
 
 -- 7. Align RLS policies on unified migration tables for WMD Hub SSO (anon + authenticated)
 DO $$
@@ -41,7 +42,8 @@ BEGIN
     'product_logs', 'batch_logs', 'sales_planning', 'finished_goods_inventory',
     'production_schedules', 'suppliers', 'purchase_requests', 'purchase_orders',
     'rack_lines', 'staging_areas', 'wms_stock_items', 'wms_stock_in_logs',
-    'pl_outs', 'pl_out_items', 'stock_takes', 'stock_take_items'
+    'pl_outs', 'pl_out_items', 'stock_takes', 'stock_take_items',
+    'customer_orders', 'shipping_transfers'
   ] LOOP
     IF to_regclass('public.' || tbl) IS NOT NULL THEN
       EXECUTE format('DROP POLICY IF EXISTS "Allow all for authenticated and anon" ON public.%I', tbl);

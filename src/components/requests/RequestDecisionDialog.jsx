@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Clock, CheckCircle2, XCircle, Undo2, Paperclip } from "lucide-react";
-import { TYPE_STYLES, requestSummary, rowOwnerTeams } from "@/lib/requestConstants";
+import { TYPE_STYLES, canChangeRequestStatus, requestSummary, rowOwnerTeams } from "@/lib/requestConstants";
 import { pushRequestDecisionNotification } from "@/lib/notifications";
 import { fmtDay } from "@/lib/labels";
 
@@ -51,6 +51,10 @@ export default function RequestDecisionDialog({ open, onOpenChange, request, use
   if (!request) return null;
 
   const decide = async (action) => {
+    if (!canChangeRequestStatus(user, request)) {
+      setError(`Only the assigned owner (${rowOwnerTeams(request).join(", ") || "Owner"}) can update the status of this request.`);
+      return;
+    }
     if (request.requester_id === user?.id) {
       setError("You cannot decide on your own request.");
       return;

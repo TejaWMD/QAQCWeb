@@ -1,14 +1,30 @@
 import { supabase } from '@/api/supabaseClient';
-import { Product, ProductInput, ProductSettings, Machine, Recipe, PackagingItem } from '@/types/product';
+import { Product, ProductInput, ProductSettings, Machine, PackagingItem } from '@/types/product';
 
 export const num = (v: any): number => (Number.isFinite(Number(v)) ? Number(v) : 0);
 export const round1 = (v: any): number => Math.round(num(v) * 10) / 10;
 export const cleanText = (v: any): string => (v ?? '').toString().trim();
 export const upper = (v: any): string => cleanText(v).toUpperCase();
 
-// Barcodes lose leading asterisk and are stored as clean string
-export const cleanBarcode = (val: string): string => cleanText(val).replace(/^\*+/, '').trim();
+// Barcodes lose leading asterisk and are stored as clean string; "-" / "NA" become empty
+export const cleanBarcode = (val: string): string => {
+  const s = cleanText(val).replace(/^\*+/, '').trim();
+  if (!s || /^[-–—]+$/.test(s) || /^(N\/?A|NONE)$/i.test(s)) return '';
+  return s;
+};
 export const barcodeKey = (val: string): string => cleanBarcode(val).replace(/^0/, '');
+
+const foldDisplayNameIntoCustomFields = (payload: Record<string, any>): Record<string, any> => {
+  const displayName = cleanText(payload.display_name);
+  const next = { ...payload };
+  delete next.display_name;
+  if (displayName) {
+    const existing = Array.isArray(next.custom_fields) ? next.custom_fields : [];
+    const withoutOld = existing.filter((f: any) => cleanText(f?.label).toLowerCase() !== 'product name');
+    next.custom_fields = [...withoutOld, { label: 'Product Name', value: displayName }];
+  }
+  return next;
+};
 
 // Calculate derived fields according to factory datasheet logic
 export const calculateProductDerivedFields = (p: Partial<ProductInput>) => {
@@ -33,8 +49,12 @@ export const calculateProductDerivedFields = (p: Partial<ProductInput>) => {
 
 const normalizeProductRow = (row: any): Product => {
   if (!row) return row;
+  const fromCustom = Array.isArray(row.custom_fields)
+    ? row.custom_fields.find((f: any) => cleanText(f?.label).toLowerCase() === 'product name')?.value
+    : '';
   return {
     ...row,
+    display_name: cleanText(row.display_name) || cleanText(fromCustom) || '',
     deleted_at: row.deleted_at ?? row.deleted_date ?? null,
     deleted_date: row.deleted_date ?? row.deleted_at ?? null,
   } as Product;
@@ -186,9 +206,13 @@ export const productService = {
       lastError = error;
       const missingMatch = error.message?.match(/Could not find the '([^']+)' column/);
       if (missingMatch && missingMatch[1] in payload) {
-        const next = { ...payload };
-        delete next[missingMatch[1]];
-        payload = next;
+        if (missingMatch[1] === 'display_name') {
+          payload = foldDisplayNameIntoCustomFields(payload);
+        } else {
+          const next = { ...payload };
+          delete next[missingMatch[1]];
+          payload = next;
+        }
         continue;
       }
       break;
@@ -201,15 +225,6 @@ export const productService = {
 
     if (payload.default_machine) {
       this.ensureMachine(payload.default_machine).catch(() => {});
-    }
-    if (payload.recipe_name) {
-      this.ensureRecipe({
-        recipe_name: payload.recipe_name,
-        cooking_time_hr: payload.cooking_time_hr,
-        batch_output_kg: payload.batch_output_kg,
-        product_code: payload.product_code,
-        product_name: payload.product_name,
-      }).catch(() => {});
     }
     if (payload.brand) {
       this.ensureBrand(payload.brand).catch(() => {});
@@ -275,9 +290,13 @@ export const productService = {
       lastError = error;
       const missingMatch = error.message?.match(/Could not find the '([^']+)' column/);
       if (missingMatch && missingMatch[1] in payload) {
-        const next = { ...payload };
-        delete next[missingMatch[1]];
-        payload = next;
+        if (missingMatch[1] === 'display_name') {
+          payload = foldDisplayNameIntoCustomFields(payload);
+        } else {
+          const next = { ...payload };
+          delete next[missingMatch[1]];
+          payload = next;
+        }
         continue;
       }
       break;
@@ -290,15 +309,6 @@ export const productService = {
 
     if (payload.default_machine) {
       this.ensureMachine(payload.default_machine).catch(() => {});
-    }
-    if (payload.recipe_name) {
-      this.ensureRecipe({
-        recipe_name: payload.recipe_name,
-        cooking_time_hr: payload.cooking_time_hr,
-        batch_output_kg: payload.batch_output_kg,
-        product_code: payload.product_code,
-        product_name: payload.product_name,
-      }).catch(() => {});
     }
     if (payload.brand) {
       this.ensureBrand(payload.brand).catch(() => {});
@@ -424,10 +434,29 @@ export const productService = {
     let totalSaved = 0;
 
     if (toInsert.length > 0) {
-      const { data: insData, error: insErr } = await supabase
-        .from('products')
-        .insert(toInsert)
-        .select('id');
+      let rows = toInsert;
+      let insData: any = null;
+      let insErr: any = null;
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const res = await supabase.from('products').insert(rows).select('id');
+        if (!res.error) {
+          insData = res.data;
+          insErr = null;
+          break;
+        }
+        insErr = res.error;
+        const missingMatch = res.error.message?.match(/Could not find the '([^']+)' column/);
+        if (missingMatch && rows.some((r) => missingMatch[1] in r)) {
+          rows = rows.map((r) => {
+            if (missingMatch[1] === 'display_name') return foldDisplayNameIntoCustomFields(r);
+            const next = { ...r };
+            delete next[missingMatch[1]];
+            return next;
+          });
+          continue;
+        }
+        break;
+      }
       if (insErr) {
         console.error('Error inserting new products in bulk:', insErr);
         throw new Error(insErr.message);
@@ -436,10 +465,29 @@ export const productService = {
     }
 
     if (toUpdate.length > 0) {
-      const { data: updData, error: updErr } = await supabase
-        .from('products')
-        .upsert(toUpdate, { onConflict: 'id' })
-        .select('id');
+      let rows = toUpdate;
+      let updData: any = null;
+      let updErr: any = null;
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const res = await supabase.from('products').upsert(rows, { onConflict: 'id' }).select('id');
+        if (!res.error) {
+          updData = res.data;
+          updErr = null;
+          break;
+        }
+        updErr = res.error;
+        const missingMatch = res.error.message?.match(/Could not find the '([^']+)' column/);
+        if (missingMatch && rows.some((r) => missingMatch[1] in r)) {
+          rows = rows.map((r) => {
+            if (missingMatch[1] === 'display_name') return foldDisplayNameIntoCustomFields(r);
+            const next = { ...r };
+            delete next[missingMatch[1]];
+            return next;
+          });
+          continue;
+        }
+        break;
+      }
       if (updErr) {
         console.error('Error updating existing products in bulk:', updErr);
         throw new Error(updErr.message);
@@ -635,81 +683,6 @@ export const productService = {
     }
   },
 
-  // Supporting entities: Recipes
-  async getRecipes(): Promise<Recipe[]> {
-    try {
-      const { data, error } = await supabase
-        .from('recipes')
-        .select('*')
-        .neq('deleted', true)
-        .order('recipe_name', { ascending: true });
-
-      if (error) {
-        console.warn('Could not load recipes from Supabase:', error.message);
-        return [];
-      }
-      return (data || []) as Recipe[];
-    } catch (err: any) {
-      console.warn('Network error loading recipes:', err?.message || err);
-      return [];
-    }
-  },
-
-  async createRecipe(payload: Partial<Recipe>): Promise<Recipe> {
-    const prepared = {
-      ...payload,
-      version: payload.version || 1,
-      status: payload.status || 'Active',
-      standard_yield_pct: payload.standard_yield_pct ?? 100,
-      ingredients: payload.ingredients || [],
-      deleted: false,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    };
-    const { data, error } = await supabase
-      .from('recipes')
-      .insert(prepared)
-      .select()
-      .single();
-
-    if (error) {
-      console.error('Error creating recipe in Supabase:', error);
-      throw error;
-    }
-    return data as Recipe;
-  },
-
-  async updateRecipe(id: string, payload: Partial<Recipe>): Promise<Recipe> {
-    const prepared = {
-      ...payload,
-      updated_at: new Date().toISOString(),
-    };
-    const { data, error } = await supabase
-      .from('recipes')
-      .update(prepared)
-      .eq('id', id)
-      .select()
-      .single();
-
-    if (error) {
-      console.error('Error updating recipe in Supabase:', error);
-      throw error;
-    }
-    return data as Recipe;
-  },
-
-  async deleteRecipe(id: string): Promise<void> {
-    const { error } = await supabase
-      .from('recipes')
-      .delete()
-      .eq('id', id);
-
-    if (error) {
-      console.error('Error deleting recipe in Supabase:', error);
-      throw error;
-    }
-  },
-
   // Supporting entities: Packaging Items
   async getPackagingItems(): Promise<PackagingItem[]> {
     try {
@@ -829,28 +802,6 @@ export const productService = {
       await supabase.from('machines').insert({
         name: trimmed,
         status: 'Active',
-        deleted: false,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      });
-    }
-  },
-
-  async ensureRecipe(recipe: { recipe_name: string; cooking_time_hr?: number; batch_output_kg?: number; product_code?: string; product_name?: string }): Promise<void> {
-    const trimmed = cleanText(recipe.recipe_name);
-    if (!trimmed) return;
-    const { data } = await supabase.from('recipes').select('id').eq('recipe_name', trimmed).limit(1);
-    if (!data || data.length === 0) {
-      await supabase.from('recipes').insert({
-        recipe_name: trimmed,
-        cooking_time_hr: num(recipe.cooking_time_hr),
-        batch_output_kg: num(recipe.batch_output_kg),
-        product_code: recipe.product_code || '',
-        product_name: recipe.product_name || '',
-        version: 1,
-        status: 'Active',
-        standard_yield_pct: 100,
-        ingredients: [],
         deleted: false,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),

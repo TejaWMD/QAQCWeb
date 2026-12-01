@@ -11,7 +11,6 @@ import {
   PRIORITIES, ORDER_STATUSES, batchCount, buildRisks, canDeleteOrders, canPlanOrders, canRunOrders,
   fmtDateTime, fmtDuration, fmtQty, fmtRange, fmtTime, logProductionAudit,
 } from "@/lib/production";
-import { activeRecipeFor } from "@/lib/recipeMaster";
 import { fmtDay } from "@/lib/labels";
 import { inputClass, selectClass, primaryButton, subtleButton, labelClass } from "@/components/planning/styles";
 
@@ -44,7 +43,7 @@ const RiskList = ({ title, rows, emptyText }) => (
 
 // Full order view: details, batch numbers, planned vs actual, stock risk and the
 // Start / Finish / Cancel / Delete actions.
-export default function OrderDetailDialog({ order, products = [], recipes = [], packagingItems = [], receipts = [], user, onClose, onChanged }) {
+export default function OrderDetailDialog({ order, products = [], packagingItems = [], receipts = [], user, onClose, onChanged }) {
   const { toast } = useToast();
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -88,8 +87,7 @@ export default function OrderDetailDialog({ order, products = [], recipes = [], 
   };
 
   const product = products.find((p) => p.id === order?.product_id) || null;
-  const recipe = activeRecipeFor(recipes, product || order?.product_id);
-  const risks = buildRisks({ order, product, recipe, packagingItems, receipts });
+  const risks = buildRisks({ order, product, packagingItems, receipts });
   const plannedMins = order?.planned_end
     ? Math.round((new Date(order.planned_end).getTime() - new Date(order.planned_start).getTime()) / 60000)
     : 0;
@@ -233,24 +231,19 @@ export default function OrderDetailDialog({ order, products = [], recipes = [], 
           </div>
         )}
 
-        <div className="rounded-lg border border-[#E2E8F0] bg-white p-3 grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <RiskList
-            title="Materials at risk"
-            rows={risks.materials}
-            emptyText={risks.hasRecipe ? "No ingredients on the active recipe." : "No active recipe for this product."}
-          />
+        <div className="rounded-lg border border-[#E2E8F0] bg-white p-3">
           <RiskList
             title="Packaging at risk"
             rows={risks.packaging}
-            emptyText="No packaging per carton set on the product."
+            emptyText="No packaging per carton set on the product in Product Master."
           />
         </div>
 
-        {(risks.materialsShort.length > 0 || risks.packagingShort.length > 0) && (
+        {risks.packagingShort.length > 0 && (
           <div className="rounded-lg border border-rose-300 bg-rose-600/10 p-3 flex gap-2">
             <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
             <p className="text-xs text-rose-600">
-              Short on {[...risks.materialsShort, ...risks.packagingShort].map((r) => r.name).join(", ")}. Materials are compared with goods received in the warehouse.
+              Short on {risks.packagingShort.map((r) => r.name).join(", ")}.
             </p>
           </div>
         )}

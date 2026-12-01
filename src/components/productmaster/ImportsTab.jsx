@@ -44,13 +44,12 @@ export default function ImportsTab({ imports = [], user, onReload }) {
             <th className="text-right font-semibold px-3 py-2">Updated</th>
             <th className="text-right font-semibold px-3 py-2">Warnings</th>
             <th className="text-right font-semibold px-3 py-2">Errors</th>
-            <th className="text-left font-semibold px-3 py-2">Recipes created</th>
             <th className="px-3 py-2" />
           </tr>
         </thead>
         <tbody>
           {imports.length === 0 ? (
-            <tr><td colSpan={9} className="px-3 py-8 text-center text-[#64748B]">No imports yet.</td></tr>
+            <tr><td colSpan={8} className="px-3 py-8 text-center text-[#64748B]">No imports yet.</td></tr>
           ) : imports.map((record) => (
             <tr key={record.id} className="border-b border-[#E2E8F0]">
               <td className="px-3 py-2 text-[#0F294A] max-w-[240px] truncate" title={record.file_name}>{record.file_name}</td>
@@ -60,7 +59,6 @@ export default function ImportsTab({ imports = [], user, onReload }) {
               <td className="px-3 py-2 text-right text-[#1D4ED8]">{record.updated_count || 0}</td>
               <td className="px-3 py-2 text-right text-amber-700">{record.warnings_count || 0}</td>
               <td className="px-3 py-2 text-right text-rose-600">{record.errors_count ?? record.skipped_count ?? 0}</td>
-              <td className="px-3 py-2 text-[#64748B] max-w-[200px] truncate">{(record.recipes_created || []).join(", ") || "—"}</td>
               <td className="px-3 py-2 text-right">
                 {record.undone ? (
                   <span className="text-[10px] text-[#64748B]">undone</span>

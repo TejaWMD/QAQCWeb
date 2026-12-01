@@ -24,6 +24,7 @@ export interface Product {
   id: string;
   product_code: string;
   product_name: string;
+  display_name?: string;
   product_name_original?: string;
   brand?: string;
   recipe_name?: string;
@@ -82,30 +83,6 @@ export interface Machine {
   capacity_cph?: number;
   status: 'Active' | 'Under Maintenance';
   notes?: string;
-  created_at?: string;
-  updated_at?: string;
-}
-
-export interface Recipe {
-  id: string;
-  recipe_name: string;
-  product_code?: string;
-  product_name?: string;
-  version?: number;
-  status: 'Active' | 'Superseded';
-  batch_output_kg?: number;
-  cooking_time_hr?: number;
-  batch_cartons?: number;
-  standard_yield_pct?: number;
-  ingredients?: Array<{
-    material_id?: string;
-    item_code?: string;
-    material_name?: string;
-    unit?: string;
-    quantity_per_batch?: number;
-  }>;
-  notes?: string;
-  created_by?: string;
   created_at?: string;
   updated_at?: string;
 }

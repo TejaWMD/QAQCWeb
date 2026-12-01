@@ -7,10 +7,9 @@ import { base44 } from "@/api/base44Client";
 import { actingUserName } from "@/lib/permissions";
 import { eventStamp } from "@/lib/warehouse";
 import {
-  barcodeKey, checkBarcode, cleanBarcode, cleanCustomer, derivedFields, mergeNames, normalizeFileStatus,
-  num, productCompleteness, productStatus, saveProductSettings,
+  barcodeKey, checkBarcode, cleanBarcode, cleanCustomer, deriveDisplayName, derivedFields, mergeNames,
+  normalizeFileStatus, num, productCompleteness, productDisplayName, productStatus, saveProductSettings,
 } from "@/lib/productMaster";
-import { ensureRecipeLinks } from "@/lib/recipeMaster";
 
 const norm = (value) => (value || "").toString().toLowerCase().replace(/[^a-z0-9]/g, "");
 const text = (value) => (value ?? "").toString().trim();
@@ -20,8 +19,9 @@ const CALC_TOLERANCE = 0.5;
 // Every column the file can be mapped to.
 export const MAPPING_TARGETS = [
   { key: "product_name", label: "Carton Description", required: true },
+  { key: "display_name", label: "Product Name" },
   { key: "product_code", label: "Item Code", required: true },
-  { key: "recipe_name", label: "Recipe Name" },
+  { key: "recipe_name", label: "Recipe" },
   { key: "cooking_time_hr", label: "Cooking Time (hr)" },
   { key: "batch_output_kg", label: "Batch Output (kg)" },
   { key: "carton_size", label: "Pcs per Carton" },
@@ -44,14 +44,15 @@ export const CUSTOM_TARGET = "custom";
 export const REQUIRED_TARGETS = MAPPING_TARGETS.filter((target) => target.required).map((target) => target.key);
 
 const ALIASES = {
-  product_name: ["item description/ carton description", "item description", "carton description", "product name", "product description", "description", "item name"],
+  product_name: ["item description/ carton description", "item description", "carton description", "product description", "description"],
+  display_name: ["product name", "display name", "short product name", "item name"],
   product_code: ["item code", "product code", "code", "sku", "item"],
   recipe_name: ["recipe", "recipe name"],
   cooking_time_hr: ["cooking time (hr)", "cooking time (hours)", "cooking time", "cook time", "process time"],
   batch_output_kg: ["batch output (kg)", "batch output", "output per batch"],
-  carton_size: ["pcs per carton", "pieces per carton", "units per carton", "pcs/ctn"],
-  net_weight_kg: ["net weight (kg)", "net weight", "nett weight (kg)", "net wt"],
-  net_filling_kg: ["net filling (kg/carton)", "net filling", "filling (kg/carton)"],
+  carton_size: ["unit per carton", "pcs per carton", "pieces per carton", "units per carton", "pcs/ctn"],
+  net_weight_kg: ["unit net weight (kg)", "net weight (unit/ kg)", "net weight (kg)", "net weight", "nett weight (kg)", "net wt"],
+  net_filling_kg: ["carton net filling (kg)", "net filling (kg/carton)", "net filling", "filling (kg/carton)"],
   cartons_per_batch: ["carton/batch", "cartons per batch", "carton per batch", "ctn/batch"],
   brand: ["brand", "brand name"],
   line_type: ["packaging line code", "line code", "line type", "line", "packaging line"],
@@ -158,7 +159,7 @@ const rowValues = (columns, row, mapping) => {
 
 const baseStatus = (product) => productStatus(product);
 
-export function buildImportPreview({ columns, rows, mapping, products = [], recipes = [] }) {
+export function buildImportPreview({ columns, rows, mapping, products = [] }) {
   const byCode = new Map(products.filter((p) => p.product_code).map((p) => [upper(p.product_code), p]));
   const takenBarcodes = new Map();
   products.forEach((product) => {
@@ -168,7 +169,6 @@ export function buildImportPreview({ columns, rows, mapping, products = [], reci
         if (key && !takenBarcodes.has(key)) takenBarcodes.set(key, `${product.product_code} · ${product.product_name}`);
       });
   });
-  const existingRecipeNames = new Set(recipes.map((row) => upper(row.recipe_name)).filter(Boolean));
   const fileCodes = new Map();
   const fileBarcodes = new Map();
   const entries = [];
@@ -186,6 +186,11 @@ export function buildImportPreview({ columns, rows, mapping, products = [], reci
     if (!description) errors.push("Carton Description is missing");
     if (code && fileCodes.has(code)) errors.push(`Item Code repeated in the file (row ${fileCodes.get(code)})`);
     if (code && !fileCodes.has(code)) fileCodes.set(code, entry.number);
+
+    const displayName =
+      values.display_name !== undefined
+        ? text(values.display_name)
+        : productDisplayName(base) || deriveDisplayName(description);
 
     const pcs = values.carton_size !== undefined ? num(values.carton_size) : num(base.carton_size);
     const netWeightKg = values.net_weight_kg !== undefined
@@ -217,15 +222,15 @@ export function buildImportPreview({ columns, rows, mapping, products = [], reci
     [skuBarcode, cartonBarcode].filter(Boolean).forEach((barcode, index) => {
       const key = barcodeKey(barcode);
       const label = index === 0 ? "SKU" : "Carton";
-      const other = fileBarcodes.get(key);
+      const other = fileBarcodes.get(`${index}:${key}`);
       if (other) {
-        errors.push(`${label} barcode ${barcode} is also used on row ${other}`);
+        warnings.push(`${label} barcode ${barcode} is also used on row ${other}`);
       } else {
-        fileBarcodes.set(key, entry.number);
+        fileBarcodes.set(`${index}:${key}`, entry.number);
       }
       const owner = takenBarcodes.get(key);
       if (owner && (!existing || !owner.startsWith(`${existing.product_code} `))) {
-        errors.push(`${label} barcode ${barcode} already belongs to ${owner}`);
+        warnings.push(`${label} barcode ${barcode} is also on ${owner}`);
       }
       const check = checkBarcode(barcode);
       if (!check.ok) warnings.push(`${label} barcode ${barcode}: ${check.reason}`);
@@ -235,6 +240,7 @@ export function buildImportPreview({ columns, rows, mapping, products = [], reci
       ...base,
       product_code: code,
       product_name: description,
+      display_name: displayName,
       product_name_original: text(values.product_name) || base.product_name_original || "",
       brand: values.brand !== undefined ? text(values.brand) : base.brand || "",
       recipe_name: recipeName,
@@ -269,7 +275,7 @@ export function buildImportPreview({ columns, rows, mapping, products = [], reci
       notes: base.notes || "",
       carton_skus: [{ description, item_code: code, barcode: cartonBarcode, units_per_carton: pcs }],
       custom_fields: [
-        ...(base.custom_fields || []),
+        ...(base.custom_fields || []).filter((f) => text(f?.label).toLowerCase() !== "product name"),
         ...Object.entries(values.custom || {}).map(([label, value]) => ({ label, value })),
       ],
       packaging_per_carton: base.packaging_per_carton || [],
@@ -293,19 +299,15 @@ export function buildImportPreview({ columns, rows, mapping, products = [], reci
   });
 
   const usable = entries.filter((entry) => entry.action !== "error");
-  const recipeNames = [...new Set(usable.map((entry) => upper(entry.record.recipe_name)).filter(Boolean))];
-  const newRecipes = recipeNames.filter((name) => !existingRecipeNames.has(name));
 
   return {
     entries,
-    recipesToCreate: newRecipes,
     counts: {
       total: entries.length,
       create: usable.filter((entry) => entry.action === "create").length,
       update: usable.filter((entry) => entry.action === "update").length,
       errors: entries.filter((entry) => entry.action === "error").length,
       warnings: usable.filter((entry) => entry.warnings.length).length,
-      recipes: newRecipes.length,
     },
   };
 }
@@ -341,7 +343,7 @@ const fromStored = (type, value) => {
   return value;
 };
 
-export const runImport = async ({ user, fileName, entries, settings = {}, recipes = [] }) => {
+export const runImport = async ({ user, fileName, entries, settings = {} }) => {
   const usable = importableEntries(entries);
   const toCreate = usable.filter((entry) => entry.action === "create");
   const toUpdate = usable.filter((entry) => entry.action === "update");
@@ -357,13 +359,11 @@ export const runImport = async ({ user, fileName, entries, settings = {}, recipe
   });
 
   const changes = [];
-  const saved = []; // { id, entry }
 
   for (const chunk of chunks(toCreate, 100)) {
     const records = chunk.map((entry) => entry.record);
     await productService.bulkUpsertProducts(records);
     chunk.forEach((entry) => {
-      saved.push({ id: entry.existingId || "", entry });
       changes.push({ product_id: entry.record.product_code, action: "create", label: entry?.label || entry.record.product_name, fields: [] });
     });
   }
@@ -372,13 +372,12 @@ export const runImport = async ({ user, fileName, entries, settings = {}, recipe
     const records = chunk.map((entry) => ({ id: entry.existingId, ...entry.record }));
     await productService.bulkUpsertProducts(records);
     chunk.forEach((entry) => {
-      saved.push({ id: entry.existingId, entry });
       const fields = diffFields(entry.existing || {}, entry.record);
       if (fields.length) changes.push({ product_id: entry.existingId, action: "update", label: entry.label, fields });
     });
   }
 
-  // Resolve real database product IDs for newly created products before linking recipes & storing undo history
+  // Resolve real database product IDs for newly created products before storing undo history
   const allProductsAfter = await productService.getAllProducts().catch(() => []);
   const idByCode = new Map(allProductsAfter.filter((p) => p.product_code).map((p) => [upper(p.product_code), p.id]));
 
@@ -388,22 +387,6 @@ export const runImport = async ({ user, fileName, entries, settings = {}, recipe
       const resolvedId = idByCode.get(upper(change.product_id));
       if (resolvedId) change.product_id = resolvedId;
     }
-  });
-
-  // One Recipe Master record per unique recipe name; products link to it.
-  const { created: recipesCreated } = await ensureRecipeLinks({
-    products: saved
-      .map(({ id, entry }) => ({
-        id: id || idByCode.get(upper(entry.record.product_code)) || "",
-        recipe_name: entry.record.recipe_name,
-        cooking_time_hr: entry.record.cooking_time_hr,
-        batch_output_kg: entry.record.batch_output_kg,
-        product_code: entry.record.product_code,
-        product_name: entry.record.product_name,
-      }))
-      .filter((p) => p.id),
-    recipes,
-    user,
   });
 
   const warned = usable.filter((entry) => entry.warnings.length).length;
@@ -416,7 +399,7 @@ export const runImport = async ({ user, fileName, entries, settings = {}, recipe
     skipped_count: entries.filter((entry) => entry.action === "error").length,
     warnings_count: warned,
     errors_count: entries.filter((entry) => entry.action === "error").length,
-    recipes_created: recipesCreated,
+    recipes_created: [],
     machines_created: [],
     changes,
     undone: false,
@@ -443,12 +426,12 @@ export const runImport = async ({ user, fileName, entries, settings = {}, recipe
     module: "Product Master",
     action: "Imported",
     record_id: fileName,
-    details: `${toCreate.length} created, ${toUpdate.length} updated, ${record.errors_count} error(s), ${record.warnings_count} warning(s), ${recipesCreated.length} recipe(s) created from ${fileName}`,
+    details: `${toCreate.length} created, ${toUpdate.length} updated, ${record.errors_count} error(s), ${record.warnings_count} warning(s) from ${fileName}`,
     old_value: "",
     new_value: `${toCreate.length + toUpdate.length} row(s) imported`,
   });
 
-  return { record, savedSettings, recipesCreated };
+  return { record, savedSettings };
 };
 
 export const undoImport = async ({ record, user }) => {

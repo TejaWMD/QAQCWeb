@@ -7,7 +7,7 @@ import { Plus, ShieldCheck } from "lucide-react";
 import BatchYieldDialog from "@/components/yieldloss/BatchYieldDialog";
 import { panelClass, primaryButton, labelClass } from "@/components/planning/styles";
 import { actingUserName } from "@/lib/permissions";
-import { loadProducts, loadRecipes } from "@/lib/planning";
+import { loadProducts } from "@/lib/planning";
 import { loadBatchRecords } from "@/lib/labels";
 import { loadOrders } from "@/lib/production";
 import { fmtDay } from "@/lib/labels";
@@ -18,15 +18,15 @@ import {
 export default function BatchYieldTab({ settings }) {
   const { user } = useAuth();
   const { toast } = useToast();
-  const [data, setData] = useState({ yields: [], records: [], products: [], recipes: [], orders: [], movements: [] });
+  const [data, setData] = useState({ yields: [], records: [], products: [], orders: [], movements: [] });
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
 
   const load = async () => {
-    const [yields, records, products, recipes, orders, movements] = await Promise.all([
-      loadBatchYields(), loadBatchRecords(), loadProducts(), loadRecipes(), loadOrders(), loadIssues(),
+    const [yields, records, products, orders, movements] = await Promise.all([
+      loadBatchYields(), loadBatchRecords(), loadProducts(), loadOrders(), loadIssues(),
     ]);
-    setData({ yields, records, products, recipes, orders, movements });
+    setData({ yields, records, products, orders, movements });
     setLoading(false);
   };
 
@@ -136,7 +136,6 @@ export default function BatchYieldTab({ settings }) {
         settings={settings}
         records={data.records}
         products={data.products}
-        recipes={data.recipes}
         orders={data.orders}
         movements={data.movements}
         yields={data.yields}

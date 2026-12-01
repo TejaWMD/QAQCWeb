@@ -17,7 +17,6 @@ import {
 } from "@/lib/production";
 import { inputClass, selectClass, primaryButton, subtleButton, panelClass, labelClass } from "@/components/planning/styles";
 import { num } from "@/lib/planning";
-import { activeRecipeFor } from "@/lib/recipeMaster";
 
 const STATUS_STYLES = {
   Planned: "bg-[#EBF3FF] text-[#1D4ED8] border-[#BFD7FF]",
@@ -29,7 +28,7 @@ const STATUS_STYLES = {
 export default function ProductionOrders() {
   const { user } = useAuth();
   const { toast } = useToast();
-  const { orders, products, machines, recipes, packagingItems, receipts, settings, loading, reload } = useProductionData();
+  const { orders, products, machines, packagingItems, receipts, settings, loading, reload } = useProductionData();
   const [dateFilter, setDateFilter] = useState("");
   const [machineFilter, setMachineFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -53,12 +52,11 @@ export default function ProductionOrders() {
     const map = {};
     rows.forEach((o) => {
       const product = products.find((p) => p.id === o.product_id) || null;
-      const recipe = activeRecipeFor(recipes, o.product_id);
-      const risk = buildRisks({ order: o, product, recipe, packagingItems, receipts });
+      const risk = buildRisks({ order: o, product, packagingItems, receipts });
       map[o.id] = { materials: risk.materialsShort.length, packaging: risk.packagingShort.length };
     });
     return map;
-  }, [rows, products, recipes, packagingItems, receipts]);
+  }, [rows, products, packagingItems, receipts]);
   const detail = active.find((o) => o.id === detailId) || null;
 
   const quickRun = async (order, finish) => {
@@ -246,7 +244,6 @@ export default function ProductionOrders() {
         onSaved={reload}
         products={products.filter((p) => p.active !== false && !p.hidden)}
         machines={machines}
-        recipes={recipes}
         orders={orders}
         settings={settings}
         user={user}
@@ -264,7 +261,6 @@ export default function ProductionOrders() {
         <OrderDetailDialog
           order={detail}
           products={products}
-          recipes={recipes}
           packagingItems={packagingItems}
           receipts={receipts}
           user={user}

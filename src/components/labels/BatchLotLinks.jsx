@@ -25,7 +25,7 @@ export default function BatchLotLinks({ lots = [], packaging = [] }) {
           <FlaskConical className="w-3 h-3" /> Ingredient lots
         </p>
         {lots.length === 0 ? (
-          <p className="text-xs text-[#64748B]">This product has no active recipe, so no ingredient lots can be linked.</p>
+          <p className="text-xs text-[#64748B]">No raw material lots have been issued against this batch or its order yet.</p>
         ) : (
           <ul className="space-y-2">
             {lots.map((material) => (

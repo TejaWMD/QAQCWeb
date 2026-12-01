@@ -12,8 +12,9 @@ export const DEFAULT_CUSTOMER = "GENERAL";
 export const FIELD_LABELS = {
   product_code: "Item Code",
   product_name: "Carton Description",
+  display_name: "Product Name",
   brand: "Brand",
-  recipe_name: "Recipe Name",
+  recipe_name: "Recipe",
   cooking_time_hr: "Cooking Time (hr)",
   batch_output_kg: "Batch Output (kg)",
   carton_size: "Pcs per Carton",
@@ -70,12 +71,40 @@ export const derivedFields = ({ carton_size, net_weight_kg, batch_output_kg, she
 };
 
 // ---- cleaning ---------------------------------------------------------------
-// Barcodes lose a leading "*" and are stored as text.
-export const cleanBarcode = (value) => clean(value).replace(/^\*+/, "").trim();
+// Barcodes lose a leading "*" and are stored as text; placeholders like "-" become empty.
+export const cleanBarcode = (value) => {
+  const s = clean(value).replace(/^\*+/, "").trim();
+  if (!s || /^[-–—]+$/.test(s) || /^(N\/?A|NONE)$/i.test(s)) return "";
+  return s;
+};
 // Matching ignores "*" and one leading zero.
 export const barcodeKey = (value) => cleanBarcode(value).replace(/^0/, "");
 export const cleanCustomer = (value) => upper(value) || DEFAULT_CUSTOMER;
 export const normalizeFileStatus = (value) => (upper(value) === "ACTIVE" ? "Active" : "Inactive");
+
+// Derive a short Product Name from Carton Description when display_name is not yet stored.
+export const deriveDisplayName = (cartonDescription) => {
+  const raw = clean(cartonDescription);
+  if (!raw) return "";
+  // e.g. "CIK SURI MESTI SEDAP (100G X 14 X 2)" -> "CIK SURI MESTI SEDAP 100G"
+  const paren = raw.replace(/\(\s*([0-9.,]+\s*(?:G|KG|ML|L|GM))\s*(?:x|×|\*)\s*[^)]+\)\s*$/i, "$1").trim();
+  if (paren !== raw) return paren;
+  // e.g. "99 RASTO GARLIC SPREAD CHEESE 200G X 12" -> "99 RASTO GARLIC SPREAD CHEESE 200G"
+  // e.g. "CIK SURI CHICKEN STOCK 100G X 14 X 4" -> "CIK SURI CHICKEN STOCK 100G"
+  return raw.replace(/\s*(?:x|×|\*)\s*\d+(?:'s)?(?:\s*(?:x|×|\*)\s*\d+(?:'s)?)*\s*$/i, "").trim() || raw;
+};
+
+// Preferred Product Name (matches the "Product Name" column in Product Master).
+export const productDisplayName = (product) => {
+  if (!product) return "";
+  const explicit = clean(product.display_name);
+  if (explicit) return explicit;
+  const fromCustom = Array.isArray(product.custom_fields)
+    ? product.custom_fields.find((f) => clean(f?.label).toLowerCase() === "product name")?.value
+    : "";
+  if (clean(fromCustom)) return clean(fromCustom);
+  return deriveDisplayName(product.product_name) || clean(product.recipe_name) || clean(product.product_name);
+};
 
 import { productService } from "@/services/productService";
 
@@ -176,6 +205,7 @@ export const isPapadamProduct = (product) => {
   if (!product) return false;
   const hay = [
     product.product_name,
+    product.display_name,
     product.product_name_original,
     product.recipe_name,
     product.product_code,
@@ -296,10 +326,12 @@ export const productPayload = (form) => {
   const customer = cleanCustomer(form.customer);
   const code = clean(form.product_code).toUpperCase();
   const description = clean(form.product_name);
+  const displayName = clean(form.display_name) || deriveDisplayName(description);
   const cartonBarcode = cleanBarcode(form.carton_barcode);
   return {
     product_code: code,
     product_name: description,
+    display_name: displayName,
     product_name_original: form.product_name_original || description,
     brand: clean(form.brand),
     recipe_name: clean(form.recipe_name),
@@ -343,6 +375,7 @@ export const productPayload = (form) => {
 export const blankProduct = () => ({
   product_code: "",
   product_name: "",
+  display_name: "",
   product_name_original: "",
   brand: "",
   recipe_name: "",
@@ -376,6 +409,7 @@ export const blankProduct = () => ({
 export const productToForm = (product = {}) => ({
   ...blankProduct(),
   ...product,
+  display_name: productDisplayName(product),
   customer: product.customer || (product.channels || [])[0] || DEFAULT_CUSTOMER,
   net_weight_kg: num(product.net_weight_kg) || (num(product.target_net_weight_g) ? num(product.target_net_weight_g) / 1000 : ""),
   cooking_time_hr: num(product.cooking_time_hr) || (num(product.cooking_time_min) ? num(product.cooking_time_min) / 60 : ""),
@@ -383,9 +417,10 @@ export const productToForm = (product = {}) => ({
 
 // ---- CSV out ----------------------------------------------------------------
 export const PRODUCT_CSV_HEADERS = [
-  "Item Description/ Carton Description", "Item Code", "Recipe", "Cooking Time (hr)", "Batch Output (kg)",
-  "Pcs per carton", "Net Weight (kg)", "Net Filling (kg/Carton)", "Carton/Batch", "Brand", "Line Code",
-  "Batch Code", "Shelf Life (Months)", "NEW SKU Barcode", "NEW Carton Barcode", "Customer", "Status (Active/ na)",
+  "Item Description/ Carton Description", "Product Name", "Item Code", "Recipe", "Machine (Tank)",
+  "Cooking Time (hr)", "Batch Output (kg)", "Unit per carton", "Unit Net Weight (kg)",
+  "Carton Net Filling (kg)", "Carton/Batch", "Brand", "Packaging Line",
+  "Batch Code", "Shelf Life (Months)", "SKU Barcode", "Carton Barcode", "Customer", "Status (Active/ na)",
 ];
 
 export const downloadCsv = (filename, headers, rows) => {
@@ -406,8 +441,8 @@ export const downloadCsv = (filename, headers, rows) => {
 export const TEMPLATE_HEADERS = PRODUCT_CSV_HEADERS;
 
 export const TEMPLATE_EXAMPLE = [
-  "EXAMPLE SAUCE 500G X 12", "EX500GX12", "EXAMPLE SAUCE", "1.5", "600", "12", "0.5", "6", "100",
-  "EXAMPLE", "SAUCE", "EXS", "12", "9556123456789", "9556123456796", "GENERAL", "Active",
+  "EXAMPLE SAUCE 500G X 12", "EXAMPLE SAUCE 500G", "EX500GX12", "EXAMPLE SAUCE", "CK1", "1.5", "600",
+  "12", "0.5", "6", "100", "EXAMPLE", "SAUCE", "EXS", "12", "9556123456789", "9556123456796", "GENERAL", "Active",
 ];
 
 export const downloadBlankTemplate = () =>
@@ -415,9 +450,10 @@ export const downloadBlankTemplate = () =>
 
 // One row per product in the datasheet column order.
 export const productExportRow = (p) => [
-  p.product_name || "", p.product_code || "", p.recipe_name || "", num(p.cooking_time_hr) || "",
-  num(p.batch_output_kg) || "", num(p.carton_size) || "", num(p.net_weight_kg) || "",
-  num(p.net_filling_kg) || "", num(p.cartons_per_batch) || "", p.brand || "", p.line_type || "",
-  p.batch_prefix || "", num(p.shelf_life_months) || "", p.barcode || "", p.carton_barcode || "",
+  p.product_name || "", productDisplayName(p), p.product_code || "", p.recipe_name || "",
+  p.default_machine || "", num(p.cooking_time_hr) || "", num(p.batch_output_kg) || "",
+  num(p.carton_size) || "", num(p.net_weight_kg) || "", num(p.net_filling_kg) || "",
+  num(p.cartons_per_batch) || "", p.brand || "", p.line_type || "", p.batch_prefix || "",
+  num(p.shelf_life_months) || "", p.barcode || "", p.carton_barcode || "",
   p.customer || "", productStatus(p),
 ];

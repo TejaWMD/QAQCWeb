@@ -20,7 +20,7 @@ const toName = (item) => {
 const unique = (...lists) => [...new Set(lists.flat().map(toName).filter(Boolean))];
 
 // The datasheet fields; the calculated columns are shown but never typed in.
-export default function DatasheetFields({ form, set, brands = [], customers = [], machines = [], recipeNames = [] }) {
+export default function DatasheetFields({ form, set, brands = [], customers = [], machines = [] }) {
   const [lineTypes, setLineTypes] = useState(DEFAULT_LINE_TYPES);
 
   useEffect(() => {
@@ -50,9 +50,15 @@ export default function DatasheetFields({ form, set, brands = [], customers = []
         <Field label="Item Code *">
           <Input value={form.product_code} onChange={(e) => set("product_code", e.target.value)} className={inputClass} placeholder="RSPT350GX12" />
         </Field>
+        <Field label="Product Name">
+          <Input value={form.display_name || ""} onChange={(e) => set("display_name", e.target.value)} className={inputClass} placeholder="RASTO TRADITIONAL PASTA SAUCE 350G" />
+        </Field>
         <Field label="Carton Description *">
           <Input value={form.product_name} onChange={(e) => set("product_name", e.target.value)} className={inputClass} placeholder="RASTO TRADITIONAL PASTA SAUCE 350G X 12" />
         </Field>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
         <Field label="Brand">
           <SearchableSelect
             value={form.brand || ""}
@@ -64,19 +70,8 @@ export default function DatasheetFields({ form, set, brands = [], customers = []
             clearable
           />
         </Field>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <Field label="Recipe Name">
-          <SearchableSelect
-            value={form.recipe_name || ""}
-            onValueChange={(v) => set("recipe_name", v)}
-            options={unique(recipeNames, [form.recipe_name])}
-            placeholder="Select or enter recipe..."
-            searchPlaceholder="Search or type recipe..."
-            allowCustom
-            clearable
-          />
+        <Field label="Recipe">
+          <Input value={form.recipe_name || ""} onChange={(e) => set("recipe_name", e.target.value)} className={inputClass} placeholder="RASTO TRADITIONAL PASTA SAUCE" />
         </Field>
         <Field label="Line Type">
           <SearchableSelect

@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { AlertTriangle, Check, Download } from "lucide-react";
 import InlineCell from "@/components/productmaster/InlineCell";
 import {
-  auditFieldChanges, canEditProductField, downloadCsv, num, productCompleteness, productPayload, productStatus, productToForm,
+  auditFieldChanges, canEditProductField, downloadCsv, num, productCompleteness, productDisplayName, productPayload, productStatus, productToForm,
 } from "@/lib/productMaster";
 import { inputClass, selectClass, subtleButton, panelClass } from "@/components/planning/styles";
 
@@ -38,14 +38,14 @@ export default function CompletenessTab({ products = [], brands = [], user, onRe
       .filter((p) => brand === "all" || (p.brand || "") === brand)
       .filter((p) => status === "all" || productStatus(p) === status)
       .filter((p) => (onlyGaps ? productCompleteness(p).incomplete : true))
-      .filter((p) => !needle || `${p.product_code} ${p.product_name} ${p.brand}`.toLowerCase().includes(needle));
+      .filter((p) => !needle || `${p.product_code} ${productDisplayName(p)} ${p.product_name} ${p.brand}`.toLowerCase().includes(needle));
   }, [products, search, brand, status, onlyGaps]);
 
   const exportGaps = () =>
     downloadCsv(
       "product-data-gaps.csv",
-      ["Item Code", "Carton Description", "Brand", "Missing"],
-      filtered.map((p) => [p.product_code || "", p.product_name || "", p.brand || "", productCompleteness(p).core.join("; ")])
+      ["Item Code", "Product Name", "Carton Description", "Brand", "Missing"],
+      filtered.map((p) => [p.product_code || "", productDisplayName(p), p.product_name || "", p.brand || "", productCompleteness(p).core.join("; ")])
     );
 
   return (
@@ -82,6 +82,7 @@ export default function CompletenessTab({ products = [], brands = [], user, onRe
           <thead>
             <tr className="text-[10px] uppercase tracking-widest text-[#64748B] border-b border-[#E2E8F0]">
               <th className="text-left font-semibold px-3 py-2">Item Code</th>
+              <th className="text-left font-semibold px-3 py-2">Product Name</th>
               <th className="text-left font-semibold px-3 py-2">Carton Description</th>
               <th className="text-left font-semibold px-3 py-2">Batch Code</th>
               <th className="text-left font-semibold px-3 py-2">Shelf Life</th>
@@ -95,12 +96,13 @@ export default function CompletenessTab({ products = [], brands = [], user, onRe
           </thead>
           <tbody>
             {filtered.length === 0 ? (
-              <tr><td colSpan={10} className="px-3 py-8 text-center text-[#64748B]">Nothing to show.</td></tr>
+              <tr><td colSpan={11} className="px-3 py-8 text-center text-[#64748B]">Nothing to show.</td></tr>
             ) : filtered.map((p) => {
               const completeness = productCompleteness(p);
               return (
                 <tr key={p.id} className="border-b border-[#E2E8F0] hover:bg-[#F1F5F9]">
                   <td className="px-3 py-2 text-[#0F294A] font-semibold whitespace-nowrap">{p.product_code}</td>
+                  <td className="px-3 py-2 text-[#0F294A] max-w-[220px] truncate" title={productDisplayName(p)}>{productDisplayName(p) || "—"}</td>
                   <td className="px-3 py-2 text-[#64748B] max-w-[240px] truncate" title={p.product_name}>{p.product_name}</td>
                   <td className="px-3 py-2">
                     <Cell filled={!!p.batch_prefix}>

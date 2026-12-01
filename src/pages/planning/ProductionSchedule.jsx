@@ -17,7 +17,7 @@ import { inputClass, selectClass, primaryButton, subtleButton, labelClass } from
 // Day view: one column per machine, 00:00 to 24:00 down the side.
 export default function ProductionSchedule() {
   const { user } = useAuth();
-  const { orders, products, machines, recipes, packagingItems, receipts, settings, loading, reload } = useProductionData();
+  const { orders, products, machines, packagingItems, receipts, settings, loading, reload } = useProductionData();
   const [date, setDate] = useState(todayStr());
   const [location, setLocation] = useState("all");
   const [generateOpen, setGenerateOpen] = useState(false);
@@ -91,7 +91,6 @@ export default function ProductionSchedule() {
         onSaved={reload}
         products={products.filter((p) => p.active !== false && !p.hidden)}
         machines={machines}
-        recipes={recipes}
         orders={orders}
         settings={settings}
         user={user}
@@ -112,7 +111,6 @@ export default function ProductionSchedule() {
         <OrderDetailDialog
           order={detail}
           products={products}
-          recipes={recipes}
           packagingItems={packagingItems}
           receipts={receipts}
           user={user}

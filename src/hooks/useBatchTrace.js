@@ -2,11 +2,10 @@ import { useEffect, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { supabase } from "@/api/supabaseClient";
 import { loadOrders } from "@/lib/production";
-import { loadRecipes } from "@/lib/planning";
 import { loadBatchRecords } from "@/lib/labels";
 import {
   batchesUsingLot, downtimeInBatchWindow, ingredientLotsForBatch, loadDowntimes, loadLotReceipts, loadMovements,
-  lotDetails, packagingIssuedForBatch, productRecipe,
+  lotDetails, packagingIssuedForBatch,
 } from "@/lib/batchTrace";
 
 const upper = (v) => (v || "").trim().toUpperCase();
@@ -34,10 +33,9 @@ export default function useBatchTrace(batch, lot) {
     let active = true;
     const load = async () => {
       setData((prev) => ({ ...prev, loading: true }));
-      const [records, orders, recipes, receipts, movements, downtimes, holdsRes, defectsRes, wmsRes, plRes] = await Promise.all([
+      const [records, orders, receipts, movements, downtimes, holdsRes, defectsRes, wmsRes, plRes] = await Promise.all([
         loadBatchRecords(),
         loadOrders(),
-        loadRecipes(),
         loadLotReceipts(),
         loadMovements(),
         loadDowntimes(),
@@ -60,13 +58,13 @@ export default function useBatchTrace(batch, lot) {
         record,
         order,
         downtimes: record ? downtimeInBatchWindow({ record, order, downtimes }) : [],
-        lots: record ? ingredientLotsForBatch({ recipe: productRecipe(recipes, record.product_id), receipts }) : [],
+        lots: record ? ingredientLotsForBatch({ record, movements, receipts }) : [],
         packaging: record ? packagingIssuedForBatch({ record, movements }) : [],
         holds: Array.isArray(holdsRes) ? holdsRes : holdsRes?.items || [],
         defects: Array.isArray(defectsRes) ? defectsRes : defectsRes?.items || [],
         wmsStock: Array.isArray(wmsRes) ? wmsRes : [],
         plDispatches: Array.isArray(plRes) ? plRes : [],
-        lotMatches: lot ? batchesUsingLot({ lot, records, recipes, receipts, movements }) : [],
+        lotMatches: lot ? batchesUsingLot({ lot, records, receipts, movements }) : [],
         lotInfo: lot ? lotDetails({ lot, receipts, movements }) : { receipts: [], movements: [] },
       });
     };

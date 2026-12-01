@@ -1,8 +1,7 @@
-// Shared logic for the Planning section: product master, recipe versions and machines.
+// Shared logic for the Planning section: product master and machines.
 import { base44 } from "@/api/base44Client";
 import { actingUserName, appRoleOf, canAccess, isAdminUser } from "@/lib/permissions";
 import { eventStamp } from "@/lib/warehouse";
-import { activeRecipeFor, recipeVersionsFor } from "@/lib/recipeMaster";
 
 import { productService } from "@/services/productService";
 import { supabase } from "@/api/supabaseClient";
@@ -11,9 +10,7 @@ export const PRODUCT_CATEGORIES = ["Sauce", "Paste", "Seasoning", "Honey", "Beve
 export const MACHINE_STATUSES = ["Active", "Under Maintenance"];
 export const INGREDIENT_UNITS = ["kg", "g", "L", "ml", "PCS", "pack", "box"];
 
-// Recipes, products, and machines are editable by admins, assigned roles, or anyone granted the module.
-export const canEditRecipes = (user) =>
-  isAdminUser(user) || canAccess(user, "recipe_master") || ["qa_officer", "manager", "supervisor"].includes(appRoleOf(user));
+// Products and machines are editable by admins, assigned roles, or anyone granted the module.
 export const canEditProducts = (user) =>
   isAdminUser(user) || canAccess(user, "product_master") || ["manager", "supervisor", "qa_officer"].includes(appRoleOf(user));
 export const canEditMachines = (user) =>
@@ -30,15 +27,11 @@ export const loadProducts = async () => {
   return await productService.getActiveProducts();
 };
 
-export const loadRecipes = async () => {
-  return await productService.getRecipes();
-};
-
 export const loadPackagingItems = async () => {
   return await productService.getPackagingItems();
 };
 
-// Warehouse materials that recipes draw from (empty when the warehouse list is unused).
+// Warehouse materials (empty when the warehouse list is unused).
 export const loadMaterials = async () => {
   try {
     const { data, error } = await supabase.from('warehouse_items').select('*').order('item_code');
@@ -57,14 +50,6 @@ const upper = (s) => (s || "").trim().toUpperCase();
 
 export const codeExists = (code, products, ignoreId) =>
   products.some((p) => p.id !== ignoreId && upper(p.product_code) === upper(code));
-
-// A product is resolved through its recipe link (shared by every product with the
-// same recipe name), so a product or a product id both work here.
-export const versionsFor = (recipes, product) => recipeVersionsFor(recipes, product);
-
-export const activeRecipe = (recipes, product) => activeRecipeFor(recipes, product);
-
-export const nextVersion = (recipes, product) => num(versionsFor(recipes, product)[0]?.version) + 1;
 
 export const logPlanningAudit = async ({ user, module, action, recordId, details, oldValue = "", newValue = "" }) => {
   try {

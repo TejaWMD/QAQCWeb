@@ -1,9 +1,8 @@
 // Shared product linking for the batch, warehouse and QA modules: every one of
-// them reads finished goods from the Product Master and the recipe that belongs
-// to the item, instead of keeping its own copy of the product name.
+// them reads finished goods from the Product Master instead of keeping its own
+// copy of the product name.
 import { loadBatchRecords } from "@/lib/labels";
-import { loadProducts, loadRecipes } from "@/lib/planning";
-import { activeRecipeFor } from "@/lib/recipeMaster";
+import { loadProducts } from "@/lib/planning";
 
 // The three fields stored on any record that points at a Product Master item.
 export const productLink = (product) => ({
@@ -27,13 +26,7 @@ export const batchesForProduct = (records = [], productId) =>
         .filter(Boolean)
         .sort();
 
-// The active recipe of the item (product id accepted as well).
-export const recipeOf = (recipes = [], product) => activeRecipeFor(recipes, product);
-
-export const recipeLabel = (recipe) =>
-  recipe ? `${recipe.recipe_name || "Recipe"} · v${recipe.version}` : "";
-
 export const loadProductLinkData = async () => {
-  const [products, recipes, records] = await Promise.all([loadProducts(), loadRecipes(), loadBatchRecords()]);
-  return { products, recipes, records };
+  const [products, records] = await Promise.all([loadProducts(), loadBatchRecords()]);
+  return { products, records };
 };

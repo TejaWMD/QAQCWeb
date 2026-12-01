@@ -46,7 +46,6 @@ const WmsWarehouse = lazy(() => import('./pages/wms/WmsWarehouse'));
 
 // Master Data & Entry
 const ProductMaster = lazy(() => import('./pages/masters/ProductMaster'));
-const RecipeMaster = lazy(() => import('./pages/masters/RecipeMaster'));
 
 // System Admin & Governance
 const UserManagement = lazy(() => import('./pages/admin/UserManagement'));
@@ -114,7 +113,7 @@ const AuthenticatedApp = () => {
           <Route path="/packaging-approvals" element={<Navigate to="/packaging-stock" replace />} />
           <Route path="/pic-product-entry" element={<Navigate to="/product-master" replace />} />
           <Route path="/product-master" element={<ProductMaster />} />
-          <Route path="/recipe-master" element={<RecipeMaster />} />
+          <Route path="/recipe-master" element={<Navigate to="/product-master" replace />} />
           <Route path="/production-orders" element={<ProductionOrders />} />
           <Route path="/production-schedule" element={<ProductionSchedule />} />
           <Route path="/create-batch" element={<CreateBatch />} />

@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { DEFAULT_SETTINGS, canEditYieldSettings, loadYieldSettings } from "@/lib/yieldLoss";
 import YieldLossDashboard from "@/components/yieldloss/YieldLossDashboard";
 import BatchYieldTab from "@/components/yieldloss/BatchYieldTab";
+import ResidualLossTab from "@/components/yieldloss/ResidualLossTab";
 import PackagingWasteTab from "@/components/yieldloss/PackagingWasteTab";
 import GiveawayTab from "@/components/yieldloss/GiveawayTab";
 import ReworkTab from "@/components/yieldloss/ReworkTab";
@@ -14,6 +15,7 @@ import { subtleButton } from "@/components/planning/styles";
 const TABS = [
   { key: "dashboard", label: "Dashboard" },
   { key: "yield", label: "Batch Yield" },
+  { key: "residual", label: "Residual Product Loss" },
   { key: "waste", label: "Packaging Waste" },
   { key: "giveaway", label: "Giveaway" },
   { key: "rework", label: "Rework" },
@@ -65,6 +67,7 @@ export default function YieldLoss() {
 
       {tab === "dashboard" && <YieldLossDashboard settings={settings} />}
       {tab === "yield" && <BatchYieldTab settings={settings} />}
+      {tab === "residual" && <ResidualLossTab />}
       {tab === "waste" && <PackagingWasteTab settings={settings} />}
       {tab === "giveaway" && <GiveawayTab settings={settings} />}
       {tab === "rework" && <ReworkTab settings={settings} />}

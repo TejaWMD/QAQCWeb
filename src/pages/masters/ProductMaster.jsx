@@ -16,7 +16,6 @@ import {
   activeNames, canManageProducts, loadProductSettings, productCompleteness, productStatus,
 } from "@/lib/productMaster";
 import { deleteProduct, setProductStatus, usageSummary } from "@/lib/productLifecycle";
-import { loadRecipes } from "@/lib/recipeMaster";
 import { loadMachines, loadPackagingItems } from "@/lib/planning";
 import { primaryButton, subtleButton } from "@/components/planning/styles";
 
@@ -36,7 +35,6 @@ export default function ProductMaster() {
   const [products, setProducts] = useState([]); // deleted ones included
   const [machines, setMachines] = useState([]);
   const [packagingItems, setPackagingItems] = useState([]);
-  const [recipes, setRecipes] = useState([]);
   const [settings, setSettings] = useState({ id: "", brands: [], channels: [], mapping: null, mapping_signature: "" });
   const [imports, setImports] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -46,18 +44,16 @@ export default function ProductMaster() {
   const [busyId, setBusyId] = useState("");
 
   const load = async () => {
-    const [productRows, machineRows, itemRows, recipeRows, settingsDoc, importRows] = await Promise.all([
+    const [productRows, machineRows, itemRows, settingsDoc, importRows] = await Promise.all([
       productService.getAllProducts().catch(() => []),
       loadMachines(),
       loadPackagingItems(),
-      loadRecipes(),
       loadProductSettings(),
       base44.entities.ProductImport.list("-imported_at", 100).catch(() => []),
     ]);
     setProducts(Array.isArray(productRows) ? productRows : []);
     setMachines(machineRows);
     setPackagingItems(itemRows);
-    setRecipes(recipeRows);
     setSettings(settingsDoc);
     setImports(Array.isArray(importRows) ? importRows : []);
     setLoading(false);
@@ -184,7 +180,6 @@ export default function ProductMaster() {
         machines={machines}
         brands={brands}
         customers={customers}
-        recipes={recipes}
         packagingItems={packagingItems}
         onSaved={async () => { closeDialog(); await load(); }}
       />
@@ -193,7 +188,6 @@ export default function ProductMaster() {
         open={importOpen}
         onClose={() => setImportOpen(false)}
         products={products}
-        recipes={recipes}
         settings={settings}
         onSaved={load}
       />
