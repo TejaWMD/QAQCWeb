@@ -1,28 +1,23 @@
 import { createClient } from "@supabase/supabase-js";
 
-const MANAGER_SUPABASE_URL =
-  import.meta.env.VITE_MANAGER_SUPABASE_URL ||
-  "https://mjrqamakqqsqqmuvaqpw.supabase.co";
+const MANAGER_SUPABASE_URL = import.meta.env.VITE_MANAGER_SUPABASE_URL || "";
 
-const MANAGER_SUPABASE_ANON_KEY =
-  import.meta.env.VITE_MANAGER_SUPABASE_ANON_KEY ||
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1qcnFhbWFrcXFzcXFtdXZhcXB3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI0NjQyOTgsImV4cCI6MjEwODA0MDI5OH0.5VWlGTl87khT4JHlLLoT8IAwmceToyNZcN2EjfDohKg";
+const MANAGER_SUPABASE_ANON_KEY = import.meta.env.VITE_MANAGER_SUPABASE_ANON_KEY || "";
 
 export const WMD_HUB_URL = "https://tejawmd.github.io/MainApp/";
 
 // Isolated read-only Supabase client for ManagerDashboard's qaqc_muttha_queries view.
 // Session persistence is disabled so it never touches QAQCWeb's own auth storage.
-export const managerSupabase = createClient(
-  MANAGER_SUPABASE_URL,
-  MANAGER_SUPABASE_ANON_KEY,
-  {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-      detectSessionInUrl: false,
-    },
-  }
-);
+export const managerSupabase =
+  MANAGER_SUPABASE_URL && MANAGER_SUPABASE_ANON_KEY
+    ? createClient(MANAGER_SUPABASE_URL, MANAGER_SUPABASE_ANON_KEY, {
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
+          detectSessionInUrl: false,
+        },
+      })
+    : null;
 
 function safeParseJsonArray(raw) {
   if (!raw) return [];
@@ -73,6 +68,14 @@ export function normalizeQueryRow(row) {
 }
 
 export async function fetchMutthaQueries() {
+  if (!managerSupabase) {
+    return {
+      queries: [],
+      error: "ManagerDashboard Supabase credentials are not configured.",
+      isMissingView: false,
+    };
+  }
+
   const { data, error } = await managerSupabase
     .from("qaqc_muttha_queries")
     .select("*")
@@ -101,6 +104,10 @@ export async function fetchMutthaQueries() {
 }
 
 export function subscribeToMutthaQueries(onChange) {
+  if (!managerSupabase) {
+    return () => {};
+  }
+
   const channel = managerSupabase
     .channel("qaqc-muttha-queries-realtime")
     .on(

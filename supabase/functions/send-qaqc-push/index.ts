@@ -9,20 +9,16 @@ const corsHeaders = {
     'authorization, x-client-info, apikey, content-type',
 };
 
-// Uses the same VAPID keypair as MainApp's PWA service worker so the browser delivers pushes
-// to the installed WMD Hub PWA even when closed.
-const VAPID_PUBLIC_KEY =
-  Deno.env.get('VAPID_PUBLIC_KEY') ||
-  'BCEB9PkPPBOooUYwvmg1UZalOVO10DVdzsdCcKAoHFyARTSRsSjFogXcLzF0KSbLv6Z4IW548ttA0vCBfmMExqI';
+// Configured via Supabase Edge Function secrets (`supabase secrets set ...`).
+const VAPID_PUBLIC_KEY = Deno.env.get('VAPID_PUBLIC_KEY') || '';
+const VAPID_PRIVATE_KEY = Deno.env.get('VAPID_PRIVATE_KEY') || '';
+const VAPID_SUBJECT = Deno.env.get('VAPID_SUBJECT') || '';
 
-const VAPID_PRIVATE_KEY =
-  Deno.env.get('VAPID_PRIVATE_KEY') ||
-  'EkR8nTNXZQYnYVxi2DIfcVL0tPcXS3ABeSC1ORITpCk';
-
-const VAPID_SUBJECT =
-  Deno.env.get('VAPID_SUBJECT') || 'mailto:admin1@gmail.com';
-
-webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+let vapidConfigured = false;
+if (VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY && VAPID_SUBJECT) {
+  webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+  vapidConfigured = true;
+}
 
 interface QaqcPushPayload {
   event?: string;
@@ -40,13 +36,28 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const supabaseUrl =
-      Deno.env.get('SUPABASE_URL') ||
-      'https://mfeojzfaeyctdtgwldem.supabase.co';
+    if (!vapidConfigured) {
+      return new Response(
+        JSON.stringify({
+          error:
+            'Missing VAPID secrets. Set VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, and VAPID_SUBJECT in Supabase Edge Function secrets.',
+        }),
+        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    const supabaseUrl = Deno.env.get('SUPABASE_URL') || '';
     const supabaseKey =
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ||
       Deno.env.get('SUPABASE_ANON_KEY') ||
       '';
+
+    if (!supabaseUrl || !supabaseKey) {
+      return new Response(
+        JSON.stringify({ error: 'Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY secret.' }),
+        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
 
     const supabase = createClient(supabaseUrl, supabaseKey);
 

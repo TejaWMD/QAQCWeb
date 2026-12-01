@@ -1,8 +1,6 @@
 import { supabase } from "@/api/supabaseClient";
 
-export const VAPID_PUBLIC_KEY =
-  import.meta.env.VITE_VAPID_PUBLIC_KEY ||
-  "BCEB9PkPPBOooUYwvmg1UZalOVO10DVdzsdCcKAoHFyARTSRsSjFogXcLzF0KSbLv6Z4IW548ttA0vCBfmMExqI";
+export const VAPID_PUBLIC_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY || "";
 
 export function isPushSupported() {
   return (
@@ -220,6 +218,13 @@ export async function enablePushNotifications(user) {
 
   let sub = await reg.pushManager.getSubscription();
   if (!sub) {
+    if (!VAPID_PUBLIC_KEY) {
+      return {
+        ok: false,
+        status: await getPushStatus(user),
+        message: "Push notifications are not configured (missing VITE_VAPID_PUBLIC_KEY).",
+      };
+    }
     sub = await reg.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
@@ -277,6 +282,7 @@ export async function syncPushSubscriptionIfGranted(user) {
     if (!reg) return;
     let sub = await reg.pushManager.getSubscription();
     if (!sub) {
+      if (!VAPID_PUBLIC_KEY) return;
       sub = await reg.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),

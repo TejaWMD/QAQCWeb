@@ -24,60 +24,13 @@ CREATE UNIQUE INDEX IF NOT EXISTS users_email_unique_idx
   WHERE email IS NOT NULL AND deleted = FALSE;
 
 -- ============================================================================
--- Manually insert users in SQL
+-- Example: Manually insert users in SQL (replace placeholder emails/passwords
+-- before running in the Supabase SQL Editor; never commit real credentials)
 -- ============================================================================
-INSERT INTO public.users (
-  id, name, email, password, role, role_label, dept, avatar_initials
-)
-VALUES
-  (
-    'usr-admin-01',
-    'Mogessh',
-    'wmgmogessh@gmail.com',
-    'mog3729',
-    'admin',
-    'Administrator',
-    'QAQC',
-    'MG'
-  ),
-  (
-    'usr-admin-02',
-    'Teja',
-    'wmgteja@gmail.com',
-    '981834',
-    'admin',
-    'Administrator',
-    'All',
-    'TJ'
-  ),
-  (
-    'usr-staff-01',
-    'Demo1',
-    'wmgdemo1@gmail.com',
-    'staff123',
-    'staff',
-    'Staff',
-    'QAQC',
-    'D1'
-  ),
-  (
-    'usr-staff-02',
-    'Demo2',
-    'wmgdemo2@gmail.com',
-    'staff123',
-    'staff',
-    'Staff',
-    'QAQC',
-    'D2'
-  ),
-  (
-    'usr-staff-03',
-    'Demo3',
-    'wmgdemo3@gmail.com',
-    'staff123',
-    'staff',
-    'Staff',
-    'QAQC',
-    'D3'
-  )
-ON CONFLICT (id) DO NOTHING;
+-- INSERT INTO public.users (
+--   id, name, email, password, role, role_label, dept, avatar_initials
+-- )
+-- VALUES
+--   ('usr-admin-01', 'Admin Name', 'admin@example.com', 'CHANGE_ME', 'admin', 'Administrator', 'QAQC', 'AD'),
+--   ('usr-staff-01', 'Staff Name', 'staff@example.com', 'CHANGE_ME', 'staff', 'Staff', 'QAQC', 'ST')
+-- ON CONFLICT (id) DO NOTHING;

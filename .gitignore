@@ -1,6 +1,11 @@
-#env
+# Environment & secret files
 .env
 .env.*
+!.env.example
+supabase/.env
+supabase/functions/.env
+*.pem
+*.key
 
 # Logs
 /logs
@@ -33,6 +38,5 @@ dist-ssr
 *.sln
 *.sw?
 
-.env
 .vite
 _archive/

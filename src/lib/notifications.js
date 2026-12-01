@@ -3,21 +3,20 @@ import { base44 } from "@/api/base44Client";
 import { supabase } from "@/api/supabaseClient";
 import { isAdminUser } from "@/lib/permissions";
 
-const MAIN_APP_SUPABASE_URL =
-  import.meta.env.VITE_MAIN_APP_SUPABASE_URL ||
-  "https://omkpwhlvidwyhdivqpoe.supabase.co";
-const MAIN_APP_SUPABASE_ANON_KEY =
-  import.meta.env.VITE_MAIN_APP_SUPABASE_ANON_KEY ||
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9ta3B3aGx2aWR3eWhkaXZxcG9lIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ1MzA3OTAsImV4cCI6MjExMDEwNjc5MH0.SQJg3p_400dPWFp_DZgfOAR-Y96OSarc2xCuoyoBHJw";
+const MAIN_APP_SUPABASE_URL = import.meta.env.VITE_MAIN_APP_SUPABASE_URL || "";
+const MAIN_APP_SUPABASE_ANON_KEY = import.meta.env.VITE_MAIN_APP_SUPABASE_ANON_KEY || "";
 
 // Read-only MainApp client used only to resolve MainApp user IDs & app access for PWA Web Push.
-const mainAppSupabase = createClient(MAIN_APP_SUPABASE_URL, MAIN_APP_SUPABASE_ANON_KEY, {
-  auth: {
-    persistSession: false,
-    autoRefreshToken: false,
-    detectSessionInUrl: false,
-  },
-});
+const mainAppSupabase =
+  MAIN_APP_SUPABASE_URL && MAIN_APP_SUPABASE_ANON_KEY
+    ? createClient(MAIN_APP_SUPABASE_URL, MAIN_APP_SUPABASE_ANON_KEY, {
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
+          detectSessionInUrl: false,
+        },
+      })
+    : null;
 
 const STORAGE_KEY = "wmg_user_notifications";
 const MAX_NOTIFICATIONS = 150;
@@ -89,28 +88,30 @@ async function resolvePushRecipients({
   }
 
   // 2. Resolve the requester from MainApp's users table
-  try {
-    let matchedUser = null;
-    if (targetEmail) {
-      const { data } = await mainAppSupabase
-        .from("users")
-        .select("id, name, email, role, department, status, accessible_apps")
-        .ilike("email", targetEmail)
-        .limit(1);
-      matchedUser = Array.isArray(data) ? data[0] : null;
-    }
-    if (!matchedUser && targetName) {
-      const { data } = await mainAppSupabase
-        .from("users")
-        .select("id, name, email, role, department, status, accessible_apps")
-        .ilike("name", requesterName.trim())
-        .limit(1);
-      matchedUser = Array.isArray(data) ? data[0] : null;
-    }
+  if (mainAppSupabase) {
+    try {
+      let matchedUser = null;
+      if (targetEmail) {
+        const { data } = await mainAppSupabase
+          .from("users")
+          .select("id, name, email, role, department, status, accessible_apps")
+          .ilike("email", targetEmail)
+          .limit(1);
+        matchedUser = Array.isArray(data) ? data[0] : null;
+      }
+      if (!matchedUser && targetName) {
+        const { data } = await mainAppSupabase
+          .from("users")
+          .select("id, name, email, role, department, status, accessible_apps")
+          .ilike("name", requesterName.trim())
+          .limit(1);
+        matchedUser = Array.isArray(data) ? data[0] : null;
+      }
 
-    addMainAppUserIfEligible(matchedUser);
-  } catch (err) {
-    console.warn("Could not resolve MainApp requester for push notification:", err);
+      addMainAppUserIfEligible(matchedUser);
+    } catch (err) {
+      console.warn("Could not resolve MainApp requester for push notification:", err);
+    }
   }
 
   // Also include QAQCWeb requesterId / email directly if not the actor
@@ -123,18 +124,20 @@ async function resolvePushRecipients({
   }
 
   // 3. Resolve all Admins from MainApp's users table so every admin is notified
-  try {
-    const { data: mainAdmins } = await mainAppSupabase
-      .from("users")
-      .select("id, name, email, role, department, status, accessible_apps")
-      .ilike("role", "admin");
-    if (Array.isArray(mainAdmins)) {
-      mainAdmins.forEach((adminUser) => {
-        addMainAppUserIfEligible(adminUser);
-      });
+  if (mainAppSupabase) {
+    try {
+      const { data: mainAdmins } = await mainAppSupabase
+        .from("users")
+        .select("id, name, email, role, department, status, accessible_apps")
+        .ilike("role", "admin");
+      if (Array.isArray(mainAdmins)) {
+        mainAdmins.forEach((adminUser) => {
+          addMainAppUserIfEligible(adminUser);
+        });
+      }
+    } catch (err) {
+      console.warn("Could not resolve MainApp admins for push notification:", err);
     }
-  } catch (err) {
-    console.warn("Could not resolve MainApp admins for push notification:", err);
   }
 
   // 4. Also include QAQCWeb admins
@@ -150,12 +153,14 @@ async function resolvePushRecipients({
         if (adminRow.id) recipientIds.add(String(adminRow.id).trim());
         if (adminRow.email) {
           recipientEmails.add(norm(adminRow.email));
-          const { data: matchedMain } = await mainAppSupabase
-            .from("users")
-            .select("id, name, email, role, department, status, accessible_apps")
-            .ilike("email", norm(adminRow.email))
-            .limit(1);
-          addMainAppUserIfEligible(Array.isArray(matchedMain) ? matchedMain[0] : null);
+          if (mainAppSupabase) {
+            const { data: matchedMain } = await mainAppSupabase
+              .from("users")
+              .select("id, name, email, role, department, status, accessible_apps")
+              .ilike("email", norm(adminRow.email))
+              .limit(1);
+            addMainAppUserIfEligible(Array.isArray(matchedMain) ? matchedMain[0] : null);
+          }
         }
       }
     }
