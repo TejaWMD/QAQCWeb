@@ -142,11 +142,15 @@ export default function ProductPositiveRelease() {
   }, []);
 
   const persistReleases = async (next: PositiveReleaseRecord[]) => {
+    const prev = releases;
     setReleases(next);
     try {
       await saveQaSection('positive_releases', next);
+      return true;
     } catch (err: any) {
+      setReleases(prev);
       toast.error(err?.message || 'Failed to sync positive release records.');
+      return false;
     }
   };
 
@@ -284,7 +288,8 @@ export default function ProductPositiveRelease() {
       released_at: nowIso,
     };
 
-    await persistReleases([record, ...releases]);
+    const ok = await persistReleases([record, ...releases]);
+    if (!ok) return;
 
     try {
       await base44.entities.AuditLog.create({
@@ -340,7 +345,8 @@ export default function ProductPositiveRelease() {
           }
         : r
     );
-    await persistReleases(updated);
+    const ok = await persistReleases(updated);
+    if (!ok) return;
     toast.success(`Updated ${editTarget.batch_number}`);
     setEditTarget(null);
   };
@@ -349,8 +355,8 @@ export default function ProductPositiveRelease() {
     if (!window.confirm(`Delete positive release record "${item.item_name || item.item_code}" (${item.batch_number})?`)) {
       return;
     }
-    await persistReleases(releases.filter((r) => r.id !== item.id));
-    toast.success('Record deleted.');
+    const ok = await persistReleases(releases.filter((r) => r.id !== item.id));
+    if (ok) toast.success('Record deleted.');
   };
 
   const filteredReleases = useMemo(() => {
@@ -403,9 +409,10 @@ export default function ProductPositiveRelease() {
         <Button
           variant="outline"
           className="bg-white border-[#E2E8F0] text-[#0F294A]"
-          onClick={() =>
-            activeTab === 'datasheet'
-              ? exportToXlsx(
+          onClick={async () => {
+            try {
+              if (activeTab === 'datasheet') {
+                await exportToXlsx(
                   `fixed_product_datasheet_${new Date().toISOString().slice(0, 10)}.xlsx`,
                   'Fixed Datasheet',
                   filteredDatasheet.map((p) => ({
@@ -424,8 +431,9 @@ export default function ProductPositiveRelease() {
                     Customer: p.customer || '',
                     Status: productStatus(p),
                   }))
-                )
-              : exportToXlsx(
+                );
+              } else {
+                await exportToXlsx(
                   `product_positive_release_${new Date().toISOString().slice(0, 10)}.xlsx`,
                   'Positive Release',
                   releases.map((r) => ({
@@ -450,8 +458,12 @@ export default function ProductPositiveRelease() {
                     Released_By: r.released_by,
                     Released_At: r.released_at,
                   }))
-                )
-          }
+                );
+              }
+            } catch (err: any) {
+              toast.error(err?.message || 'Failed to export spreadsheet.');
+            }
+          }}
         >
           <Download className="w-4 h-4 mr-1.5" /> Export {activeTab === 'datasheet' ? 'Datasheet' : 'Records'}
         </Button>

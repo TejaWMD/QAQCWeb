@@ -35,9 +35,13 @@ export default function RequestDecisionDialog({ open, onOpenChange, request, use
       const uri = typeof file === "string" ? file : file?.uri || file?.file_uri;
       if (!uri) return;
       const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl({ file_uri: uri });
-      if (signed_url) window.open(signed_url, "_blank", "noopener,noreferrer");
-    } catch {
-      // ignore
+      if (signed_url) {
+        window.open(signed_url, "_blank", "noopener,noreferrer");
+      } else {
+        setError("Could not generate signed link for the evidence file.");
+      }
+    } catch (err) {
+      setError(err?.message || "Failed to open attached evidence.");
     }
   };
 

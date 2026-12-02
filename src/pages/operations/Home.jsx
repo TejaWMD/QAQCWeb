@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -49,6 +50,8 @@ export default function Home() {
           };
         });
       setLogs([...shifts, ...extraOps]);
+    } catch (err) {
+      toast.error(err?.message || "Failed to load operations overview.");
     } finally {
       if (!silent) setLoading(false);
     }
@@ -189,7 +192,7 @@ export default function Home() {
 
         {logs.length === 0 ?
         <div className="bg-slate-50 rounded-xl border border-slate-200 p-12 text-center">
-            <p className="text-slate-500">No shift logs yet. Use <span className="font-semibold text-[#0F294A]">Daily Line Entry</span> in the sidebar to add your first entry.</p>
+            <p className="text-slate-500">No shift logs yet. Use <span className="font-semibold text-[#0F294A]">Daily Packaging Data</span> in the sidebar to add your first entry.</p>
           </div> :
 
         <>

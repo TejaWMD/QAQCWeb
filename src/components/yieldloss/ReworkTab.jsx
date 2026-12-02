@@ -17,32 +17,46 @@ export default function ReworkTab({ settings }) {
   const [data, setData] = useState({ reworks: [], records: [], products: [], yields: [] });
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
+  const [busyId, setBusyId] = useState("");
 
   const load = async () => {
-    const [reworks, records, products, yields] = await Promise.all([loadReworks(), loadBatchRecords(), loadProducts(), loadBatchYields()]);
-    setData({ reworks, records, products, yields });
-    setLoading(false);
+    try {
+      const [reworks, records, products, yields] = await Promise.all([loadReworks(), loadBatchRecords(), loadProducts(), loadBatchYields()]);
+      setData({ reworks, records, products, yields });
+    } catch (e) {
+      toast({ variant: "destructive", title: "Could not load rework records", description: e?.message || "Please try again." });
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => { load(); }, []);
 
   const decide = async (record, decision) => {
-    await base44.entities.ReworkRecord.update(record.id, {
-      qa_clearance: decision,
-      qa_approved_by: actingUserName(user),
-      qa_approved_date: new Date().toISOString(),
-      status: "Closed",
-    });
-    await logYieldAudit({
-      user,
-      action: decision === "Cleared" ? "Verified" : "Updated",
-      recordId: record.id,
-      details: `Rework ${record.rework_lot_id} disposition ${decision.toLowerCase()} by QA (${record.disposition}${record.reused_batch ? ` → ${record.reused_batch}` : ""})`,
-      oldValue: record.qa_clearance || "Pending",
-      newValue: decision,
-    });
-    toast({ title: `Rework ${decision.toLowerCase()}`, description: record.rework_lot_id });
-    load();
+    if (busyId) return;
+    setBusyId(record.id);
+    try {
+      await base44.entities.ReworkRecord.update(record.id, {
+        qa_clearance: decision,
+        qa_approved_by: actingUserName(user),
+        qa_approved_date: new Date().toISOString(),
+        status: "Closed",
+      });
+      await logYieldAudit({
+        user,
+        action: decision === "Cleared" ? "Verified" : "Updated",
+        recordId: record.id,
+        details: `Rework ${record.rework_lot_id} disposition ${decision.toLowerCase()} by QA (${record.disposition}${record.reused_batch ? ` → ${record.reused_batch}` : ""})`,
+        oldValue: record.qa_clearance || "Pending",
+        newValue: decision,
+      });
+      toast({ title: `Rework ${decision.toLowerCase()}`, description: record.rework_lot_id });
+      await load();
+    } catch (e) {
+      toast({ variant: "destructive", title: "Decision failed", description: e?.message || "Could not update rework decision." });
+    } finally {
+      setBusyId("");
+    }
   };
 
   if (loading) return <div className={`${panelClass} p-8 text-center text-sm text-[#64748B]`}>Loading rework records…</div>;
@@ -119,10 +133,10 @@ export default function ReworkTab({ settings }) {
                   <td className="px-3 py-2 text-right space-x-1 whitespace-nowrap">
                     {canApproveRework(user) && r.qa_clearance === "Pending" && (
                       <>
-                        <Button size="sm" variant="outline" onClick={() => decide(r, "Cleared")} className="border-emerald-300 bg-transparent text-emerald-700 hover:bg-emerald-50">
+                        <Button size="sm" variant="outline" disabled={busyId === r.id} onClick={() => decide(r, "Cleared")} title="Clear rework" className="border-emerald-300 bg-transparent text-emerald-700 hover:bg-emerald-50">
                           <Check className="w-3.5 h-3.5" />
                         </Button>
-                        <Button size="sm" variant="outline" onClick={() => decide(r, "Rejected")} className="border-rose-300 bg-transparent text-rose-600 hover:bg-rose-600/10">
+                        <Button size="sm" variant="outline" disabled={busyId === r.id} onClick={() => decide(r, "Rejected")} title="Reject rework" className="border-rose-300 bg-transparent text-rose-600 hover:bg-rose-600/10">
                           <X className="w-3.5 h-3.5" />
                         </Button>
                       </>

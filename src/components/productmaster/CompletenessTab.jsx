@@ -24,12 +24,20 @@ export default function CompletenessTab({ products = [], brands = [], user, onRe
   const [onlyGaps, setOnlyGaps] = useState(true);
 
   const saveField = async (product, field, value) => {
-    const form = { ...productToForm(product), [field]: value };
-    const payload = productPayload(form);
-    await base44.entities.Product.update(product.id, payload);
-    await auditFieldChanges({ user, recordId: product.product_code, before: product, after: payload });
-    toast({ title: "Saved", description: `${product.product_code} updated` });
-    await onReload?.();
+    try {
+      const form = { ...productToForm(product), [field]: value };
+      const payload = productPayload(form);
+      await base44.entities.Product.update(product.id, payload);
+      await auditFieldChanges({ user, recordId: product.product_code, before: product, after: payload });
+      toast({ title: "Saved", description: `${product.product_code} updated` });
+      await onReload?.();
+    } catch (e) {
+      toast({
+        variant: "destructive",
+        title: "Save failed",
+        description: e?.message || `Could not update ${product?.product_code || "product"}`,
+      });
+    }
   };
 
   const filtered = useMemo(() => {

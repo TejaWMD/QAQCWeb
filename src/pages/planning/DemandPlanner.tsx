@@ -56,6 +56,10 @@ export default function DemandPlanner() {
         supabase.from('sales_planning').select('*').eq('deleted', false),
         supabase.from('machines').select('*').eq('deleted', false),
       ]);
+      const firstErr = [prodRes, invRes, wmsRes, planRes, machRes].find((r) => r.error)?.error;
+      if (firstErr) {
+        toast.error(`Failed to load planner data: ${firstErr.message}`);
+      }
 
       const invByProd = new Map((invRes.data || []).map((i: any) => [i.product_id, i]));
       const planByProd = new Map((planRes.data || []).map((p: any) => [p.product_id, p]));
@@ -150,7 +154,7 @@ export default function DemandPlanner() {
     }
     setSubmitting(true);
     try {
-      const [{ data: existingOrders }, prodSettings] = await Promise.all([
+      const [{ data: existingOrders, error: existingOrdersErr }, prodSettings] = await Promise.all([
         supabase
           .from('production_orders')
           .select('order_number, batch_codes')
@@ -158,6 +162,7 @@ export default function DemandPlanner() {
           .limit(2000),
         loadProductionSettings(),
       ]);
+      if (existingOrdersErr) throw new Error(existingOrdersErr.message);
 
       const orderPool = [...(existingOrders || [])];
       const priorityMap: Record<string, string> = {

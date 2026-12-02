@@ -1,24 +1,30 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, TrendingDown } from "lucide-react";
+import { base44 } from "@/api/base44Client";
 import { todayStr } from "@/lib/warehouse";
-import { loadBatchYields, loadReworks } from "@/lib/yieldLoss";
 
 export default function LossTodayTile() {
   const [state, setState] = useState({ loading: true, yieldLoss: 0, rework: 0 });
 
   useEffect(() => {
+    let active = true;
     (async () => {
       const today = todayStr();
-      const [yields, reworks] = await Promise.all([loadBatchYields(), loadReworks()]);
-      const yieldLoss = yields
+      const [yields, reworks] = await Promise.all([
+        base44.entities.BatchYield.list("-shift_date", 200).catch(() => []),
+        base44.entities.ReworkRecord.list("-rework_date", 200).catch(() => []),
+      ]);
+      if (!active) return;
+      const yieldLoss = (Array.isArray(yields) ? yields : [])
         .filter((r) => String(r.shift_date || "").slice(0, 10) === today)
         .reduce((sum, r) => sum + Math.max(0, (r.input_kg || 0) - (r.output_kg || 0)), 0);
-      const rework = reworks
+      const rework = (Array.isArray(reworks) ? reworks : [])
         .filter((r) => String(r.rework_date || "").slice(0, 10) === today)
         .reduce((sum, r) => sum + (r.quantity_kg || 0), 0);
       setState({ loading: false, yieldLoss: Math.round(yieldLoss * 10) / 10, rework: Math.round(rework * 10) / 10 });
     })();
+    return () => { active = false; };
   }, []);
 
   const total = Math.round((state.yieldLoss + state.rework) * 10) / 10;

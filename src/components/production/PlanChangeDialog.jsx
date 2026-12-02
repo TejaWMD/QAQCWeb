@@ -15,7 +15,7 @@ import { primaryButton, subtleButton, labelClass } from "@/components/planning/s
 
 // Confirms a move made on the schedule. Every move needs a reason, and the
 // clashes on the target machine are shown before it is saved.
-export default function PlanChangeDialog({ open, onClose, order, target, machines = [], orders = [], user, onSaved }) {
+export default function PlanChangeDialog({ open, onClose, order, target, orders = [], user, onSaved }) {
   const { toast } = useToast();
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);

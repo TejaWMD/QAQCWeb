@@ -223,6 +223,9 @@ export const decideApproval = async ({ approval, decision, comment, user }) => {
   await base44.entities.PackagingApproval.update(approval.id, decided);
   if (decision === "Approved") {
     const item = await base44.entities.PackagingItem.get(approval.item_id);
+    if (!item) {
+      throw new Error(`Packaging item "${approval.item_code || approval.item_id}" no longer exists.`);
+    }
     if (approval.approval_type === "Stock Adjustment") {
       const counted = num(approval.requested_qty);
       await logMovement(item, "Adjustment", counted - num(item.quantity), user, {

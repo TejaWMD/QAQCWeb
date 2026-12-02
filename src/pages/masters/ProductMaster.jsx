@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useAuth } from "@/lib/AuthContext";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
@@ -21,17 +22,19 @@ import { primaryButton, subtleButton } from "@/components/planning/styles";
 
 import { productService } from "@/services/productService";
 
-const initialTab = () => {
-  const params = new URLSearchParams(window.location.search);
-  const tab = params.get("tab");
-  return ["products", "completeness", "imports", "deleted"].includes(tab) ? tab : "products";
-};
+const VALID_TABS = ["products", "completeness", "imports", "deleted"];
 
 export default function ProductMaster() {
   const { user } = useAuth();
   const { toast } = useToast();
   const admin = canManageProducts(user);
-  const [tab, setTab] = useState(initialTab());
+  const [searchParams, setSearchParams] = useSearchParams();
+  const paramTab = searchParams.get("tab");
+  const tab = VALID_TABS.includes(paramTab) ? paramTab : "products";
+  const setTab = (nextTab) => {
+    const resolved = VALID_TABS.includes(nextTab) ? nextTab : "products";
+    setSearchParams(resolved === "products" ? {} : { tab: resolved }, { replace: true });
+  };
   const [products, setProducts] = useState([]); // deleted ones included
   const [machines, setMachines] = useState([]);
   const [packagingItems, setPackagingItems] = useState([]);
@@ -60,9 +63,21 @@ export default function ProductMaster() {
   };
 
   useEffect(() => {
+    let active = true;
+    let timer = null;
+    const debouncedLoad = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (active) load();
+      }, 300);
+    };
     load();
-    const unsub = base44.entities.Product.subscribe(() => load());
-    return () => { if (typeof unsub === "function") unsub(); };
+    const unsub = base44.entities.Product.subscribe(debouncedLoad);
+    return () => {
+      active = false;
+      if (timer) clearTimeout(timer);
+      if (typeof unsub === "function") unsub();
+    };
   }, []);
 
   const live = products.filter((p) => !p.deleted);

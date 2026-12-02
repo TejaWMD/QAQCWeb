@@ -353,6 +353,8 @@ export default function RequestFormDialog({ open, onOpenChange, user, config = D
             : {
                 requester_name: requesterName,
                 requester_id: user?.id || "",
+                requester_email: user?.email || "",
+                created_by: user?.email || "",
                 status: "Submitted",
               }),
         };

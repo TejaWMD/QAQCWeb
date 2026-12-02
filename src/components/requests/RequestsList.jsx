@@ -1,4 +1,5 @@
 import React from "react";
+import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { canChangeRecord } from "@/lib/permissions";
 import { fmtDay } from "@/lib/labels";
@@ -99,8 +100,14 @@ export default function RequestsList({ rows, loading, user, onStatusChange, onEd
                             if (!uri) continue;
                             try {
                               const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl({ file_uri: uri });
-                              if (signed_url) window.open(signed_url, "_blank", "noopener,noreferrer");
-                            } catch { /* ignore */ }
+                              if (signed_url) {
+                                window.open(signed_url, "_blank", "noopener,noreferrer");
+                              } else {
+                                toast.error("Could not get download link for evidence file.");
+                              }
+                            } catch (err) {
+                              toast.error(err?.message || "Failed to open attached evidence.");
+                            }
                           }
                         }}
                         title="Open attached evidence"

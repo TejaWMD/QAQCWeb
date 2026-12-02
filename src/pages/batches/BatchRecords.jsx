@@ -8,7 +8,6 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Download, Eye, Pencil, Printer, Search, Trash2 } from "lucide-react";
-import html2canvas from "html2canvas";
 import LabelPrintSheet from "@/components/labels/LabelPrintSheet";
 import LockedLabelCard from "@/components/labels/LockedLabelCard";
 import ReprintDialog from "@/components/labels/ReprintDialog";
@@ -54,10 +53,15 @@ export default function BatchRecords({ embedded = false }) {
   const [printDraft, setPrintDraft] = useState(null);
 
   const reload = useCallback(async () => {
-    const rows = await loadBatchRecords();
-    setRecords(rows);
-    setLoading(false);
-  }, []);
+    try {
+      const rows = await loadBatchRecords();
+      setRecords(rows);
+    } catch (e) {
+      toast({ title: "Could not load batch records", description: e?.message || "Please try again.", variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  }, [toast]);
 
   useEffect(() => {
     reload();
@@ -206,6 +210,7 @@ export default function BatchRecords({ embedded = false }) {
       ]);
       if (cancelled) return;
       try {
+        const { default: html2canvas } = await import("html2canvas");
         const labelCanvas = await html2canvas(el, {
           scale: 4,
           backgroundColor: "#ffffff",

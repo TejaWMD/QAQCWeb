@@ -33,6 +33,10 @@ ALTER TABLE public.packaging_movements ADD COLUMN IF NOT EXISTS product_name TEX
 ALTER TABLE public.products ADD COLUMN IF NOT EXISTS deleted_date TIMESTAMPTZ;
 ALTER TABLE public.products ADD COLUMN IF NOT EXISTS display_name TEXT;
 
+-- 6b. Ensure carton_description exists on batch_records and produced_qty on production_orders
+ALTER TABLE public.batch_records ADD COLUMN IF NOT EXISTS carton_description TEXT;
+ALTER TABLE public.production_orders ADD COLUMN IF NOT EXISTS produced_qty NUMERIC;
+
 -- 7. Align RLS policies on unified migration tables for WMD Hub SSO (anon + authenticated)
 DO $$
 DECLARE

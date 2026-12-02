@@ -23,6 +23,7 @@ export default function WmsWarehouse() {
   const [rackLines, setRackLines] = useState<any[]>([]);
   const [stagingAreas, setStagingAreas] = useState<any[]>([]);
   const [warehouseRacks, setWarehouseRacks] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
 
   const [qrInput, setQrInput] = useState('');
   const [decodedSummary, setDecodedSummary] = useState<any | null>(null);
@@ -66,6 +67,10 @@ export default function WmsWarehouse() {
     if (sRes.error) {
       console.error('[WMS] Failed to load wms_stock_items:', sRes.error.message);
       toast.error(`Failed to load WMS stock: ${sRes.error.message}`);
+    }
+    const auxErr = lRes.error || stRes.error || wrRes.error || prodsRes.error || batchRecRes.error;
+    if (auxErr) {
+      toast.error(`Failed to load WMS reference data: ${auxErr.message}`);
     }
     setStockItems(sRes.data || []);
     setRackLines(lRes.data || []);
@@ -161,6 +166,7 @@ export default function WmsWarehouse() {
 
   const handleSaveScanIn = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     if (!scanForm.item_code || !scanForm.batch_number || !scanForm.expiry_date) {
       return toast.error('Item code, batch number, and expiry date are required.');
     }
@@ -171,92 +177,97 @@ export default function WmsWarehouse() {
     if (totalQty <= 0) {
       return toast.error('Enter cartons or loose pcs.');
     }
-    const targetRack = scanForm.rack || DEFAULT_STAGING_AREA;
-    const nowIso = new Date().toISOString();
-    const resolvedItemCode = scanForm.item_code.trim();
-    const resolvedItemName = scanForm.item_name.trim() || resolvedItemCode;
-    const resolvedBatch = scanForm.batch_number.trim().toUpperCase();
+    setBusy(true);
+    try {
+      const targetRack = scanForm.rack || DEFAULT_STAGING_AREA;
+      const nowIso = new Date().toISOString();
+      const resolvedItemCode = scanForm.item_code.trim();
+      const resolvedItemName = scanForm.item_name.trim() || resolvedItemCode;
+      const resolvedBatch = scanForm.batch_number.trim().toUpperCase();
 
-    const formatWmsError = (msg: string) =>
-      /row-level security policy/i.test(msg)
-        ? `${msg}. Run supabase/rev06_migration.sql in the Supabase SQL Editor to grant WMS table permissions.`
-        : msg;
+      const formatWmsError = (msg: string) =>
+        /row-level security policy/i.test(msg)
+          ? `${msg}. Run supabase/rev06_migration.sql in the Supabase SQL Editor to grant WMS table permissions.`
+          : msg;
 
-    const existing = stockItems.find(
-      (s) =>
-        String(s.item_code || '').trim().toUpperCase() === resolvedItemCode.toUpperCase() &&
-        String(s.batch_number || '').trim().toUpperCase() === resolvedBatch &&
-        String(s.rack || DEFAULT_STAGING_AREA).trim().toUpperCase() === targetRack.trim().toUpperCase()
-    );
+      const existing = stockItems.find(
+        (s) =>
+          String(s.item_code || '').trim().toUpperCase() === resolvedItemCode.toUpperCase() &&
+          String(s.batch_number || '').trim().toUpperCase() === resolvedBatch &&
+          String(s.rack || DEFAULT_STAGING_AREA).trim().toUpperCase() === targetRack.trim().toUpperCase()
+      );
 
-    let savedId = '';
-    if (existing) {
-      const nextCarton = (Number(existing.carton) || 0) + cartonNum;
-      const nextLoose = (Number(existing.loose_pcs) || 0) + loosePcsNum;
-      const nextQty = (Number(existing.quantity) || 0) + totalQty;
-      const { data: updated, error } = await supabase
-        .from('wms_stock_items')
-        .update({
-          carton: nextCarton,
-          loose_pcs: nextLoose,
-          quantity: nextQty,
+      let savedId = '';
+      if (existing) {
+        const nextCarton = (Number(existing.carton) || 0) + cartonNum;
+        const nextLoose = (Number(existing.loose_pcs) || 0) + loosePcsNum;
+        const nextQty = (Number(existing.quantity) || 0) + totalQty;
+        const { data: updated, error } = await supabase
+          .from('wms_stock_items')
+          .update({
+            carton: nextCarton,
+            loose_pcs: nextLoose,
+            quantity: nextQty,
+            scanned_at: nowIso,
+            updated_at: nowIso,
+          })
+          .eq('id', existing.id)
+          .select()
+          .single();
+        if (error) return toast.error(formatWmsError(error.message));
+        savedId = updated.id;
+      } else {
+        const payload = {
+          item_code: resolvedItemCode,
+          item_name: resolvedItemName,
+          batch_number: resolvedBatch,
+          manufacturing_date: scanForm.production_date || null,
+          gtin: scanForm.barcode || null,
+          expiry_date: scanForm.expiry_date,
+          rack: targetRack,
+          carton: cartonNum,
+          pcs_per_carton: pcsPerCartonNum,
+          loose_pcs: loosePcsNum,
+          quantity: totalQty,
+          goods_status: scanForm.goods_status,
+          status: targetRack !== DEFAULT_STAGING_AREA ? 'stored' : 'received',
           scanned_at: nowIso,
-          updated_at: nowIso,
-        })
-        .eq('id', existing.id)
-        .select()
-        .single();
-      if (error) return toast.error(formatWmsError(error.message));
-      savedId = updated.id;
-    } else {
-      const payload = {
+        };
+        const { data: inserted, error } = await supabase.from('wms_stock_items').insert(payload).select().single();
+        if (error) return toast.error(formatWmsError(error.message));
+        savedId = inserted.id;
+      }
+
+      const { error: logErr } = await supabase.from('wms_stock_in_logs').insert({
+        stock_item_id: savedId,
         item_code: resolvedItemCode,
         item_name: resolvedItemName,
         batch_number: resolvedBatch,
         manufacturing_date: scanForm.production_date || null,
         gtin: scanForm.barcode || null,
-        expiry_date: scanForm.expiry_date,
-        rack: targetRack,
         carton: cartonNum,
         pcs_per_carton: pcsPerCartonNum,
         loose_pcs: loosePcsNum,
         quantity: totalQty,
-        goods_status: scanForm.goods_status,
-        status: targetRack !== DEFAULT_STAGING_AREA ? 'stored' : 'received',
+        rack: targetRack,
         scanned_at: nowIso,
-      };
-      const { data: inserted, error } = await supabase.from('wms_stock_items').insert(payload).select().single();
-      if (error) return toast.error(formatWmsError(error.message));
-      savedId = inserted.id;
-    }
+      });
+      if (logErr) {
+        console.warn('[WMS] wms_stock_in_logs insert failed:', logErr.message);
+      }
 
-    const { error: logErr } = await supabase.from('wms_stock_in_logs').insert({
-      stock_item_id: savedId,
-      item_code: resolvedItemCode,
-      item_name: resolvedItemName,
-      batch_number: resolvedBatch,
-      manufacturing_date: scanForm.production_date || null,
-      gtin: scanForm.barcode || null,
-      carton: cartonNum,
-      pcs_per_carton: pcsPerCartonNum,
-      loose_pcs: loosePcsNum,
-      quantity: totalQty,
-      rack: targetRack,
-      scanned_at: nowIso,
-    });
-    if (logErr) {
-      console.warn('[WMS] wms_stock_in_logs insert failed:', logErr.message);
+      toast.success(`Received ${formatQtyBreakdown(totalQty, pcsPerCartonNum)} → ${targetRack}`);
+      setQrInput('');
+      setDecodedSummary(null);
+      setScanForm((prev) => ({ ...prev, carton: '', loose_pcs: '' }));
+      loadWms();
+    } finally {
+      setBusy(false);
     }
-
-    toast.success(`Received ${formatQtyBreakdown(totalQty, pcsPerCartonNum)} → ${targetRack}`);
-    setQrInput('');
-    setDecodedSummary(null);
-    setScanForm((prev) => ({ ...prev, carton: '', loose_pcs: '' }));
-    loadWms();
   };
 
   const handleIssueStock = async () => {
-    if (!issueTarget) return;
+    if (!issueTarget || busy) return;
     const pcsPerCtn = Number(issueTarget.pcs_per_carton) || 24;
     const ctnOut = Number(issueCartons) || 0;
     const looseOut = Number(issueLoose) || 0;
@@ -269,58 +280,74 @@ export default function WmsWarehouse() {
     const remainCarton = Math.floor(remainQty / pcsPerCtn);
     const remainLoose = remainQty % pcsPerCtn;
 
-    const { error } = await supabase
-      .from('wms_stock_items')
-      .update({
-        carton: remainCarton,
-        loose_pcs: remainLoose,
-        quantity: remainQty,
-        status: remainQty <= 0 ? 'shipped' : issueTarget.status,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', issueTarget.id);
+    setBusy(true);
+    try {
+      const { error } = await supabase
+        .from('wms_stock_items')
+        .update({
+          carton: remainCarton,
+          loose_pcs: remainLoose,
+          quantity: remainQty,
+          status: remainQty <= 0 ? 'shipped' : issueTarget.status,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', issueTarget.id);
 
-    if (error) return toast.error(error.message);
-    toast.success(`Issued ${formatQtyBreakdown(totalOut, pcsPerCtn)}`);
-    setIssueTarget(null);
-    setIssueCartons('');
-    setIssueLoose('');
-    loadWms();
+      if (error) return toast.error(error.message);
+      toast.success(`Issued ${formatQtyBreakdown(totalOut, pcsPerCtn)}`);
+      setIssueTarget(null);
+      setIssueCartons('');
+      setIssueLoose('');
+      loadWms();
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleSaveEditStock = async () => {
-    if (!editTarget) return;
+    if (!editTarget || busy) return;
     const pcsPerCtn = Number(editTarget.pcs_per_carton) || 24;
     const nextCtn = Number(editForm.carton) || 0;
     const nextLoose = Number(editForm.loose_pcs) || 0;
     const nextQty = nextCtn * pcsPerCtn + nextLoose;
     const nextRack = editForm.rack || DEFAULT_STAGING_AREA;
-    const { error } = await supabase
-      .from('wms_stock_items')
-      .update({
-        carton: nextCtn,
-        loose_pcs: nextLoose,
-        quantity: nextQty,
-        rack: nextRack,
-        status: nextQty <= 0 ? 'shipped' : nextRack !== DEFAULT_STAGING_AREA ? 'stored' : 'received',
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', editTarget.id);
-    if (error) return toast.error(error.message);
-    toast.success(`Updated ${editTarget.batch_number}`);
-    setEditTarget(null);
-    loadWms();
+    setBusy(true);
+    try {
+      const { error } = await supabase
+        .from('wms_stock_items')
+        .update({
+          carton: nextCtn,
+          loose_pcs: nextLoose,
+          quantity: nextQty,
+          rack: nextRack,
+          status: nextQty <= 0 ? 'shipped' : nextRack !== DEFAULT_STAGING_AREA ? 'stored' : 'received',
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', editTarget.id);
+      if (error) return toast.error(error.message);
+      toast.success(`Updated ${editTarget.batch_number}`);
+      setEditTarget(null);
+      loadWms();
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleDeleteStock = async (item: any) => {
+    if (busy) return;
     if (!window.confirm(`Delete "${item.item_name}" (${item.batch_number})?`)) return;
-    const { error } = await supabase
-      .from('wms_stock_items')
-      .update({ deleted: true, updated_at: new Date().toISOString() })
-      .eq('id', item.id);
-    if (error) return toast.error(error.message);
-    toast.success('Deleted.');
-    loadWms();
+    setBusy(true);
+    try {
+      const { error } = await supabase
+        .from('wms_stock_items')
+        .update({ deleted: true, updated_at: new Date().toISOString() })
+        .eq('id', item.id);
+      if (error) return toast.error(error.message);
+      toast.success('Deleted.');
+      loadWms();
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -330,7 +357,13 @@ export default function WmsWarehouse() {
         <Button
           variant="outline"
           className="bg-white border-[#E2E8F0] text-[#0F294A]"
-          onClick={() => exportToXlsx(`wms_stock_${new Date().toISOString().slice(0, 10)}.xlsx`, 'WMS Stock', stockItems)}
+          onClick={async () => {
+            try {
+              await exportToXlsx(`wms_stock_${new Date().toISOString().slice(0, 10)}.xlsx`, 'WMS Stock', stockItems);
+            } catch (err: any) {
+              toast.error(err?.message || 'Failed to export WMS stock.');
+            }
+          }}
         >
           <Download className="w-4 h-4 mr-1.5" /> Export
         </Button>
@@ -464,8 +497,8 @@ export default function WmsWarehouse() {
               searchPlaceholder="Search rack..."
               allowCustom
             />
-            <Button type="submit" className="md:col-span-4 bg-[#0F294A] hover:bg-[#193B68] text-white">
-              Receive Stock-In
+            <Button type="submit" disabled={busy} className="md:col-span-4 bg-[#0F294A] hover:bg-[#193B68] text-white">
+              {busy ? 'Saving...' : 'Receive Stock-In'}
             </Button>
           </form>
         </CardContent>
@@ -576,7 +609,7 @@ export default function WmsWarehouse() {
           </div>
           <DialogFooter className="pt-2">
             <Button type="button" variant="outline" onClick={() => setIssueTarget(null)} className="border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]">Cancel</Button>
-            <Button type="button" onClick={handleIssueStock} className="bg-[#0F294A] hover:bg-[#193B68] text-white font-semibold">Confirm</Button>
+            <Button type="button" disabled={busy} onClick={handleIssueStock} className="bg-[#0F294A] hover:bg-[#193B68] text-white font-semibold">{busy ? 'Saving...' : 'Confirm'}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -610,7 +643,7 @@ export default function WmsWarehouse() {
           </div>
           <DialogFooter className="pt-2">
             <Button type="button" variant="outline" onClick={() => setEditTarget(null)} className="border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]">Cancel</Button>
-            <Button type="button" onClick={handleSaveEditStock} className="bg-[#0F294A] hover:bg-[#193B68] text-white font-semibold">Save</Button>
+            <Button type="button" disabled={busy} onClick={handleSaveEditStock} className="bg-[#0F294A] hover:bg-[#193B68] text-white font-semibold">{busy ? 'Saving...' : 'Save'}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

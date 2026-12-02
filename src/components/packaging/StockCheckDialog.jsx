@@ -23,6 +23,7 @@ export default function StockCheckDialog({ open, item, user, onClose, onSaved })
   const save = async () => {
     if (counted === "") return setError("Enter the counted quantity.");
     if (difference === 0) return setError("The counted quantity matches the system quantity — no adjustment needed.");
+    if (!reason.trim()) return setError("Enter a reason for the stock adjustment.");
     setError("");
     setSaving(true);
     try {

@@ -298,16 +298,18 @@ const sameValue = (a, b) => display(a) === display(b);
 export const auditFieldChanges = async ({ user, recordId, before = {}, after = {}, fields }) => {
   const keys = fields || Object.keys(after);
   const changed = keys.filter((key) => !sameValue(before[key], after[key]));
-  for (const key of changed) {
-    await logProductAudit({
-      user,
-      action: "Updated",
-      recordId,
-      details: `${FIELD_LABELS[key] || key} changed`,
-      oldValue: display(before[key]),
-      newValue: display(after[key]),
-    });
-  }
+  await Promise.all(
+    changed.map((key) =>
+      logProductAudit({
+        user,
+        action: "Updated",
+        recordId,
+        details: `${FIELD_LABELS[key] || key} changed`,
+        oldValue: display(before[key]),
+        newValue: display(after[key]),
+      })
+    )
+  );
   return changed;
 };
 

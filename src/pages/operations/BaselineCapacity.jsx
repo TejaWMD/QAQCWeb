@@ -7,7 +7,8 @@ import { Search, Plus, Pencil, Trash2 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import BaselineCapacityModal from "@/components/baseline/BaselineCapacityModal";
 import { pcsPerCarton } from "@/lib/packingConfig";
-import { canAccess, canChangeRecord } from "@/lib/permissions";
+import { canAccess, canChangeRecord, isAdminUser } from "@/lib/permissions";
+import { useAuth } from "@/lib/AuthContext";
 
 function ComplexityBadge({ value }) {
   if (!value) return <span className="text-slate-400">—</span>;
@@ -24,19 +25,21 @@ function ComplexityBadge({ value }) {
 }
 
 export default function BaselineCapacity() {
+  const { user: currentUser } = useAuth();
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [lineFilter, setLineFilter] = useState("all");
   const [modalOpen, setModalOpen] = useState(false);
   const [editRec, setEditRec] = useState(null);
-  const [currentUser, setCurrentUser] = useState(null);
 
   const load = async () => {
     setLoading(true);
     try {
       const { items } = await base44.entities.BaselineCapacity.filter({}, { sort: "product_name", limit: 500 });
       setRecords(items);
+    } catch (err) {
+      toast.error(err?.message || "Failed to load baseline capacity.");
     } finally {
       setLoading(false);
     }
@@ -44,7 +47,6 @@ export default function BaselineCapacity() {
 
   useEffect(() => {
     load();
-    base44.auth.me().then(setCurrentUser).catch(() => {});
   }, []);
 
   const handleSave = async (formData) => {
@@ -84,7 +86,7 @@ export default function BaselineCapacity() {
 
   }
 
-  const isAdmin = currentUser?.role === "admin" || currentUser?.role === "super_admin";
+  const isAdmin = isAdminUser(currentUser);
   const canEnter = canAccess(currentUser, "baseline_capacity");
   const q = search.trim().toLowerCase();
   const lineOptions = Array.from(new Set(records.map((r) => r.packing_line_code).filter(Boolean))).sort();

@@ -53,4 +53,24 @@ export default defineConfig({
       '@': path.resolve(import.meta.dirname, './src'),
     },
   },
+  build: {
+    chunkSizeWarningLimit: 600,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('xlsx')) return 'vendor-xlsx';
+          if (id.includes('jspdf')) return 'vendor-jspdf';
+          if (id.includes('html2canvas')) return 'vendor-html2canvas';
+          if (id.includes('html5-qrcode')) return 'vendor-qr';
+          if (id.includes('recharts') || id.includes('d3-')) return 'vendor-charts';
+          if (id.includes('@supabase')) return 'vendor-supabase';
+          if (id.includes('@radix-ui')) return 'vendor-radix';
+          if (id.includes('lucide-react')) return 'vendor-icons';
+          if (id.includes('react-router') || id.includes('react-dom') || id.includes('/react/')) return 'vendor-react';
+          return 'vendor-misc';
+        },
+      },
+    },
+  },
 });

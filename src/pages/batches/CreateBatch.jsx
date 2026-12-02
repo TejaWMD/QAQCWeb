@@ -7,8 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AlertTriangle, ArrowLeft, Barcode, Box, Download, History, LayoutGrid, Printer, QrCode, Save, Settings, Tag } from "lucide-react";
-import { jsPDF } from "jspdf";
-import html2canvas from "html2canvas";
 import ProductPicker from "@/components/labels/ProductPicker";
 import LabelPrintSheet from "@/components/labels/LabelPrintSheet";
 import LabelSettingsDialog from "@/components/labels/LabelSettingsDialog";
@@ -266,6 +264,7 @@ export default function CreateBatch() {
   const renderLockedPageImage = async () => {
     const el = document.getElementById("saved-label-card");
     if (!el) return null;
+    const { default: html2canvas } = await import("html2canvas");
     const labelCanvas = await html2canvas(el, {
       scale: 4,
       backgroundColor: "#ffffff",
@@ -280,6 +279,7 @@ export default function CreateBatch() {
     try {
       const pageImgData = await renderLockedPageImage();
       if (!pageImgData) return;
+      const { jsPDF } = await import("jspdf");
       const { pageW, pageH } = LOCKED_PRINT_TEMPLATE;
       const orientation = pageW >= pageH ? "landscape" : "portrait";
       const pdf = new jsPDF({ orientation, unit: "mm", format: [pageW, pageH] });
@@ -663,7 +663,7 @@ export default function CreateBatch() {
         onSaved={reload}
       />
 
-      <LabelPrintSheet job={job} />
+      <LabelPrintSheet job={job} onDone={() => setJob(null)} />
     </div>
   );
 }

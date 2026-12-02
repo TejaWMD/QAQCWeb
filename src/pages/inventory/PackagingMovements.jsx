@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -45,13 +46,13 @@ export default function PackagingMovements({ embedded = false }) {
 
   useEffect(() => {
     (async () => {
-      const [itemRows, settings] = await Promise.all([
-        base44.entities.PackagingItem.list("item_code", 500),
-        loadPackagingSettings(),
-      ]);
-      setItems(Array.isArray(itemRows) ? itemRows : []);
-      setCategories(settings.categories);
       try {
+        const [itemRows, settings] = await Promise.all([
+          base44.entities.PackagingItem.list("item_code", 500),
+          loadPackagingSettings(),
+        ]);
+        setItems(Array.isArray(itemRows) ? itemRows : []);
+        setCategories(settings.categories);
         const distinct = await base44.entities.PackagingMovement.list({ distinct: "user_name" });
         setUsers((distinct.items || []).filter(Boolean));
       } catch {
@@ -70,6 +71,8 @@ export default function PackagingMovements({ embedded = false }) {
         setRows(page.items || []);
         setCursor(page.next_cursor || null);
         setHasMore(!!page.has_more);
+      } catch (e) {
+        if (alive) toast.error(e?.message || "Could not load stock movements.");
       } finally {
         if (alive) setLoading(false);
       }
@@ -85,6 +88,8 @@ export default function PackagingMovements({ embedded = false }) {
       setRows((prev) => [...prev, ...(page.items || [])]);
       setCursor(page.next_cursor || null);
       setHasMore(!!page.has_more);
+    } catch (e) {
+      toast.error(e?.message || "Could not load more movements.");
     } finally {
       setLoadingMore(false);
     }
@@ -95,6 +100,8 @@ export default function PackagingMovements({ embedded = false }) {
     try {
       const page = await base44.entities.PackagingMovement.filter(buildQuery(filters), { sort: "-created_date", limit: 1000 });
       downloadCsv(`stock-movements-${new Date().toISOString().slice(0, 10)}.csv`, MOVEMENT_CSV_COLUMNS, page.items || []);
+    } catch (e) {
+      toast.error(e?.message || "Could not export stock movements.");
     } finally {
       setExporting(false);
     }

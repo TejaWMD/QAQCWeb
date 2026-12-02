@@ -100,8 +100,16 @@ export default function RequestsStoppages() {
   }, [user]);
 
   useEffect(() => {
-    const u1 = base44.entities.Downtime.subscribe(() => load(true));
-    const u2 = base44.entities.Request.subscribe(() => load(true));
+    let timer = null;
+    const scheduleReload = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        load(true);
+      }, 300);
+    };
+    const u1 = base44.entities.Downtime.subscribe(scheduleReload);
+    const u2 = base44.entities.Request.subscribe(scheduleReload);
 
     const refreshIfVisible = () => {
       if (typeof document === "undefined" || !document.hidden) {
@@ -123,6 +131,7 @@ export default function RequestsStoppages() {
     }
 
     return () => {
+      if (timer) clearTimeout(timer);
       if (typeof u1 === "function") u1();
       if (typeof u2 === "function") u2();
       window.clearInterval(intervalId);
@@ -220,7 +229,7 @@ export default function RequestsStoppages() {
           decidedByEmail: user?.email || "",
           requesterId: row.requester_id || "",
           requesterName: row.requester_name || row.created_by || "",
-          requesterEmail: row.requester_email || "",
+          requesterEmail: row.requester_email || (String(row.created_by || "").includes("@") ? row.created_by : ""),
           owners: rowOwnerTeams(row),
         });
         toast.success(
@@ -304,15 +313,15 @@ export default function RequestsStoppages() {
                 key={alert.id}
                 className={`rounded-xl border px-4 py-2.5 flex items-start justify-between gap-3 text-xs ${
                   approved
-                    ? "bg-emerald-500/10 border-emerald-500/35 text-emerald-200"
-                    : "bg-rose-500/10 border-rose-500/35 text-rose-200"
+                    ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                    : "bg-rose-50 border-rose-200 text-rose-900"
                 }`}
               >
                 <div className="flex items-start gap-2.5 min-w-0">
                   {approved ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                   ) : (
-                    <XCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                    <XCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                   )}
                   <div className="min-w-0">
                     <p className="font-semibold">{alert.title}</p>
@@ -350,7 +359,7 @@ export default function RequestsStoppages() {
         <TabsContent value="all" className="space-y-3 mt-3">
           <div className="flex flex-wrap items-center gap-2">
             {purchaseView ? (
-              <span className="inline-flex items-center h-8 px-3 rounded-md border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 text-xs font-medium">
+              <span className="inline-flex items-center h-8 px-3 rounded-md border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs font-medium">
                 Purchase Dept View · Approved Item / Material Requests Only
               </span>
             ) : (

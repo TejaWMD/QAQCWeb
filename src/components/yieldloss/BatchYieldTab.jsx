@@ -21,33 +21,47 @@ export default function BatchYieldTab({ settings }) {
   const [data, setData] = useState({ yields: [], records: [], products: [], orders: [], movements: [] });
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
+  const [busyId, setBusyId] = useState("");
 
   const load = async () => {
-    const [yields, records, products, orders, movements] = await Promise.all([
-      loadBatchYields(), loadBatchRecords(), loadProducts(), loadOrders(), loadIssues(),
-    ]);
-    setData({ yields, records, products, orders, movements });
-    setLoading(false);
+    try {
+      const [yields, records, products, orders, movements] = await Promise.all([
+        loadBatchYields(), loadBatchRecords(), loadProducts(), loadOrders(), loadIssues(),
+      ]);
+      setData({ yields, records, products, orders, movements });
+    } catch (e) {
+      toast({ variant: "destructive", title: "Could not load batch yields", description: e?.message || "Please try again." });
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => { load(); }, []);
 
   const verify = async (record) => {
-    await base44.entities.BatchYield.update(record.id, {
-      status: "Verified",
-      verified_by: actingUserName(user),
-      verified_date: new Date().toISOString(),
-    });
-    await logYieldAudit({
-      user,
-      action: "Verified",
-      recordId: record.id,
-      details: `Yield for batch ${record.batch_number} verified at ${fmtPct(record.yield_pct)}`,
-      oldValue: "Draft",
-      newValue: "Verified",
-    });
-    toast({ title: "Yield verified", description: record.batch_number });
-    load();
+    if (busyId) return;
+    setBusyId(record.id);
+    try {
+      await base44.entities.BatchYield.update(record.id, {
+        status: "Verified",
+        verified_by: actingUserName(user),
+        verified_date: new Date().toISOString(),
+      });
+      await logYieldAudit({
+        user,
+        action: "Verified",
+        recordId: record.id,
+        details: `Yield for batch ${record.batch_number} verified at ${fmtPct(record.yield_pct)}`,
+        oldValue: "Draft",
+        newValue: "Verified",
+      });
+      toast({ title: "Yield verified", description: record.batch_number });
+      await load();
+    } catch (e) {
+      toast({ variant: "destructive", title: "Verify failed", description: e?.message || "Could not verify batch yield." });
+    } finally {
+      setBusyId("");
+    }
   };
 
   if (loading) {
@@ -116,8 +130,8 @@ export default function BatchYieldTab({ settings }) {
                   </td>
                   <td className="px-3 py-2 text-right">
                     {canVerifyRecord(user, r) && (
-                      <Button size="sm" variant="outline" onClick={() => verify(r)} className="border-[#E2E8F0] bg-transparent text-[#64748B] hover:text-[#0F294A]">
-                        <ShieldCheck className="w-3.5 h-3.5 mr-1" /> Verify
+                      <Button size="sm" variant="outline" disabled={busyId === r.id} onClick={() => verify(r)} className="border-[#E2E8F0] bg-transparent text-[#64748B] hover:text-[#0F294A]">
+                        <ShieldCheck className="w-3.5 h-3.5 mr-1" /> {busyId === r.id ? "Verifying…" : "Verify"}
                       </Button>
                     )}
                   </td>

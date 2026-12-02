@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,18 +28,32 @@ export default function AuditTrailLog() {
   const [userOpts, setUserOpts] = useState([]);
 
   useEffect(() => {
-    loadUserOptions().then(setUserOpts).catch(() => {});
+    let active = true;
+    let timer = null;
+    loadUserOptions().then((opts) => { if (active) setUserOpts(opts); }).catch(() => {});
     const load = async () => {
       try {
         const data = await base44.entities.AuditLog.list("-created_date", 500);
-        setLogs(data);
+        if (active) setLogs(data);
+      } catch (err) {
+        if (active) toast.error(err?.message || "Failed to load audit trail logs.");
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
+    const debouncedLoad = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (active) load();
+      }, 400);
+    };
     load();
-    const unsubscribe = base44.entities.AuditLog.subscribe(() => load());
-    return () => { if (typeof unsubscribe === "function") unsubscribe(); };
+    const unsubscribe = base44.entities.AuditLog.subscribe(debouncedLoad);
+    return () => {
+      active = false;
+      if (timer) clearTimeout(timer);
+      if (typeof unsubscribe === "function") unsubscribe();
+    };
   }, []);
 
   const filtered = useMemo(() => {

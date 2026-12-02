@@ -9,14 +9,27 @@ export default function PackagingLowStock() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let active = true;
+    let timer = null;
     const load = async () => {
       const page = await base44.entities.PackagingItem.filter({ active: true }, { limit: 500 });
+      if (!active) return;
       setLow((page.items || []).filter(isLowStock).sort((a, b) => Number(a.quantity) - Number(b.quantity)));
       setLoading(false);
     };
-    load().catch(() => setLoading(false));
-    const unsubscribe = base44.entities.PackagingItem.subscribe(() => load().catch(() => {}));
-    return () => { if (typeof unsubscribe === "function") unsubscribe(); };
+    const debouncedLoad = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (active) load().catch(() => {});
+      }, 300);
+    };
+    load().catch(() => { if (active) setLoading(false); });
+    const unsubscribe = base44.entities.PackagingItem.subscribe(debouncedLoad);
+    return () => {
+      active = false;
+      if (timer) clearTimeout(timer);
+      if (typeof unsubscribe === "function") unsubscribe();
+    };
   }, []);
 
   if (loading) return null;

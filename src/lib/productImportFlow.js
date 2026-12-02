@@ -1,7 +1,6 @@
 // Product Master import: reads CSV/Excel sheets, guesses the column mapping,
 // cleans every row the way the datasheet spec requires, checks the calculated
 // columns and upserts by Item Code. Nothing is ever deleted by an import.
-import * as XLSX from "xlsx";
 import { productService } from "@/services/productService";
 import { base44 } from "@/api/base44Client";
 import { actingUserName } from "@/lib/permissions";
@@ -70,6 +69,7 @@ const ALL_ALIASES = new Set(Object.values(ALIASES).flat().map(norm));
 
 // ---- reading ----------------------------------------------------------------
 export const readSheet = async (file) => {
+  const XLSX = await import("xlsx");
   const buffer = await file.arrayBuffer();
   const workbook = XLSX.read(buffer, { type: "array", raw: false });
   const sheet = workbook.Sheets[workbook.SheetNames[0]];
@@ -405,8 +405,9 @@ export const runImport = async ({ user, fileName, entries, settings = {} }) => {
     undone: false,
   });
 
-  for (const change of changes.filter((row) => row.action === "update")) {
-    await base44.entities.AuditLog.create({
+  const updateAudits = changes
+    .filter((row) => row.action === "update")
+    .map((change) => ({
       event_time: new Date().toISOString(),
       event_stamp: eventStamp(),
       user_name: actingUserName(user),
@@ -416,7 +417,9 @@ export const runImport = async ({ user, fileName, entries, settings = {} }) => {
       details: change.fields.map((field) => `${field.field}: ${field.old_value || "—"} → ${field.new_value || "—"}`).join("; "),
       old_value: change.fields.map((field) => field.old_value).join(" | "),
       new_value: change.fields.map((field) => field.new_value).join(" | "),
-    });
+    }));
+  for (const chunk of chunks(updateAudits, 100)) {
+    await base44.entities.AuditLog.bulkCreate(chunk);
   }
 
   await base44.entities.AuditLog.create({

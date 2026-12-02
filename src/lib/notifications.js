@@ -148,19 +148,28 @@ async function resolvePushRecipients({
       .in("role", ["admin", "super_admin"])
       .eq("deleted", false);
     if (Array.isArray(qaqcAdmins)) {
-      for (const adminRow of qaqcAdmins) {
-        if (isActorUser(adminRow)) continue;
+      const candidateAdmins = qaqcAdmins.filter((adminRow) => !isActorUser(adminRow));
+      const emailsToLookup = [];
+      for (const adminRow of candidateAdmins) {
         if (adminRow.id) recipientIds.add(String(adminRow.id).trim());
         if (adminRow.email) {
-          recipientEmails.add(norm(adminRow.email));
-          if (mainAppSupabase) {
-            const { data: matchedMain } = await mainAppSupabase
+          const emailNorm = norm(adminRow.email);
+          recipientEmails.add(emailNorm);
+          if (emailNorm && !emailsToLookup.includes(emailNorm)) emailsToLookup.push(emailNorm);
+        }
+      }
+      if (mainAppSupabase && emailsToLookup.length > 0) {
+        const matchedResults = await Promise.all(
+          emailsToLookup.map((email) =>
+            mainAppSupabase
               .from("users")
               .select("id, name, email, role, department, status, accessible_apps")
-              .ilike("email", norm(adminRow.email))
-              .limit(1);
-            addMainAppUserIfEligible(Array.isArray(matchedMain) ? matchedMain[0] : null);
-          }
+              .ilike("email", email)
+              .limit(1)
+          )
+        );
+        for (const res of matchedResults) {
+          addMainAppUserIfEligible(Array.isArray(res?.data) ? res.data[0] : null);
         }
       }
     }
@@ -422,36 +431,77 @@ export async function markAllNotificationsRead(user) {
   return saved;
 }
 
-export function subscribeNotifications(onChange) {
-  const handleLocal = () => onChange?.();
-  const handleVisible = () => {
-    if (typeof document === "undefined" || !document.hidden) {
-      onChange?.();
-    }
-  };
-  const handleSwMessage = (event) => {
-    if (event.data?.type === "SW_NOTIFICATION_RECEIVED") {
-      onChange?.();
-    }
-  };
+const notifListeners = new Set();
+let notifTimer = null;
+let notifIntervalId = null;
+let notifUnsubRealtime = null;
 
-  window.addEventListener("wmg:notifications-updated", handleLocal);
-  window.addEventListener("focus", handleLocal);
-  document.addEventListener("visibilitychange", handleVisible);
-  if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
-    navigator.serviceWorker.addEventListener("message", handleSwMessage);
+function dispatchNotificationChange() {
+  if (notifTimer) clearTimeout(notifTimer);
+  notifTimer = setTimeout(() => {
+    notifTimer = null;
+    for (const cb of Array.from(notifListeners)) {
+      try {
+        cb?.();
+      } catch (err) {
+        console.warn("Notification listener error:", err);
+      }
+    }
+  }, 300);
+}
+
+const handleNotifVisible = () => {
+  if (typeof document === "undefined" || !document.hidden) {
+    dispatchNotificationChange();
   }
-  const intervalId = window.setInterval(handleVisible, 10000);
-  const unsub = base44.entities.FormConfig.subscribe(() => onChange?.());
+};
+
+const handleNotifSwMessage = (event) => {
+  if (event.data?.type === "SW_NOTIFICATION_RECEIVED") {
+    dispatchNotificationChange();
+  }
+};
+
+function startSharedNotificationWatchers() {
+  window.addEventListener("wmg:notifications-updated", dispatchNotificationChange);
+  window.addEventListener("focus", dispatchNotificationChange);
+  document.addEventListener("visibilitychange", handleNotifVisible);
+  if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+    navigator.serviceWorker.addEventListener("message", handleNotifSwMessage);
+  }
+  notifIntervalId = window.setInterval(handleNotifVisible, 15000);
+  notifUnsubRealtime = base44.entities.FormConfig.subscribe(dispatchNotificationChange);
+}
+
+function stopSharedNotificationWatchers() {
+  if (notifTimer) {
+    clearTimeout(notifTimer);
+    notifTimer = null;
+  }
+  window.removeEventListener("wmg:notifications-updated", dispatchNotificationChange);
+  window.removeEventListener("focus", dispatchNotificationChange);
+  document.removeEventListener("visibilitychange", handleNotifVisible);
+  if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+    navigator.serviceWorker.removeEventListener("message", handleNotifSwMessage);
+  }
+  if (notifIntervalId !== null) {
+    window.clearInterval(notifIntervalId);
+    notifIntervalId = null;
+  }
+  if (typeof notifUnsubRealtime === "function") {
+    notifUnsubRealtime();
+    notifUnsubRealtime = null;
+  }
+}
+
+export function subscribeNotifications(onChange) {
+  if (typeof onChange !== "function") return () => {};
+  const wasEmpty = notifListeners.size === 0;
+  notifListeners.add(onChange);
+  if (wasEmpty) startSharedNotificationWatchers();
 
   return () => {
-    window.removeEventListener("wmg:notifications-updated", handleLocal);
-    window.removeEventListener("focus", handleLocal);
-    document.removeEventListener("visibilitychange", handleVisible);
-    if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
-      navigator.serviceWorker.removeEventListener("message", handleSwMessage);
-    }
-    window.clearInterval(intervalId);
-    if (typeof unsub === "function") unsub();
+    notifListeners.delete(onChange);
+    if (notifListeners.size === 0) stopSharedNotificationWatchers();
   };
 }

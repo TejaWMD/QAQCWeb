@@ -60,7 +60,9 @@ export default function RecordsTable({
           .filter((r) => markOverdue(r, today) && !["Overdue", "Completed", "Verified"].includes(r.status))
           .map((r) => r.id);
         if (ids.length > 0) {
+          const idSet = new Set(ids);
           await base44.entities[entity].updateMany({ id: { $in: ids } }, { $set: { status: "Overdue" } });
+          setRecords((prev) => prev.map((r) => (idSet.has(r.id) ? { ...r, status: "Overdue" } : r)));
           await logSystemAction({
             module: title,
             action: "Updated",
@@ -73,6 +75,8 @@ export default function RecordsTable({
           });
         }
       }
+    } catch (err) {
+      toast.error(err?.message || `Failed to load ${title || "records"}.`);
     } finally {
       if (!silent) setLoading(false);
     }
@@ -81,8 +85,16 @@ export default function RecordsTable({
   useEffect(() => { load(); }, [entity]);
 
   useEffect(() => {
-    const unsubscribe = base44.entities[entity].subscribe(() => load(true));
-    return () => { if (typeof unsubscribe === "function") unsubscribe(); };
+    let timer = null;
+    const debouncedLoad = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => load(true), 300);
+    };
+    const unsubscribe = base44.entities[entity].subscribe(debouncedLoad);
+    return () => {
+      if (timer) clearTimeout(timer);
+      if (typeof unsubscribe === "function") unsubscribe();
+    };
   }, [entity]);
 
   const audit = async (action, recordId, details, oldValue = "", newValue = "") => {

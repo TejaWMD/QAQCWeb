@@ -23,11 +23,13 @@ export default function PackagingSettingsDialog({ open, initialTab = "categories
     if (!open) return;
     setError("");
     setNewCategory("");
-    loadPackagingSettings().then((s) => {
-      setDocId(s.id);
-      setCategories(s.categories);
-      setThreshold(String(s.threshold));
-    });
+    loadPackagingSettings()
+      .then((s) => {
+        setDocId(s.id);
+        setCategories(s.categories);
+        setThreshold(String(s.threshold));
+      })
+      .catch((e) => setError(e?.message || "Could not load current settings."));
   }, [open]);
 
   const save = async () => {
@@ -89,6 +91,7 @@ export default function PackagingSettingsDialog({ open, initialTab = "categories
                 }}
               />
               <Button
+                type="button"
                 onClick={() => {
                   const value = newCategory.trim();
                   if (!value || categories.includes(value)) return;

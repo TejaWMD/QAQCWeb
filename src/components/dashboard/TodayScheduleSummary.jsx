@@ -19,17 +19,30 @@ export default function TodayScheduleSummary() {
 
   useEffect(() => {
     let active = true;
+    let timer = null;
     const load = async () => {
-      const [orderRows, machineRows] = await Promise.all([loadOrders(), loadMachines()]);
-      if (!active) return;
-      setOrders(orderRows);
-      setMachines(machineRows);
-      setLoading(false);
+      try {
+        const [orderRows, machineRows] = await Promise.all([loadOrders(), loadMachines()]);
+        if (!active) return;
+        setOrders(orderRows);
+        setMachines(machineRows);
+      } catch {
+        // Non-blocking dashboard summary card
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    const debouncedLoad = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (active) load();
+      }, 300);
     };
     load();
-    const unsubscribe = base44.entities.ProductionOrder.subscribe(() => load());
+    const unsubscribe = base44.entities.ProductionOrder.subscribe(debouncedLoad);
     return () => {
       active = false;
+      if (timer) clearTimeout(timer);
       if (typeof unsubscribe === "function") unsubscribe();
     };
   }, []);

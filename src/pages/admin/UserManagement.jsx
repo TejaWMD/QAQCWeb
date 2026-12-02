@@ -129,7 +129,6 @@ export default function UserManagement() {
 
   useEffect(() => {
     loadUsers(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const selectedUser = useMemo(

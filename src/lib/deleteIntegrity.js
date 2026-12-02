@@ -11,19 +11,19 @@ export async function deleteEntityWithCleanup(entity, id) {
   if (!entity || !id) return;
 
   if (entity === "CAPA") {
-    const linkedChecks = await base44.entities.FillCheck.filter({ capa_id: id }, { limit: 500 }).catch(() => ({ items: [] }));
+    const linkedChecks = await base44.entities.FillCheck.filter({ capa_id: id }, { limit: 500 });
     await Promise.all(
       (linkedChecks.items || []).map((check) =>
-        base44.entities.FillCheck.update(check.id, { capa_id: "" }).catch(() => {})
+        base44.entities.FillCheck.update(check.id, { capa_id: "" })
       )
     );
   }
 
   if (["HACCPCheck", "ProductHold", "FillCheck", "QualityDefect"].includes(entity)) {
-    const linkedCapas = await base44.entities.CAPA.filter({ source_record_id: id }, { limit: 100 }).catch(() => ({ items: [] }));
+    const linkedCapas = await base44.entities.CAPA.filter({ source_record_id: id }, { limit: 100 });
     await Promise.all(
       (linkedCapas.items || []).map((capa) =>
-        base44.entities.CAPA.update(capa.id, { source_record_id: "" }).catch(() => {})
+        base44.entities.CAPA.update(capa.id, { source_record_id: "" })
       )
     );
   }
@@ -69,10 +69,12 @@ export async function archiveProductSafely(product, deletedBy = "Admin") {
     throw new Error(`Cannot delete ${product.product_code}: still used by ${usageSummary(usage)}.`);
   }
   const now = new Date().toISOString();
-  await Promise.all([
+  const [salesRes, invRes] = await Promise.all([
     supabase.from("sales_planning").update({ deleted: true, updated_at: now }).eq("product_id", product.id),
     supabase.from("finished_goods_inventory").update({ deleted: true, updated_at: now }).eq("product_id", product.id),
   ]);
+  if (salesRes.error) throw new Error(`Failed to archive sales planning links: ${salesRes.error.message}`);
+  if (invRes.error) throw new Error(`Failed to archive inventory links: ${invRes.error.message}`);
   await productService.softDeleteProduct(product.id, deletedBy);
 }
 

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { Download, RefreshCw, Droplets } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -50,6 +51,8 @@ export default function ResidualLossTab() {
         loadProducts(),
       ]);
       setRows(computeResidualProductLoss({ orders, shiftLogs, operationLogs, products }));
+    } catch (e) {
+      toast.error(e?.message || "Could not load residual product loss.");
     } finally {
       setLoading(false);
       setRefreshing(false);

@@ -101,7 +101,7 @@ export const loadShiftEntries = async () => {
   return Array.isArray(rows) ? rows : [];
 };
 export const loadOperationLogs = async () => {
-  const rows = await base44.entities.OperationLog.list("-shift_date", 1500).catch(() => []);
+  const rows = await base44.entities.OperationLog.list("-ot_date", 1500).catch(() => []);
   return Array.isArray(rows) ? rows : [];
 };
 
@@ -211,7 +211,7 @@ export const computeResidualProductLoss = ({
         actual_pcs: num(op.actual_good_output),
         rejected_pcs: num(op.rejected_wasted_qty),
         pcs_per_carton: num(op.pcs_per_carton),
-        shift_date: String(op.shift_date || "").slice(0, 10),
+        shift_date: String(op.ot_date || op.shift_date || "").slice(0, 10),
         shift_type: op.shift_type || "",
         production_line: op.production_line || "",
         product_name: op.product_name || "",

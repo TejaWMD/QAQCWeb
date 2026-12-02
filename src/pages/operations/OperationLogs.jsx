@@ -16,13 +16,14 @@ import { isOvertimeSyncRunning, syncOvertimeFromOperationLogs } from "@/services
 import { groupByDate, formatDateHeader } from "@/lib/logGrouping";
 import { productionLines, lineCode } from "@/lib/shiftLogConstants";
 import { canChangeRecord } from "@/lib/permissions";
+import { useAuth } from "@/lib/AuthContext";
 
 export default function OperationLogs() {
+  const { user: currentUser } = useAuth();
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [editLog, setEditLog] = useState(null);
-  const [currentUser, setCurrentUser] = useState(null);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [lineFilter, setLineFilter] = useState("");
@@ -42,13 +43,14 @@ export default function OperationLogs() {
       if (batchFilter) query.record_batch = batchFilter;
       const { items } = await base44.entities.OperationLog.filter(query, { sort: "-ot_date", limit: 200 });
       setLogs(items);
+    } catch (err) {
+      toast.error(err?.message || "Failed to load operation logs.");
     } finally {
       if (!silent) setLoading(false);
     }
   }, [dateFrom, dateTo, lineFilter, batchFilter]);
 
   useEffect(() => {
-    base44.auth.me().then(setCurrentUser).catch(() => {});
     // Non-blocking background sync once per cooldown window; reload only if rows were repaired.
     syncOvertimeFromOperationLogs().then((changed) => {
       if (changed) loadLogs(true);

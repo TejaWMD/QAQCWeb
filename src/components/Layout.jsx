@@ -66,7 +66,7 @@ export default function Layout() {
             </button>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <NotificationBell compact />
+            <NotificationBell compact suppressToasts />
             {user && (
               <div className="w-8 h-8 rounded-full bg-[#00e5ff]/15 text-[#00e5ff] ring-1 ring-[#00e5ff]/30 text-xs font-bold flex items-center justify-center shrink-0">
                 {user.avatar_initials || "U"}

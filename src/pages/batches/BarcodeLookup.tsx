@@ -25,10 +25,11 @@ export default function BarcodeLookup() {
     setBarcode(clean);
     setLoading(true);
     try {
-      const { data: allProds } = await supabase
+      const { data: allProds, error: prodErr } = await supabase
         .from('products')
         .select('*')
         .neq('deleted', true);
+      if (prodErr) throw new Error(prodErr.message);
       const prodList = allProds || [];
 
       let prod: any = null;
@@ -58,13 +59,14 @@ export default function BarcodeLookup() {
 
         // Fallback: allow searching directly by batch number
         if (!prod) {
-          const { data: batchHit } = await supabase
+          const { data: batchHit, error: batchHitErr } = await supabase
             .from('batch_records')
             .select('*')
             .ilike('batch_number', norm)
             .eq('deleted', false)
             .limit(1)
             .maybeSingle();
+          if (batchHitErr) throw new Error(batchHitErr.message);
           if (batchHit) {
             prod =
               prodList.find((p) => p.id === batchHit.product_id || String(p.product_code || '').toUpperCase() === String(batchHit.product_code || '').toUpperCase()) ||
@@ -90,24 +92,26 @@ export default function BarcodeLookup() {
       playScanBeep(true);
       setProduct(prod);
 
-      const { data: batchRows } = await supabase
+      const { data: batchRows, error: batchErr } = await supabase
         .from('batch_records')
         .select('*')
         .eq('product_id', prod.id)
         .eq('deleted', false)
         .order('production_date', { ascending: false })
         .limit(50);
+      if (batchErr) throw new Error(batchErr.message);
 
       setBatches(batchRows || []);
 
       if (batchRows && batchRows.length > 0) {
-        await supabase.from('batch_logs').insert({
+        const { error: logErr } = await supabase.from('batch_logs').insert({
           batch_id: batchRows[0].id,
           batch_number: batchRows[0].batch_number,
           product_name: prod.product_name,
           action: 'viewed',
           details: `Carton barcode lookup (${clean})`,
         });
+        if (logErr) console.warn('[BarcodeLookup] Failed to record view log:', logErr.message);
       }
     } catch (err: any) {
       toast.error(err.message || 'Lookup failed');

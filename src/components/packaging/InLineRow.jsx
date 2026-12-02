@@ -7,7 +7,7 @@ import { Trash2 } from "lucide-react";
 const FIELD = "bg-white border-[#E2E8F0] text-[#0F294A]";
 
 // One stock-in line: item, quantity, batch, rack, expiry.
-export default function InLineRow({ line, items, racks, defaultRack, onChange, onRemove, removable }) {
+export default function InLineRow({ line, items, defaultRack, onChange, onRemove, removable }) {
   const item = items.find((i) => i.id === line.item_id);
   return (
     <div className="rounded-lg border border-[#E2E8F0] bg-[#F6F8FC] p-3 space-y-2">

@@ -1,5 +1,14 @@
+import { toast } from 'sonner';
 import { supabase } from '@/api/supabaseClient';
 import { Product, ProductInput, ProductSettings, Machine, PackagingItem } from '@/types/product';
+
+const productReadToastTimestamps = new Map<string, number>();
+function notifyProductReadError(label: string, message?: string) {
+  const now = Date.now();
+  if (now - (productReadToastTimestamps.get(label) || 0) < 10_000) return;
+  productReadToastTimestamps.set(label, now);
+  toast.error(`Failed to load ${label}: ${message || 'Database error'}`);
+}
 
 export const num = (v: any): number => (Number.isFinite(Number(v)) ? Number(v) : 0);
 export const round1 = (v: any): number => Math.round(num(v) * 10) / 10;
@@ -86,11 +95,13 @@ export const productService = {
 
       if (error) {
         console.warn('Error fetching active products:', error.message);
+        notifyProductReadError('products', error.message);
         return [];
       }
       return (data || []).map(normalizeProductRow);
     } catch (err: any) {
       console.warn('Network error loading active products:', err?.message || err);
+      notifyProductReadError('products', err?.message);
       return [];
     }
   },
@@ -105,11 +116,13 @@ export const productService = {
 
       if (error) {
         console.warn('Error fetching all products:', error.message);
+        notifyProductReadError('products', error.message);
         return [];
       }
       return (data || []).map(normalizeProductRow);
     } catch (err: any) {
       console.warn('Network error loading products:', err?.message || err);
+      notifyProductReadError('products', err?.message);
       return [];
     }
   },
@@ -138,7 +151,7 @@ export const productService = {
     const { data, error } = await supabase
       .from('products')
       .select('id, product_code, product_name, barcode, carton_barcode')
-      .eq('deleted', false);
+      .neq('deleted', true);
 
     if (error) throw error;
     const existing = (data || []).filter((p) => p.id !== excludeId);
@@ -192,7 +205,7 @@ export const productService = {
 
     let insertedData: any = null;
     let lastError: any = null;
-    for (let attempt = 0; attempt < 4; attempt++) {
+    for (let attempt = 0; attempt < 15; attempt++) {
       const { data, error } = await supabase
         .from('products')
         .insert(payload)
@@ -275,7 +288,7 @@ export const productService = {
 
     let updatedData: any = null;
     let lastError: any = null;
-    for (let attempt = 0; attempt < 4; attempt++) {
+    for (let attempt = 0; attempt < 15; attempt++) {
       const { data, error } = await supabase
         .from('products')
         .update(payload)
@@ -622,11 +635,13 @@ export const productService = {
 
       if (error) {
         console.warn('Could not load machines from Supabase:', error.message);
+        notifyProductReadError('machines', error.message);
         return [];
       }
       return (data || []) as Machine[];
     } catch (err: any) {
       console.warn('Network error loading machines:', err?.message || err);
+      notifyProductReadError('machines', err?.message);
       return [];
     }
   },
@@ -695,6 +710,7 @@ export const productService = {
 
       if (error) {
         console.warn('Could not load packaging items from Supabase:', error.message);
+        notifyProductReadError('packaging items', error.message);
         return [];
       }
       return (data || []).map((row: any) => ({
@@ -708,6 +724,7 @@ export const productService = {
       })) as PackagingItem[];
     } catch (err: any) {
       console.warn('Network error loading packaging items:', err?.message || err);
+      notifyProductReadError('packaging items', err?.message);
       return [];
     }
   },
@@ -797,15 +814,17 @@ export const productService = {
   async ensureMachine(name: string): Promise<void> {
     const trimmed = cleanText(name);
     if (!trimmed) return;
-    const { data } = await supabase.from('machines').select('id').eq('name', trimmed).limit(1);
+    const { data, error: fetchErr } = await supabase.from('machines').select('id').eq('name', trimmed).limit(1);
+    if (fetchErr) throw new Error(fetchErr.message);
     if (!data || data.length === 0) {
-      await supabase.from('machines').insert({
+      const { error: insertErr } = await supabase.from('machines').insert({
         name: trimmed,
         status: 'Active',
         deleted: false,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       });
+      if (insertErr) throw new Error(insertErr.message);
     }
   },
 

@@ -28,6 +28,10 @@ export default function Procurement() {
       loadMaterialAndPackagingOptions(),
       loadUnitOptions(),
     ]);
+    const err = s.error || r.error || o.error;
+    if (err) {
+      toast.error(`Failed to load procurement data: ${err.message}`);
+    }
     setSuppliers(s.data || []);
     setRequests(r.data || []);
     setOrders(o.data || []);
@@ -130,10 +134,12 @@ export default function Procurement() {
     if (!window.confirm(`Delete this ${label}?`)) return;
     const now = new Date().toISOString();
     if (table === 'suppliers') {
-      await Promise.all([
+      const [prRes, poRes] = await Promise.all([
         supabase.from('purchase_requests').update({ supplier_id: null, updated_at: now }).eq('supplier_id', id),
         supabase.from('purchase_orders').update({ supplier_id: null, updated_at: now }).eq('supplier_id', id),
       ]);
+      const unlinkErr = prRes.error || poRes.error;
+      if (unlinkErr) return toast.error(unlinkErr.message);
     }
     const { error } = await supabase.from(table).update({ deleted: true, updated_at: now }).eq('id', id);
     if (error) return toast.error(error.message);
@@ -198,7 +204,7 @@ export default function Procurement() {
                   searchPlaceholder="Search supplier..."
                   clearable
                 />
-                <Button type="submit"><Plus className="w-4 h-4 mr-1" /> Create PR</Button>
+                <Button type="submit" disabled={busy}><Plus className="w-4 h-4 mr-1" /> Create PR</Button>
               </form>
             </CardContent>
           </Card>
@@ -226,11 +232,11 @@ export default function Procurement() {
                       <td className="p-3 text-center"><Badge variant="outline">{pr.status}</Badge></td>
                       <td className="p-3 text-right space-x-2">
                         {pr.status === 'pending' && (
-                          <Button size="sm" variant="outline" onClick={() => convertPrToPo(pr)}>
+                          <Button size="sm" variant="outline" disabled={busy} onClick={() => convertPrToPo(pr)}>
                             <ArrowRight className="w-4 h-4 mr-1" /> Convert to PO
                           </Button>
                         )}
-                        <Button size="sm" variant="ghost" className="text-rose-500" onClick={() => deleteRecord('purchase_requests', pr.id)}>
+                        <Button size="sm" variant="ghost" disabled={busy} className="text-rose-500" onClick={() => deleteRecord('purchase_requests', pr.id)}>
                           <Trash2 className="w-4 h-4" />
                         </Button>
                       </td>
@@ -268,16 +274,16 @@ export default function Procurement() {
                       <td className="p-3 text-center"><Badge>{po.status}</Badge></td>
                       <td className="p-3 text-right space-x-2">
                         {po.status === 'pending' && (
-                          <Button size="sm" variant="outline" onClick={() => updatePoStatus(po.id, 'in_progress')}>
+                          <Button size="sm" variant="outline" disabled={busy} onClick={() => updatePoStatus(po.id, 'in_progress')}>
                             <Truck className="w-4 h-4 mr-1" /> Mark In Transit
                           </Button>
                         )}
                         {po.status !== 'received' && po.status !== 'cancelled' && (
-                          <Button size="sm" onClick={() => updatePoStatus(po.id, 'received')}>
+                          <Button size="sm" disabled={busy} onClick={() => updatePoStatus(po.id, 'received')}>
                             Mark Received
                           </Button>
                         )}
-                        <Button size="sm" variant="ghost" className="text-rose-500" onClick={() => deleteRecord('purchase_orders', po.id)}>
+                        <Button size="sm" variant="ghost" disabled={busy} className="text-rose-500" onClick={() => deleteRecord('purchase_orders', po.id)}>
                           <Trash2 className="w-4 h-4" />
                         </Button>
                       </td>
@@ -298,7 +304,7 @@ export default function Procurement() {
                 <Input placeholder="Contact person" value={newSup.contact_person} onChange={(e) => setNewSup({ ...newSup, contact_person: e.target.value })} />
                 <Input placeholder="Phone" value={newSup.phone} onChange={(e) => setNewSup({ ...newSup, phone: e.target.value })} />
                 <Input type="number" min="0" placeholder="Lead time (days)" value={newSup.lead_time_days} onChange={(e) => setNewSup({ ...newSup, lead_time_days: e.target.value })} />
-                <Button type="submit"><Plus className="w-4 h-4 mr-1" /> Add</Button>
+                <Button type="submit" disabled={busy}><Plus className="w-4 h-4 mr-1" /> Add</Button>
               </form>
             </CardContent>
           </Card>

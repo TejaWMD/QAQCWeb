@@ -14,7 +14,7 @@ export const INGREDIENT_UNITS = ["kg", "g", "L", "ml", "PCS", "pack", "box"];
 export const canEditProducts = (user) =>
   isAdminUser(user) || canAccess(user, "product_master") || ["manager", "supervisor", "qa_officer"].includes(appRoleOf(user));
 export const canEditMachines = (user) =>
-  isAdminUser(user) || canAccess(user, "machines") || ["manager", "supervisor"].includes(appRoleOf(user));
+  isAdminUser(user) || canAccess(user, "production_schedule") || canAccess(user, "product_master") || ["manager", "supervisor"].includes(appRoleOf(user));
 
 export const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 export const fmtQty = (v) => num(v).toLocaleString("en-US", { maximumFractionDigits: 3 });

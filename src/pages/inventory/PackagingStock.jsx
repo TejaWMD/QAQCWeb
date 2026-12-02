@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { AlertTriangle, ArrowLeftRight, Boxes, Download, Package, Plus, Search, Tag } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, Boxes, Download, Package, Plus, Search, ShieldCheck, Tag } from "lucide-react";
 import ItemCard from "@/components/packaging/ItemCard";
 import ItemDialog from "@/components/packaging/ItemDialog";
 import StockInDialog from "@/components/packaging/StockInDialog";
@@ -17,6 +17,7 @@ import StockCheckDialog from "@/components/packaging/StockCheckDialog";
 import ItemDetailDialog from "@/components/packaging/ItemDetailDialog";
 import PackagingSettingsDialog from "@/components/packaging/PackagingSettingsDialog";
 import PackagingMovements from "@/pages/inventory/PackagingMovements";
+import PackagingApprovals from "@/pages/inventory/PackagingApprovals";
 import { actingUserName } from "@/lib/permissions";
 import { downloadCsv } from "@/lib/warehouse";
 import { loadUnitOptions } from "@/lib/masterOptions";
@@ -44,9 +45,11 @@ export default function PackagingStock() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = searchParams.get("tab") === "movements" ? "movements" : "stock";
+  const rawTab = searchParams.get("tab");
+  const activeTab = rawTab === "movements" ? "movements" : rawTab === "approvals" ? "approvals" : "stock";
 
   const [items, setItems] = useState([]);
+  const [pendingIds, setPendingIds] = useState(() => new Set());
   const [settings, setSettings] = useState({ id: "", categories: [], threshold: 0 });
   const [units, setUnits] = useState(DEFAULT_UNITS);
   const [loading, setLoading] = useState(true);
@@ -65,12 +68,15 @@ export default function PackagingStock() {
   const load = async (silent = false) => {
     if (!silent) setLoading(true);
     try {
-      const [itemRows, loadedSettings] = await Promise.all([
+      const [itemRows, loadedSettings, pendingRows] = await Promise.all([
         base44.entities.PackagingItem.list("-created_date", 2000),
         loadPackagingSettings().catch(() => ({ id: "", categories: [], threshold: 0 })),
+        base44.entities.PackagingApproval.filter({ status: "Pending" }, { limit: 200 }).catch(() => []),
       ]);
       const allItems = Array.isArray(itemRows) ? itemRows : itemRows?.items || [];
+      const pendingList = Array.isArray(pendingRows) ? pendingRows : pendingRows?.items || [];
       setItems(allItems.filter((i) => i.active !== false && !i.deleted));
+      setPendingIds(new Set(pendingList.map((a) => a.item_id).filter(Boolean)));
       setSettings(loadedSettings);
     } catch (e) {
       toast({ title: "Could not load stock", description: e?.message || "Please try again.", variant: "destructive" });
@@ -80,11 +86,16 @@ export default function PackagingStock() {
   };
 
   useEffect(() => {
+    let active = true;
     load();
-    loadUnitOptions().then((opts) => setUnits(opts.map((o) => o.value))).catch(() => {});
-    const unsub = base44.entities.PackagingItem.subscribe?.(() => load(true));
+    loadUnitOptions().then((opts) => { if (active) setUnits(opts.map((o) => o.value)); }).catch(() => {});
+    const safeReload = () => { if (active) load(true); };
+    const unsubItem = base44.entities.PackagingItem.subscribe?.(safeReload);
+    const unsubApproval = base44.entities.PackagingApproval.subscribe?.(safeReload);
     return () => {
-      if (typeof unsub === "function") unsub();
+      active = false;
+      if (typeof unsubItem === "function") unsubItem();
+      if (typeof unsubApproval === "function") unsubApproval();
     };
   }, []);
 
@@ -141,8 +152,8 @@ export default function PackagingStock() {
   const totalUnits = items.reduce((sum, i) => sum + (Number(i.quantity) || 0), 0);
 
   const onTabChange = (next) => {
-    if (next === "movements") {
-      setSearchParams({ tab: "movements" }, { replace: true });
+    if (next === "movements" || next === "approvals") {
+      setSearchParams({ tab: next }, { replace: true });
     } else {
       setSearchParams({}, { replace: true });
     }
@@ -198,6 +209,12 @@ export default function PackagingStock() {
             className="rounded-full px-4 py-1.5 text-sm text-[#64748B] hover:text-[#0F294A] data-[state=active]:bg-[#0F294A] data-[state=active]:text-white data-[state=active]:font-semibold"
           >
             <ArrowLeftRight className="w-3.5 h-3.5 mr-1.5" /> Stock Movements
+          </TabsTrigger>
+          <TabsTrigger
+            value="approvals"
+            className="rounded-full px-4 py-1.5 text-sm text-[#64748B] hover:text-[#0F294A] data-[state=active]:bg-[#0F294A] data-[state=active]:text-white data-[state=active]:font-semibold"
+          >
+            <ShieldCheck className="w-3.5 h-3.5 mr-1.5" /> Approvals{pendingIds.size > 0 ? ` (${pendingIds.size})` : ""}
           </TabsTrigger>
         </TabsList>
 
@@ -298,7 +315,7 @@ export default function PackagingStock() {
                 <ItemCard
                   key={item.id}
                   item={item}
-                  status={itemStatus(item, false)}
+                  status={itemStatus(item, pendingIds.has(item.id))}
                   canEdit={isPackagingStaff(user)}
                   canDelete={canApproveStock(user) || isPackagingStaff(user)}
                   onIn={() => setInItem(item)}
@@ -315,6 +332,10 @@ export default function PackagingStock() {
 
         <TabsContent value="movements" className="mt-0 focus-visible:outline-none">
           <PackagingMovements embedded />
+        </TabsContent>
+
+        <TabsContent value="approvals" className="mt-0 focus-visible:outline-none">
+          <PackagingApprovals embedded onChanged={() => load(true)} />
         </TabsContent>
       </Tabs>
 
@@ -336,12 +357,12 @@ export default function PackagingStock() {
           load(true);
         }}
       />
-      <StockInDialog open={!!inItem} item={inItem} items={items} user={user} onClose={() => setInItem(null)} onSaved={load} />
+      <StockInDialog open={!!inItem} item={inItem} items={items} user={user} onClose={() => setInItem(null)} onSaved={() => load()} />
       <StockUseDialog
         open={!!useItem}
         item={useItem}
         user={user}
-        threshold={0}
+        threshold={settings.threshold || 0}
         onClose={() => setUseItem(null)}
         onSaved={() => load()}
       />

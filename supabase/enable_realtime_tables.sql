@@ -1,28 +1,31 @@
--- Enable Supabase Realtime for live cross-device updates on Requests, Downtimes, and Notifications
-ALTER TABLE public.downtimes REPLICA IDENTITY FULL;
-ALTER TABLE public.requests REPLICA IDENTITY FULL;
-ALTER TABLE public.form_configs REPLICA IDENTITY FULL;
-
+-- Enable Supabase Realtime for live cross-device updates across core operational tables
 DO $$
+DECLARE
+  tbl TEXT;
 BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_publication_tables
-    WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'downtimes'
-  ) THEN
-    ALTER PUBLICATION supabase_realtime ADD TABLE public.downtimes;
-  END IF;
-
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_publication_tables
-    WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'requests'
-  ) THEN
-    ALTER PUBLICATION supabase_realtime ADD TABLE public.requests;
-  END IF;
-
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_publication_tables
-    WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'form_configs'
-  ) THEN
-    ALTER PUBLICATION supabase_realtime ADD TABLE public.form_configs;
-  END IF;
+  FOREACH tbl IN ARRAY ARRAY[
+    'downtimes',
+    'requests',
+    'form_configs',
+    'capas',
+    'tasks',
+    'audit_logs',
+    'products',
+    'packaging_items',
+    'production_orders',
+    'shift_logs',
+    'operation_logs',
+    'otlogs',
+    'wastage_logs'
+  ] LOOP
+    IF to_regclass('public.' || tbl) IS NOT NULL THEN
+      EXECUTE format('ALTER TABLE public.%I REPLICA IDENTITY FULL', tbl);
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_publication_tables
+        WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = tbl
+      ) THEN
+        EXECUTE format('ALTER PUBLICATION supabase_realtime ADD TABLE public.%I', tbl);
+      END IF;
+    END IF;
+  END LOOP;
 END $$;

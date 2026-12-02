@@ -68,7 +68,14 @@ export default function AttentionDashboard() {
   }, [filters.date, filters.shift]);
 
   useEffect(() => {
-    const reload = () => load(true);
+    let timer = null;
+    const reload = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        load(true);
+      }, 350);
+    };
     const subs = ENTITIES.map((name) => {
       try {
         return base44.entities[name]?.subscribe?.(reload);
@@ -76,7 +83,10 @@ export default function AttentionDashboard() {
         return null;
       }
     });
-    return () => subs.forEach((u) => { if (typeof u === "function") u(); });
+    return () => {
+      if (timer) clearTimeout(timer);
+      subs.forEach((u) => { if (typeof u === "function") u(); });
+    };
   }, []);
 
   const { date, shift, line, status } = filters;
@@ -144,7 +154,7 @@ export default function AttentionDashboard() {
     return { defectQty, activeHolds, openCapas, overdueActions, dueToday, verifiedActions, critical };
   }, [data, date, shift, line, status]);
 
-  if (loading && !data) {
+  if (loading && data === EMPTY_DATA) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#0a0e17]">
         <div className="w-8 h-8 border-4 border-[#1e2740] border-t-[#00e5ff] rounded-full animate-spin" />

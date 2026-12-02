@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { groupByDate, formatDateHeader } from "@/lib/logGrouping";
 import { wasteComponents } from "@/lib/shiftLogConstants";
@@ -66,6 +67,8 @@ export default function WastageLogs() {
       });
 
       setLogs(merged);
+    } catch (err) {
+      toast.error(err?.message || "Failed to load wastage logs.");
     } finally {
       if (!silent) setLoading(false);
     }

@@ -96,7 +96,7 @@ async function resilientTableWrite(
   }
 
   let lastError: any = null;
-  for (let attempt = 0; attempt < 6; attempt++) {
+  for (let attempt = 0; attempt < 15; attempt++) {
     const res = existingId
       ? await supabase.from(table).update(clean).eq('id', existingId).select().single()
       : await supabase.from(table).insert(clean).select().single();
@@ -228,7 +228,8 @@ export async function recordShiftLog(args: {
     };
     otLog = await resilientTableWrite('otlogs', otPayload, existingOt?.id, s.shift_date);
   } else if (existingOt?.id) {
-    await supabase.from('otlogs').delete().eq('id', existingOt.id);
+    const { error: delOtErr } = await supabase.from('otlogs').delete().eq('id', existingOt.id);
+    if (delOtErr) throw new Error(`[otlogs] delete failed: ${delOtErr.message}`);
   }
 
   // 3. Mirror WastageLog (only if any waste > 0)
@@ -256,7 +257,8 @@ export async function recordShiftLog(args: {
     }
     wastageLog = await resilientTableWrite('wastage_logs', wastePayload, existingWaste?.id, s.shift_date);
   } else if (existingWaste?.id) {
-    await supabase.from('wastage_logs').delete().eq('id', existingWaste.id);
+    const { error: delWasteErr } = await supabase.from('wastage_logs').delete().eq('id', existingWaste.id);
+    if (delWasteErr) throw new Error(`[wastage_logs] delete failed: ${delWasteErr.message}`);
   }
 
   // 4. ActivityLog & AuditLog
@@ -520,11 +522,11 @@ export async function syncOvertimeFromOperationLogs(
               const fixedStartIso = toTimestamp(dayStr, startHHMM);
               const fixedEndIso = toTimestamp(dayStr, endHHMM, startHHMM);
               tasks.push(async () => {
-                await supabase
+                const { error } = await supabase
                   .from('operation_logs')
                   .update({ ot_start: fixedStartIso, ot_end: fixedEndIso })
                   .eq('id', op.id);
-                changed = true;
+                if (!error) changed = true;
               });
             }
           }
@@ -535,8 +537,8 @@ export async function syncOvertimeFromOperationLogs(
           // Clean up stale OTLog if OperationLog was edited to have zero overtime
           if (linkedOt?.id && Number(linkedOt.ot_duration_hours || 0) > 0) {
             tasks.push(async () => {
-              await supabase.from('otlogs').delete().eq('id', linkedOt.id);
-              changed = true;
+              const { error: delErr } = await supabase.from('otlogs').delete().eq('id', linkedOt.id);
+              if (!delErr) changed = true;
             });
           }
           continue;
@@ -559,7 +561,8 @@ export async function syncOvertimeFromOperationLogs(
         if (needsUpsert) {
           tasks.push(async () => {
             if (!op.session_id) {
-              await supabase.from('operation_logs').update({ session_id: sessionId }).eq('id', op.id);
+              const { error: sessErr } = await supabase.from('operation_logs').update({ session_id: sessionId }).eq('id', op.id);
+              if (sessErr) console.warn('[shiftLogService] session_id sync failed:', sessErr.message);
             }
             const otPayload = {
               ot_date: op.ot_date,
@@ -586,8 +589,12 @@ export async function syncOvertimeFromOperationLogs(
               record_batch: op.record_batch || 'current',
               updated_at: new Date().toISOString(),
             };
-            await resilientTableWrite('otlogs', otPayload, linkedOt?.id, dayStr).catch(() => {});
-            changed = true;
+            try {
+              await resilientTableWrite('otlogs', otPayload, linkedOt?.id, dayStr);
+              changed = true;
+            } catch (syncErr: any) {
+              console.warn('[syncOvertimeFromOperationLogs] Failed to sync otlog:', syncErr?.message || syncErr);
+            }
           });
         }
       }

@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { Html5Qrcode } from 'html5-qrcode';
+import type { Html5Qrcode } from 'html5-qrcode';
 import { Button } from '@/components/ui/button';
 import { Camera, CameraOff } from 'lucide-react';
 
@@ -44,7 +44,9 @@ export function CameraQRScanner({ onDecode }: { onDecode: (decodedText: string) 
       startTimerRef.current = null;
       if (!mountedRef.current) return;
       try {
-        const html5Qr = new Html5Qrcode(regionId);
+        const { Html5Qrcode: Html5QrcodeLib } = await import('html5-qrcode');
+        if (!mountedRef.current) return;
+        const html5Qr = new Html5QrcodeLib(regionId);
         scannerRef.current = html5Qr;
         const config = {
           fps: 10,
@@ -63,7 +65,7 @@ export function CameraQRScanner({ onDecode }: { onDecode: (decodedText: string) 
           await html5Qr.start({ facingMode: 'environment' }, config, handleSuccess, () => {});
         } catch (primaryErr) {
           // Fallback for devices where facingMode: 'environment' is overconstrained
-          const cameras = await Html5Qrcode.getCameras();
+          const cameras = await Html5QrcodeLib.getCameras();
           if (!cameras || cameras.length === 0) {
             throw primaryErr;
           }

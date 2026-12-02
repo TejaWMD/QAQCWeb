@@ -30,7 +30,7 @@ const fmtTime = (iso) => {
   return d.toLocaleString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 };
 
-export default function NotificationBell({ compact = false }) {
+export default function NotificationBell({ compact = false, suppressToasts = false }) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -53,7 +53,7 @@ export default function NotificationBell({ compact = false }) {
         return;
       }
 
-      if (notifyNew) {
+      if (notifyNew && !suppressToasts) {
         mine.forEach((n) => {
           if (!seenIdsRef.current.has(n.id)) {
             seenIdsRef.current.add(n.id);
@@ -73,7 +73,7 @@ export default function NotificationBell({ compact = false }) {
         });
       }
     },
-    [user]
+    [user, suppressToasts]
   );
 
   useEffect(() => {

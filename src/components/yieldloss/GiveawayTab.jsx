@@ -12,54 +12,76 @@ import { loadBatchRecords, fmtDay } from "@/lib/labels";
 import { createCapaDraft } from "@/lib/capaDraft";
 import { canEnterYieldLoss, canVerifyRecord, loadFillChecks, logYieldAudit } from "@/lib/yieldLoss";
 
-export default function GiveawayTab({ settings }) {
+export default function GiveawayTab() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [data, setData] = useState({ checks: [], products: [], records: [] });
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
+  const [busyId, setBusyId] = useState("");
 
   const load = async () => {
-    const [checks, products, records] = await Promise.all([loadFillChecks(), loadProducts(), loadBatchRecords()]);
-    setData({ checks, products, records });
-    setLoading(false);
+    try {
+      const [checks, products, records] = await Promise.all([loadFillChecks(), loadProducts(), loadBatchRecords()]);
+      setData({ checks, products, records });
+    } catch (e) {
+      toast({ variant: "destructive", title: "Could not load fill checks", description: e?.message || "Please try again." });
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => { load(); }, []);
 
   const raiseCapa = async (record) => {
-    const capa = await createCapaDraft(user, {
-      title: `Underweight packs on ${record.production_line} · ${record.product_name}`,
-      source_module: "Yield & Loss — Fill Weight",
-      production_line: record.production_line,
-      shift_date: record.check_date,
-      description: `${record.underweight_count} of ${record.sample_count} samples fell below the ${record.lower_limit_g} g underweight limit (average ${record.avg_g} g, target ${record.target_weight_g} g). Batch ${record.batch_number || "—"}.`,
-      source_record_id: record.id,
-    });
-    if (capa?.id) {
-      await base44.entities.FillCheck.update(record.id, { capa_id: capa.id });
-      await logYieldAudit({ user, action: "Updated", recordId: record.id, details: `CAPA raised for underweight samples on ${record.production_line}`, newValue: "CAPA linked" });
+    if (busyId) return;
+    setBusyId(record.id);
+    try {
+      const capa = await createCapaDraft(user, {
+        title: `Underweight packs on ${record.production_line} · ${record.product_name}`,
+        source_module: "Yield & Loss — Fill Weight",
+        production_line: record.production_line,
+        shift_date: record.check_date,
+        description: `${record.underweight_count} of ${record.sample_count} samples fell below the ${record.lower_limit_g} g underweight limit (average ${record.avg_g} g, target ${record.target_weight_g} g). Batch ${record.batch_number || "—"}.`,
+        source_record_id: record.id,
+      });
+      if (capa?.id) {
+        await base44.entities.FillCheck.update(record.id, { capa_id: capa.id });
+        await logYieldAudit({ user, action: "Updated", recordId: record.id, details: `CAPA raised for underweight samples on ${record.production_line}`, newValue: "CAPA linked" });
+      }
+      toast({ title: "CAPA raised", description: "Track it in the Unified CAPA Tracker." });
+      await load();
+    } catch (e) {
+      toast({ variant: "destructive", title: "Could not raise CAPA", description: e?.message || "Failed to create CAPA record." });
+    } finally {
+      setBusyId("");
     }
-    toast({ title: "CAPA raised", description: "Track it in the Unified CAPA Tracker." });
-    load();
   };
 
   const verify = async (record) => {
-    await base44.entities.FillCheck.update(record.id, {
-      status: "Verified",
-      verified_by: actingUserName(user),
-      verified_date: new Date().toISOString(),
-    });
-    await logYieldAudit({
-      user,
-      action: "Verified",
-      recordId: record.id,
-      details: `Fill check ${record.production_line} on ${record.check_date} verified (giveaway ${record.giveaway_pct}%)`,
-      oldValue: "Draft",
-      newValue: "Verified",
-    });
-    toast({ title: "Fill check verified", description: record.production_line });
-    load();
+    if (busyId) return;
+    setBusyId(record.id);
+    try {
+      await base44.entities.FillCheck.update(record.id, {
+        status: "Verified",
+        verified_by: actingUserName(user),
+        verified_date: new Date().toISOString(),
+      });
+      await logYieldAudit({
+        user,
+        action: "Verified",
+        recordId: record.id,
+        details: `Fill check ${record.production_line} on ${record.check_date} verified (giveaway ${record.giveaway_pct}%)`,
+        oldValue: "Draft",
+        newValue: "Verified",
+      });
+      toast({ title: "Fill check verified", description: record.production_line });
+      await load();
+    } catch (e) {
+      toast({ variant: "destructive", title: "Verify failed", description: e?.message || "Could not verify fill check." });
+    } finally {
+      setBusyId("");
+    }
   };
 
   if (loading) return <div className={`${panelClass} p-8 text-center text-sm text-[#64748B]`}>Loading fill checks…</div>;
@@ -139,13 +161,13 @@ export default function GiveawayTab({ settings }) {
                   </td>
                   <td className="px-3 py-2 text-right space-x-1 whitespace-nowrap">
                     {r.compliance_risk && !r.capa_id && canEnterYieldLoss(user) && (
-                      <Button size="sm" variant="outline" onClick={() => raiseCapa(r)} className="border-rose-300 bg-transparent text-rose-600 hover:bg-rose-600/10">
-                        Raise CAPA
+                      <Button size="sm" variant="outline" disabled={busyId === r.id} onClick={() => raiseCapa(r)} className="border-rose-300 bg-transparent text-rose-600 hover:bg-rose-600/10">
+                        {busyId === r.id ? "Working…" : "Raise CAPA"}
                       </Button>
                     )}
                     {canVerifyRecord(user, r) && (
-                      <Button size="sm" variant="outline" onClick={() => verify(r)} className="border-[#E2E8F0] bg-transparent text-[#64748B] hover:text-[#0F294A]">
-                        <ShieldCheck className="w-3.5 h-3.5 mr-1" /> Verify
+                      <Button size="sm" variant="outline" disabled={busyId === r.id} onClick={() => verify(r)} className="border-[#E2E8F0] bg-transparent text-[#64748B] hover:text-[#0F294A]">
+                        <ShieldCheck className="w-3.5 h-3.5 mr-1" /> {busyId === r.id ? "Verifying…" : "Verify"}
                       </Button>
                     )}
                   </td>

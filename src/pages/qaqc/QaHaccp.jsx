@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import * as XLSX from "xlsx";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { productService } from "@/services/productService";
@@ -202,35 +201,51 @@ export default function QaHaccp() {
   );
 
   const persistDocs = async (next) => {
+    const prev = docs;
     setDocs(next);
     try {
       await saveQaSection("docs", next);
+      return true;
     } catch (err) {
+      setDocs(prev);
       toast.error(err?.message || "Failed to sync HACCP documents to database.");
+      return false;
     }
   };
   const persistDates = async (next) => {
+    const prev = dates;
     setDates(next);
     try {
       await saveQaSection("dates", next);
+      return true;
     } catch (err) {
+      setDates(prev);
       toast.error(err?.message || "Failed to sync important dates to database.");
+      return false;
     }
   };
   const persistSamples = async (next) => {
+    const prev = samples;
     setSamples(next);
     try {
       await saveQaSection("samples", next);
+      return true;
     } catch (err) {
+      setSamples(prev);
       toast.error(err?.message || "Failed to sync retention samples to database.");
+      return false;
     }
   };
   const persistWeeklyData = async (next) => {
+    const prev = weeklyData;
     setWeeklyData(next);
     try {
       await saveQaSection("weekly_verification", next);
+      return true;
     } catch (err) {
+      setWeeklyData(prev);
       toast.error(err?.message || "Failed to sync weekly document verification to database.");
+      return false;
     }
   };
 
@@ -273,11 +288,13 @@ export default function QaHaccp() {
         verified_at: nextVerified ? new Date().toISOString() : "",
       },
     };
-    await persistWeeklyData({
+    const ok = await persistWeeklyData({
       ...weeklyData,
       checks: { ...(weeklyData.checks || {}), [weekKey]: nextWeekChecks },
     });
-    toast.success(nextVerified ? `"${docRow.document_name}" verified for this week.` : `"${docRow.document_name}" marked pending.`);
+    if (ok) {
+      toast.success(nextVerified ? `"${docRow.document_name}" verified for this week.` : `"${docRow.document_name}" marked pending.`);
+    }
   };
 
   const updateWeeklyRemark = async (docRow, remarkText) => {
@@ -313,9 +330,10 @@ export default function QaHaccp() {
   };
 
   const deleteWeeklyDoc = async (rawId) => {
+    if (!window.confirm("Remove this custom weekly document?")) return;
     const nextCustom = (weeklyData.customDocs || []).filter((d) => d.id !== rawId);
-    await persistWeeklyData({ ...weeklyData, customDocs: nextCustom });
-    toast.success("Weekly document removed.");
+    const ok = await persistWeeklyData({ ...weeklyData, customDocs: nextCustom });
+    if (ok) toast.success("Weekly document removed.");
   };
 
   // KPI metrics
@@ -380,6 +398,7 @@ export default function QaHaccp() {
   const handleSpreadsheetImport = async (file) => {
     if (!file) return;
     try {
+      const XLSX = await import("xlsx");
       const buf = await file.arrayBuffer();
       const wb = XLSX.read(buf, { type: "array", raw: false });
       const ws = wb.Sheets[wb.SheetNames[0]];
@@ -420,8 +439,8 @@ export default function QaHaccp() {
         toast.error("No valid rows found. Columns expected: document name, PIC, remarks, due date.");
         return;
       }
-      await persistDocs([...imported, ...docs]);
-      toast.success(`Imported ${imported.length} document(s).`);
+      const ok = await persistDocs([...imported, ...docs]);
+      if (ok) toast.success(`Imported ${imported.length} document(s).`);
     } catch (err) {
       toast.error(err?.message || "Failed to import spreadsheet.");
     } finally {
@@ -482,9 +501,10 @@ export default function QaHaccp() {
     setDateModalOpen(true);
   };
 
-  const deleteDate = (id) => {
-    persistDates(dates.filter((d) => d.id !== id));
-    toast.success("Important date removed.");
+  const deleteDate = async (id) => {
+    if (!window.confirm("Remove this important date?")) return;
+    const ok = await persistDates(dates.filter((d) => d.id !== id));
+    if (ok) toast.success("Important date removed.");
   };
 
   const openAddDoc = () => {
@@ -505,9 +525,10 @@ export default function QaHaccp() {
     setDocModalOpen(true);
   };
 
-  const deleteDoc = (id) => {
-    persistDocs(docs.filter((d) => d.id !== id));
-    toast.success("Document deleted.");
+  const deleteDoc = async (id) => {
+    if (!window.confirm("Delete this HACCP document?")) return;
+    const ok = await persistDocs(docs.filter((d) => d.id !== id));
+    if (ok) toast.success("Document deleted.");
   };
 
   const openAddSample = () => {
@@ -530,9 +551,10 @@ export default function QaHaccp() {
     setSampleModalOpen(true);
   };
 
-  const deleteSample = (id) => {
-    persistSamples(samples.filter((s) => s.id !== id));
-    toast.success("Retention sample deleted.");
+  const deleteSample = async (id) => {
+    if (!window.confirm("Delete this retention sample?")) return;
+    const ok = await persistSamples(samples.filter((s) => s.id !== id));
+    if (ok) toast.success("Retention sample deleted.");
   };
 
   if (loading) {
@@ -876,9 +898,9 @@ export default function QaHaccp() {
                           {canEditQa ? (
                             <Select
                               value={currentStatus}
-                              onValueChange={(nextStatus) => {
-                                persistDocs(docs.map((d) => (d.id === doc.id ? { ...d, status: nextStatus } : d)));
-                                toast.success(`Status updated to "${nextStatus}".`);
+                              onValueChange={async (nextStatus) => {
+                                const ok = await persistDocs(docs.map((d) => (d.id === doc.id ? { ...d, status: nextStatus } : d)));
+                                if (ok) toast.success(`Status updated to "${nextStatus}".`);
                               }}
                             >
                               <SelectTrigger
@@ -1287,13 +1309,11 @@ export default function QaHaccp() {
               type="button"
               onClick={async () => {
                 if (!newDate.title.trim() || !newDate.date) return toast.error("Title and date are required.");
-                if (editingDateId) {
-                  await persistDates(dates.map((d) => (d.id === editingDateId ? { ...d, ...newDate } : d)));
-                  toast.success("Important date updated.");
-                } else {
-                  await persistDates([...dates, { ...newDate, id: `dt-${Date.now()}` }]);
-                  toast.success("Important date added.");
-                }
+                const ok = editingDateId
+                  ? await persistDates(dates.map((d) => (d.id === editingDateId ? { ...d, ...newDate } : d)))
+                  : await persistDates([...dates, { ...newDate, id: `dt-${Date.now()}` }]);
+                if (!ok) return;
+                toast.success(editingDateId ? "Important date updated." : "Important date added.");
                 setNewDate({ title: "", category: "Document due", date: "" });
                 setEditingDateId(null);
                 setDateModalOpen(false);
@@ -1345,13 +1365,11 @@ export default function QaHaccp() {
               type="button"
               onClick={async () => {
                 if (!newDoc.document_name.trim()) return toast.error("Document name is required.");
-                if (editingDocId) {
-                  await persistDocs(docs.map((d) => (d.id === editingDocId ? { ...d, ...newDoc } : d)));
-                  toast.success("Document updated.");
-                } else {
-                  await persistDocs([{ ...newDoc, id: `doc-${Date.now()}` }, ...docs]);
-                  toast.success("Document added.");
-                }
+                const ok = editingDocId
+                  ? await persistDocs(docs.map((d) => (d.id === editingDocId ? { ...d, ...newDoc } : d)))
+                  : await persistDocs([{ ...newDoc, id: `doc-${Date.now()}` }, ...docs]);
+                if (!ok) return;
+                toast.success(editingDocId ? "Document updated." : "Document added.");
                 setNewDoc({ document_name: "", pic: "", remarks: "", due_date: "", status: "In progress" });
                 setEditingDocId(null);
                 setDocModalOpen(false);
@@ -1415,17 +1433,12 @@ export default function QaHaccp() {
               onClick={async () => {
                 if (!newWeeklyDoc.document_name.trim()) return toast.error("Document name is required.");
                 const currentCustom = weeklyData.customDocs || [];
-                if (editingWeeklyDocId) {
-                  const nextCustom = currentCustom.map((d) =>
-                    d.id === editingWeeklyDocId ? { ...d, ...newWeeklyDoc } : d
-                  );
-                  await persistWeeklyData({ ...weeklyData, customDocs: nextCustom });
-                  toast.success("Weekly document updated.");
-                } else {
-                  const nextCustom = [{ ...newWeeklyDoc, id: `wkdoc-${Date.now()}` }, ...currentCustom];
-                  await persistWeeklyData({ ...weeklyData, customDocs: nextCustom });
-                  toast.success("Weekly document added.");
-                }
+                const nextCustom = editingWeeklyDocId
+                  ? currentCustom.map((d) => (d.id === editingWeeklyDocId ? { ...d, ...newWeeklyDoc } : d))
+                  : [{ ...newWeeklyDoc, id: `wkdoc-${Date.now()}` }, ...currentCustom];
+                const ok = await persistWeeklyData({ ...weeklyData, customDocs: nextCustom });
+                if (!ok) return;
+                toast.success(editingWeeklyDocId ? "Weekly document updated." : "Weekly document added.");
                 setNewWeeklyDoc({ document_name: "", pic: "", remarks: "" });
                 setEditingWeeklyDocId(null);
                 setWeeklyDocModalOpen(false);
@@ -1538,13 +1551,11 @@ export default function QaHaccp() {
                   keep_until: newSample.keep_until,
                   remarks: newSample.remarks.trim(),
                 };
-                if (editingSampleId) {
-                  await persistSamples(samples.map((s) => (s.id === editingSampleId ? { ...s, ...record } : s)));
-                  toast.success("Retention sample updated.");
-                } else {
-                  await persistSamples([{ ...record, id: `smp-${Date.now()}` }, ...samples]);
-                  toast.success("Retention sample added.");
-                }
+                const ok = editingSampleId
+                  ? await persistSamples(samples.map((s) => (s.id === editingSampleId ? { ...s, ...record } : s)))
+                  : await persistSamples([{ ...record, id: `smp-${Date.now()}` }, ...samples]);
+                if (!ok) return;
+                toast.success(editingSampleId ? "Retention sample updated." : "Retention sample added.");
                 setNewSample(EMPTY_SAMPLE);
                 setEditingSampleId(null);
                 setSampleModalOpen(false);

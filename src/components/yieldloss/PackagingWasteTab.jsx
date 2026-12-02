@@ -20,31 +20,45 @@ export default function PackagingWasteTab({ settings }) {
   const [line, setLine] = useState("all");
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
+  const [busyId, setBusyId] = useState("");
 
   const load = async () => {
-    const [wastes, movements, shiftEntries] = await Promise.all([loadPackagingWastes(), loadIssues(), loadShiftEntries()]);
-    setData({ wastes, movements, shiftEntries });
-    setLoading(false);
+    try {
+      const [wastes, movements, shiftEntries] = await Promise.all([loadPackagingWastes(), loadIssues(), loadShiftEntries()]);
+      setData({ wastes, movements, shiftEntries });
+    } catch (e) {
+      toast({ variant: "destructive", title: "Could not load packaging waste", description: e?.message || "Please try again." });
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => { load(); }, []);
 
   const verify = async (record) => {
-    await base44.entities.PackagingWaste.update(record.id, {
-      status: "Verified",
-      verified_by: actingUserName(user),
-      verified_date: new Date().toISOString(),
-    });
-    await logYieldAudit({
-      user,
-      action: "Verified",
-      recordId: record.id,
-      details: `Packaging waste ${record.production_line} ${record.shift_type} on ${record.waste_date} verified at ${record.waste_pct}%`,
-      oldValue: "Draft",
-      newValue: "Verified",
-    });
-    toast({ title: "Waste verified", description: `${record.production_line} · ${fmtDay(record.waste_date)}` });
-    load();
+    if (busyId) return;
+    setBusyId(record.id);
+    try {
+      await base44.entities.PackagingWaste.update(record.id, {
+        status: "Verified",
+        verified_by: actingUserName(user),
+        verified_date: new Date().toISOString(),
+      });
+      await logYieldAudit({
+        user,
+        action: "Verified",
+        recordId: record.id,
+        details: `Packaging waste ${record.production_line} ${record.shift_type} on ${record.waste_date} verified at ${record.waste_pct}%`,
+        oldValue: "Draft",
+        newValue: "Verified",
+      });
+      toast({ title: "Waste verified", description: `${record.production_line} · ${fmtDay(record.waste_date)}` });
+      await load();
+    } catch (e) {
+      toast({ variant: "destructive", title: "Verify failed", description: e?.message || "Could not verify packaging waste." });
+    } finally {
+      setBusyId("");
+    }
   };
 
   if (loading) return <div className={`${panelClass} p-8 text-center text-sm text-[#64748B]`}>Loading packaging waste…</div>;
@@ -117,8 +131,8 @@ export default function PackagingWasteTab({ settings }) {
                   </td>
                   <td className="px-3 py-2 text-right">
                     {canVerifyRecord(user, r) && (
-                      <Button size="sm" variant="outline" onClick={() => verify(r)} className="border-[#E2E8F0] bg-transparent text-[#64748B] hover:text-[#0F294A]">
-                        <ShieldCheck className="w-3.5 h-3.5 mr-1" /> Verify
+                      <Button size="sm" variant="outline" disabled={busyId === r.id} onClick={() => verify(r)} className="border-[#E2E8F0] bg-transparent text-[#64748B] hover:text-[#0F294A]">
+                        <ShieldCheck className="w-3.5 h-3.5 mr-1" /> {busyId === r.id ? "Verifying…" : "Verify"}
                       </Button>
                     )}
                   </td>

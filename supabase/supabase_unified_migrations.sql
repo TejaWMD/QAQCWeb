@@ -544,3 +544,7 @@ BEGIN
   );
 END;
 $$;
+
+-- Ensure requests preserves requester_email written by RequestFormDialog
+ALTER TABLE public.requests
+  ADD COLUMN IF NOT EXISTS requester_email TEXT;

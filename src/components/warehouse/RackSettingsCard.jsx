@@ -17,8 +17,12 @@ export default function RackSettingsCard() {
   const [error, setError] = useState("");
 
   const load = async () => {
-    const page = await base44.entities.WarehouseRack.filter({}, { sort: "rack_code", limit: 500 });
-    setRacks(page.items || []);
+    try {
+      const page = await base44.entities.WarehouseRack.filter({}, { sort: "rack_code", limit: 500 });
+      setRacks(page.items || []);
+    } catch (e) {
+      setError(e?.message || "Could not load racks.");
+    }
   };
 
   useEffect(() => { load(); }, []);
@@ -41,9 +45,12 @@ export default function RackSettingsCard() {
 
   const toggle = async (rack) => {
     setBusy(true);
+    setError("");
     try {
       await base44.entities.WarehouseRack.update(rack.id, { status: rack.status === "Active" ? "Inactive" : "Active" });
       await load();
+    } catch (e) {
+      setError(e?.message || "Could not update rack status.");
     } finally {
       setBusy(false);
     }

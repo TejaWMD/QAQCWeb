@@ -14,7 +14,7 @@ const STATUS_STYLES = {
   Rejected: "bg-rose-600/15 text-rose-600 border-rose-300",
 };
 
-export default function PackagingApprovals() {
+export default function PackagingApprovals({ embedded = false, onChanged } = {}) {
   const { user } = useAuth();
   const { toast } = useToast();
   const [rows, setRows] = useState([]);
@@ -23,9 +23,14 @@ export default function PackagingApprovals() {
   const [busyId, setBusyId] = useState("");
 
   const load = async () => {
-    const page = await base44.entities.PackagingApproval.filter({}, { sort: "-created_date", limit: 200 });
-    setRows(page.items || []);
-    setLoading(false);
+    try {
+      const page = await base44.entities.PackagingApproval.filter({}, { sort: "-created_date", limit: 200 });
+      setRows(page.items || []);
+    } catch (e) {
+      toast({ title: "Could not load approvals", description: e?.message || "Please try again.", variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => { load(); }, []);
@@ -41,6 +46,7 @@ export default function PackagingApprovals() {
       await decideApproval({ approval, decision, comment, user });
       toast({ title: `Request ${decision.toLowerCase()}`, description: `${approval.item_code} updated.` });
       await load();
+      onChanged?.();
     } catch (e) {
       toast({ title: "Could not save the decision", description: e?.message || "Please try again.", variant: "destructive" });
     } finally {
@@ -114,11 +120,13 @@ export default function PackagingApprovals() {
   );
 
   return (
-    <div className="min-h-screen bg-[#F6F8FC] p-4 md:p-6 space-y-4">
-      <div>
-        <h2 className="text-[#0F294A] text-lg font-semibold">Stock Approvals</h2>
-        <p className="text-[#64748B] text-sm mt-1">Stock count adjustments and issues above the approval threshold.</p>
-      </div>
+    <div className={embedded ? "space-y-4" : "min-h-screen bg-[#F6F8FC] p-4 md:p-6 space-y-4"}>
+      {!embedded && (
+        <div>
+          <h2 className="text-[#0F294A] text-lg font-semibold">Stock Approvals</h2>
+          <p className="text-[#64748B] text-sm mt-1">Stock count adjustments and issues above the approval threshold.</p>
+        </div>
+      )}
 
       {!canDecide && (
         <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 flex items-center gap-2">

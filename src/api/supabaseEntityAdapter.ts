@@ -11,6 +11,44 @@ function notifyReadError(table: string, label: string, message?: string) {
   toast.error(`Failed to load ${table}: ${message || 'Database error'}`);
 }
 
+interface SharedTableSubscription {
+  channel: ReturnType<typeof supabase.channel>;
+  listeners: Set<(payload: any) => void>;
+}
+
+const sharedTableSubscriptions = new Map<string, SharedTableSubscription>();
+
+function subscribeSharedTable(table: string, listener: (payload: any) => void): () => void {
+  let entry = sharedTableSubscriptions.get(table);
+  if (!entry) {
+    const listeners = new Set<(payload: any) => void>();
+    const channel = supabase
+      .channel(`realtime_${table}_shared`)
+      .on('postgres_changes', { event: '*', schema: 'public', table }, (payload) => {
+        for (const fn of Array.from(listeners)) {
+          try {
+            fn(payload);
+          } catch (err) {
+            console.error(`[Supabase:${table}] realtime listener error:`, err);
+          }
+        }
+      })
+      .subscribe();
+    entry = { channel, listeners };
+    sharedTableSubscriptions.set(table, entry);
+  }
+  entry.listeners.add(listener);
+  return () => {
+    const current = sharedTableSubscriptions.get(table);
+    if (!current) return;
+    current.listeners.delete(listener);
+    if (current.listeners.size === 0) {
+      sharedTableSubscriptions.delete(table);
+      supabase.removeChannel(current.channel);
+    }
+  };
+}
+
 export const ENTITY_TABLE_MAP: Record<string, string> = {
   ActivityLog: 'activity_logs',
   AuditLog: 'audit_logs',
@@ -169,6 +207,7 @@ function stripVirtualFields(data: Record<string, any>): Record<string, any> {
   const clean: Record<string, any> = { ...data };
   delete clean.created_date;
   delete clean.updated_date;
+  delete clean.full_name;
   for (const key of Object.keys(clean)) {
     if (clean[key] === undefined) delete clean[key];
     else if (clean[key] === '' && DATE_KEY.test(key)) clean[key] = null;
@@ -221,21 +260,48 @@ function applyOperators(q: any, col: string, val: Record<string, any>) {
       case '$in':
         out = out.in(col, Array.isArray(v) ? v : [v]);
         break;
-      case '$nin':
-        out = out.not(col, 'in', `(${(Array.isArray(v) ? v : [v]).join(',')})`);
+      case '$nin': {
+        const list = (Array.isArray(v) ? v : [v]).filter((item) => item !== undefined && item !== null);
+        if (list.length > 0) {
+          const encoded = list
+            .map((item) => (typeof item === 'string' ? `"${item.replace(/"/g, '\\"')}"` : String(item)))
+            .join(',');
+          out = out.not(col, 'in', `(${encoded})`);
+        }
         break;
-      case '$gt':
-        out = out.gt(col, v);
+      }
+      case '$gt': {
+        const bound =
+          DATE_ONLY_COLS.has(col) && typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
+            ? `${v}T23:59:59.999Z`
+            : v;
+        out = out.gt(col, bound);
         break;
-      case '$gte':
-        out = out.gte(col, v);
+      }
+      case '$gte': {
+        const bound =
+          DATE_ONLY_COLS.has(col) && typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
+            ? `${v}T00:00:00.000Z`
+            : v;
+        out = out.gte(col, bound);
         break;
-      case '$lt':
-        out = out.lt(col, v);
+      }
+      case '$lt': {
+        const bound =
+          DATE_ONLY_COLS.has(col) && typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
+            ? `${v}T00:00:00.000Z`
+            : v;
+        out = out.lt(col, bound);
         break;
-      case '$lte':
-        out = out.lte(col, v);
+      }
+      case '$lte': {
+        const bound =
+          DATE_ONLY_COLS.has(col) && typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
+            ? `${v}T23:59:59.999Z`
+            : v;
+        out = out.lte(col, bound);
         break;
+      }
       case '$regex':
         out = out.ilike(col, regexToLike(String(v)));
         break;
@@ -259,9 +325,16 @@ function applyQueryFilters(qb: any, query: Record<string, any> = {}) {
         for (const [k, v] of Object.entries(cond as Record<string, any>)) {
           const col = colName(k);
           if (v && typeof v === 'object' && '$regex' in v) parts.push(`${col}.ilike.${regexToLike(orSafe(v.$regex))}`);
+          else if (v && typeof v === 'object' && '$ne' in v) parts.push(v.$ne === null ? `${col}.not.is.null` : `${col}.neq.${orSafe(v.$ne)}`);
+          else if (v && typeof v === 'object' && '$eq' in v) parts.push(v.$eq === null ? `${col}.is.null` : `${col}.eq.${orSafe(v.$eq)}`);
+          else if (v && typeof v === 'object' && '$gt' in v) parts.push(`${col}.gt.${orSafe(v.$gt)}`);
           else if (v && typeof v === 'object' && '$gte' in v) parts.push(`${col}.gte.${orSafe(v.$gte)}`);
+          else if (v && typeof v === 'object' && '$lt' in v) parts.push(`${col}.lt.${orSafe(v.$lt)}`);
           else if (v && typeof v === 'object' && '$lte' in v) parts.push(`${col}.lte.${orSafe(v.$lte)}`);
-          else if (v === null) parts.push(`${col}.is.null`);
+          else if (v && typeof v === 'object' && '$in' in v && Array.isArray(v.$in) && v.$in.length > 0) {
+            const list = v.$in.map((x: any) => `"${orSafe(x).replace(/"/g, '\\"')}"`).join(',');
+            parts.push(`${col}.in.(${list})`);
+          } else if (v === null) parts.push(`${col}.is.null`);
           else parts.push(`${col}.eq.${orSafe(v)}`);
         }
       }
@@ -347,6 +420,7 @@ export function createSupabaseEntity(entityName: string) {
         const { data, error } = await supabase.from(table).select(col).limit(5000);
         if (error) {
           console.error(`[Supabase:${table}] distinct error:`, error.message);
+          notifyReadError(table, 'distinct', error.message);
           return withPage([] as any[]);
         }
         const values = [...new Set((data || []).map((r: any) => r[col]).filter((v: any) => v !== null && v !== ''))];
@@ -365,6 +439,7 @@ export function createSupabaseEntity(entityName: string) {
       const { count, error } = await q;
       if (error) {
         console.error(`[Supabase:${table}] count error:`, error.message);
+        notifyReadError(table, 'count', error.message);
         return 0;
       }
       return count || 0;
@@ -374,7 +449,8 @@ export function createSupabaseEntity(entityName: string) {
       const { data, error } = await supabase.from(table).select('*').eq('id', id).maybeSingle();
       if (error) {
         console.error(`[Supabase:${table}] get error:`, error.message);
-        return null;
+        notifyReadError(table, 'get', error.message);
+        throw new Error(`[Supabase:${table}] get failed: ${error.message}`);
       }
       return normalizeRow(data);
     },
@@ -433,7 +509,29 @@ export function createSupabaseEntity(entityName: string) {
     },
 
     async updateMany(query: Record<string, any> = {}, change: Record<string, any> = {}) {
-      const values = stripVirtualFields({ ...(change.$set || change), updated_at: new Date().toISOString() });
+      let values = stripVirtualFields({ ...(change.$set || change), updated_at: new Date().toISOString() });
+      delete values.id;
+      let coercedTime = false;
+      for (let attempt = 0; attempt < 25; attempt++) {
+        let q = supabase.from(table).update(values);
+        q = applyQueryFilters(q, query);
+        const { data, error } = await q.select('id');
+        if (!error) return { updated: data?.length || 0 };
+        const missingCol = extractMissingColumn(error.message);
+        if (missingCol && missingCol in values) {
+          console.warn(`[Supabase:${table}] Dropping unknown column "${missingCol}" during updateMany.`);
+          const next = { ...values };
+          delete next[missingCol];
+          values = next;
+          continue;
+        }
+        if (!coercedTime && /invalid input syntax for type timestamp/i.test(error.message || '')) {
+          coercedTime = true;
+          values = coerceTimeColumnsToIso(values);
+          continue;
+        }
+        throw new Error(`[Supabase:${table}] updateMany failed: ${error.message}`);
+      }
       let q = supabase.from(table).update(values);
       q = applyQueryFilters(q, query);
       const { data, error } = await q.select('id');
@@ -496,17 +594,29 @@ export function createSupabaseEntity(entityName: string) {
       return results;
     },
 
-    subscribe(callback: (payload: any) => void) {
+    subscribe(callback: (payload: any) => void, debounceMs = 200) {
       if (typeof callback !== 'function') return () => {};
-      const channel = supabase
-        .channel(`realtime_${table}_${Math.random().toString(36).slice(2, 8)}`)
-        .on('postgres_changes', { event: '*', schema: 'public', table }, (payload) => {
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      let lastPayload: any = null;
+      let disposed = false;
+      const unsubShared = subscribeSharedTable(table, (payload) => {
+        if (disposed) return;
+        if (debounceMs <= 0) {
           callback(payload);
-        })
-        .subscribe();
+          return;
+        }
+        lastPayload = payload;
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => {
+          timer = null;
+          if (!disposed) callback(lastPayload);
+        }, debounceMs);
+      });
 
       return () => {
-        supabase.removeChannel(channel);
+        disposed = true;
+        if (timer) clearTimeout(timer);
+        unsubShared();
       };
     },
   };

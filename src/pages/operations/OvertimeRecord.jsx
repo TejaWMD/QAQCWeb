@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import { toast } from "sonner";
 import { format } from "date-fns";
 import { base44 } from "@/api/base44Client";
 import { Timer, DollarSign, Users } from "lucide-react";
@@ -51,6 +52,8 @@ export default function OvertimeRecord() {
         };
       });
       setLogs(mapped.filter((l) => l.ot_duration_hours > 0));
+    } catch (err) {
+      toast.error(err?.message || "Failed to load overtime records.");
     } finally {
       if (!silent) setLoading(false);
     }

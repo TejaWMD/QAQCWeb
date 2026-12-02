@@ -108,6 +108,7 @@ export function subscribeToMutthaQueries(onChange) {
     return () => {};
   }
 
+  let timer = null;
   const channel = managerSupabase
     .channel("qaqc-muttha-queries-realtime")
     .on(
@@ -115,13 +116,18 @@ export function subscribeToMutthaQueries(onChange) {
       { event: "*", schema: "public", table: "queries" },
       () => {
         if (typeof onChange === "function") {
-          onChange();
+          if (timer) clearTimeout(timer);
+          timer = setTimeout(() => {
+            timer = null;
+            onChange();
+          }, 300);
         }
       }
     )
     .subscribe();
 
   return () => {
+    if (timer) clearTimeout(timer);
     managerSupabase.removeChannel(channel);
   };
 }

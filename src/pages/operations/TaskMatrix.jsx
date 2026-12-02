@@ -122,6 +122,7 @@ export default function TaskMatrix({ embedded = false } = {}) {
   const [tasks, setTasks] = useState([]);
   const [qaqcMembers, setQaqcMembers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [savingTask, setSavingTask] = useState(false);
   const [viewMode, setViewMode] = useState(() => (canCompileAll ? "compiled" : "mine"));
   const [memberFilter, setMemberFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState(() => {
@@ -155,6 +156,8 @@ export default function TaskMatrix({ embedded = false } = {}) {
     try {
       const data = await base44.entities.Task.list("-created_date", 300);
       setTasks(Array.isArray(data) ? data : []);
+    } catch (err) {
+      toast.error(err?.message || "Failed to load supervisor tasks.");
     } finally {
       if (!silent) setLoading(false);
     }
@@ -171,8 +174,14 @@ export default function TaskMatrix({ embedded = false } = {}) {
   }, []);
 
   useEffect(() => {
-    const unsubscribe = base44.entities.Task.subscribe(() => load(true));
+    let timer = null;
+    const debouncedLoad = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => load(true), 300);
+    };
+    const unsubscribe = base44.entities.Task.subscribe(debouncedLoad);
     return () => {
+      if (timer) clearTimeout(timer);
       if (typeof unsubscribe === "function") unsubscribe();
     };
   }, []);
@@ -297,10 +306,12 @@ export default function TaskMatrix({ embedded = false } = {}) {
   };
 
   const handleSaveTask = async () => {
+    if (savingTask) return;
     if (!form.title.trim()) {
       toast.error("Task title is required.");
       return;
     }
+    setSavingTask(true);
     try {
       const assignedOwner = canCompileAll ? (form.owner || myDisplayName) : myDisplayName;
       const payload = {
@@ -342,6 +353,8 @@ export default function TaskMatrix({ embedded = false } = {}) {
       await load(true);
     } catch (err) {
       toast.error(err?.message || "Could not save task.");
+    } finally {
+      setSavingTask(false);
     }
   };
 
@@ -672,9 +685,10 @@ export default function TaskMatrix({ embedded = false } = {}) {
             <Button
               type="button"
               onClick={handleSaveTask}
+              disabled={savingTask}
               className="bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 hover:bg-cyan-500/30 font-semibold"
             >
-              {editingId ? "Save changes" : "Add to-do"}
+              {savingTask ? "Saving..." : editingId ? "Save changes" : "Add to-do"}
             </Button>
           </DialogFooter>
         </DialogContent>

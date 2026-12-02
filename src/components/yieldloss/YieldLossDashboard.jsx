@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Button } from "@/components/ui/button";
 import { Download } from "lucide-react";
@@ -42,20 +43,30 @@ export default function YieldLossDashboard({ settings }) {
   const [filters, setFilters] = useState({ from: isoDaysAgo(30), to: todayStr(), line: "all", product: "all", shift: "all" });
 
   useEffect(() => {
+    let active = true;
     (async () => {
-      const [yields, wastes, checks, reworks, orders, shiftLogs, operationLogs, products] = await Promise.all([
-        loadBatchYields(),
-        loadPackagingWastes(),
-        loadFillChecks(),
-        loadReworks(),
-        loadOrders(),
-        loadShiftEntries(),
-        loadOperationLogs(),
-        loadProducts(),
-      ]);
-      const residuals = computeResidualProductLoss({ orders, shiftLogs, operationLogs, products });
-      setRaw({ yields, wastes, checks, reworks, residuals });
+      try {
+        const [yields, wastes, checks, reworks, orders, shiftLogs, operationLogs, products] = await Promise.all([
+          loadBatchYields(),
+          loadPackagingWastes(),
+          loadFillChecks(),
+          loadReworks(),
+          loadOrders(),
+          loadShiftEntries(),
+          loadOperationLogs(),
+          loadProducts(),
+        ]);
+        if (!active) return;
+        const residuals = computeResidualProductLoss({ orders, shiftLogs, operationLogs, products });
+        setRaw({ yields, wastes, checks, reworks, residuals });
+      } catch (e) {
+        if (active) {
+          toast.error(e?.message || "Could not load yield & loss dashboard.");
+          setRaw({ yields: [], wastes: [], checks: [], reworks: [], residuals: [] });
+        }
+      }
     })();
+    return () => { active = false; };
   }, []);
 
   const set = (key, value) => setFilters((f) => ({ ...f, [key]: value }));

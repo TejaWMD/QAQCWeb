@@ -110,7 +110,7 @@ const AuthenticatedApp = () => {
           <Route path="/yield-loss" element={<YieldLoss />} />
           <Route path="/packaging-stock" element={<PackagingStock />} />
           <Route path="/packaging-movements" element={<Navigate to="/packaging-stock?tab=movements" replace />} />
-          <Route path="/packaging-approvals" element={<Navigate to="/packaging-stock" replace />} />
+          <Route path="/packaging-approvals" element={<Navigate to="/packaging-stock?tab=approvals" replace />} />
           <Route path="/pic-product-entry" element={<Navigate to="/product-master" replace />} />
           <Route path="/product-master" element={<ProductMaster />} />
           <Route path="/recipe-master" element={<Navigate to="/product-master" replace />} />
