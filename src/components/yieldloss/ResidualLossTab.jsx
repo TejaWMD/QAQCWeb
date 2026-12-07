@@ -22,6 +22,12 @@ const fmtCtn = (v) =>
     ? "—"
     : Number(v).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
+const fmtSignedKg = (v) => {
+  if (v == null) return "—";
+  const n = Number(v);
+  return `${n > 0 ? "+" : ""}${fmtKg(n)}`;
+};
+
 const STATUS_BADGE = {
   Matched: "text-emerald-700 border-emerald-300 bg-emerald-50",
   "Pending packaging": "text-amber-700 border-amber-300 bg-amber-50",
@@ -185,15 +191,15 @@ export default function ResidualLossTab() {
         </div>
         <div className={`${panelClass} p-3`}>
           <p className={labelClass}>Residual loss (ctns)</p>
-          <p className={`text-xl font-bold ${summary.lossCartons > 0 ? "text-rose-600" : "text-emerald-700"}`}>
+          <p className={`text-xl font-bold ${summary.lossCartons < 0 ? "text-rose-600" : "text-emerald-700"}`}>
             {summary.lossCartons > 0 ? "+" : ""}{fmtCtn(summary.lossCartons)} ctn
           </p>
-          <p className="text-[10px] text-[#64748B] mt-0.5">{summary.lossKg ? fmtKg(summary.lossKg) : "planned − actual"}</p>
+          <p className="text-[10px] text-[#64748B] mt-0.5">{summary.lossKg ? fmtSignedKg(summary.lossKg) : "actual − planned"}</p>
         </div>
         <div className={`${panelClass} p-3`}>
           <p className={labelClass}>Residual loss %</p>
-          <p className={`text-xl font-bold ${summary.lossPct > 2 ? "text-rose-600" : summary.lossPct > 0 ? "text-amber-700" : "text-emerald-700"}`}>
-            {fmtPct(summary.lossPct)}
+          <p className={`text-xl font-bold ${summary.lossPct < -2 ? "text-rose-600" : summary.lossPct < 0 ? "text-amber-700" : "text-emerald-700"}`}>
+            {summary.lossPct > 0 ? "+" : ""}{fmtPct(summary.lossPct)}
           </p>
           <p className="text-[10px] text-[#64748B] mt-0.5">of planned cartons</p>
         </div>
@@ -269,8 +275,8 @@ export default function ResidualLossTab() {
               </tr>
             ) : (
               filtered.map((r) => {
-                const isLoss = r.residual_loss_cartons != null && r.residual_loss_cartons > 0;
-                const isSurplus = r.residual_loss_cartons != null && r.residual_loss_cartons < 0;
+                const isLoss = r.residual_loss_cartons != null && r.residual_loss_cartons < 0;
+                const isSurplus = r.residual_loss_cartons != null && r.residual_loss_cartons > 0;
                 return (
                   <tr key={r.batch_number} className="border-t border-[#E2E8F0] hover:bg-[#F8FAFC]">
                     <td className="px-3 py-2 font-mono font-semibold text-[#1D4ED8] whitespace-nowrap">
@@ -316,13 +322,19 @@ export default function ResidualLossTab() {
                         ? `${r.residual_loss_cartons > 0 ? "+" : ""}${fmtCtn(r.residual_loss_cartons)}`
                         : "—"}
                     </td>
-                    <td className="px-3 py-2 text-right font-mono text-xs text-[#64748B]">
-                      {r.residual_loss_kg != null ? fmtKg(r.residual_loss_kg) : "—"}
+                    <td className={`px-3 py-2 text-right font-mono text-xs font-medium ${
+                      r.residual_loss_kg != null && r.residual_loss_kg < 0
+                        ? "text-rose-600"
+                        : r.residual_loss_kg != null && r.residual_loss_kg > 0
+                          ? "text-emerald-700"
+                          : "text-[#64748B]"
+                    }`}>
+                      {r.residual_loss_kg != null ? fmtSignedKg(r.residual_loss_kg) : "—"}
                     </td>
                     <td className={`px-3 py-2 text-right font-semibold ${
-                      r.residual_loss_pct != null && r.residual_loss_pct > 2
+                      r.residual_loss_pct != null && r.residual_loss_pct < -2
                         ? "text-rose-600"
-                        : r.residual_loss_pct != null && r.residual_loss_pct > 0
+                        : r.residual_loss_pct != null && r.residual_loss_pct < 0
                           ? "text-amber-700"
                           : "text-emerald-700"
                     }`}>
@@ -342,7 +354,7 @@ export default function ResidualLossTab() {
       </div>
 
       <p className={labelClass}>
-        Formula: Residual Product Loss (cartons) = Planned Output in Production Schedule − Actual Cartons Produced in Daily Packaging Data (same Batch #).
+        Formula: Residual Loss = Actual Produced − Planned Output (negative when Actual &lt; Planned). Loss (kg) = Actual kg − Planned kg using Net Filling per carton (or Batch Output kg).
       </p>
     </div>
   );

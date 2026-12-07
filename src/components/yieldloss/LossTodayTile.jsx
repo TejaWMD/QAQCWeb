@@ -25,7 +25,7 @@ export default function LossTodayTile() {
       const residualRows = computeResidualProductLoss({ orders, shiftLogs, operationLogs, products });
       const residualCtns = residualRows
         .filter((r) => r.match_status === "Matched" && String(r.date || "").slice(0, 10) === today)
-        .reduce((sum, r) => sum + Math.max(0, Number(r.residual_loss_cartons) || 0), 0);
+        .reduce((sum, r) => sum + (Number(r.residual_loss_cartons) || 0), 0);
       const reworkKg = (Array.isArray(reworks) ? reworks : [])
         .filter((r) => !r.deleted && String(r.rework_date || "").slice(0, 10) === today)
         .reduce((sum, r) => sum + (Number(r.quantity_kg) || 0), 0);

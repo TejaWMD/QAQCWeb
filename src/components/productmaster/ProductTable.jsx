@@ -39,7 +39,7 @@ export default function ProductTable({ products = [], brands = [], customers = [
       .filter((p) => brand === "all" || (p.brand || "") === brand)
       .filter((p) => customer === "all" || (p.customer || "") === customer)
       .filter((p) => status === "all" || productStatus(p) === status)
-      .filter((p) => !needle || `${p.brand} ${p.product_code} ${productDisplayName(p)} ${p.product_name} ${p.recipe_name} ${p.barcode} ${p.carton_barcode}`.toLowerCase().includes(needle));
+      .filter((p) => !needle || `${p.brand} ${p.product_code} ${productDisplayName(p)} ${p.product_name} ${p.recipe_name} ${p.barcode} ${p.carton_barcode} ${p.remarks}`.toLowerCase().includes(needle));
   }, [products, search, brand, customer, status]);
 
   const exportCsv = () =>
@@ -96,6 +96,7 @@ export default function ProductTable({ products = [], brands = [], customers = [
               <th className="text-left font-semibold px-3 py-2">Batch Code</th>
               <th className="text-left font-semibold px-3 py-2">Shelf Life</th>
               <th className="text-left font-semibold px-3 py-2">Customer</th>
+              <th className="text-left font-semibold px-3 py-2">Remarks</th>
               <th className="text-left font-semibold px-3 py-2">Status</th>
               <th className="px-3 py-2" />
             </tr>
@@ -103,7 +104,7 @@ export default function ProductTable({ products = [], brands = [], customers = [
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={13} className="px-3 py-8 text-center text-[#64748B]">
+                <td colSpan={14} className="px-3 py-8 text-center text-[#64748B]">
                   {products.length === 0 ? "No products yet. Add one, or import the datasheet." : "No products match these filters."}
                 </td>
               </tr>
@@ -121,6 +122,13 @@ export default function ProductTable({ products = [], brands = [], customers = [
                   <td className="px-3 py-2 text-[#64748B] whitespace-nowrap">{p.batch_prefix || "—"}</td>
                   <td className="px-3 py-2 text-[#64748B] whitespace-nowrap">{num(p.shelf_life_months) ? `${num(p.shelf_life_months)} mo` : "—"}</td>
                   <td className="px-3 py-2 text-[#64748B] whitespace-nowrap">{p.customer || "—"}</td>
+                  <td className="px-3 py-2 max-w-[200px] truncate" title={p.remarks?.trim() || "No remarks"}>
+                    {p.remarks?.trim() ? (
+                      <span className="text-[#334155] text-xs">{p.remarks.trim()}</span>
+                    ) : (
+                      <span className="text-[#94A3B8] text-xs italic">No remarks</span>
+                    )}
+                  </td>
                   <td className="px-3 py-2">
                     <button
                       type="button"
