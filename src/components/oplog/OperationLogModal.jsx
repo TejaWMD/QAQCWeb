@@ -7,10 +7,12 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { calculateOTMetrics } from "@/lib/otCalculations";
+import { loadEmployees } from "@/lib/employeeList";
 import { taskOptions } from "@/lib/shiftLogConstants";
 import { loadProductOptions } from "@/lib/masterOptions";
+import { todayStr } from "@/lib/warehouse";
 
-const objectives = ["Production Catch-up", "Maintenance", "Cleaning", "Changeover", "Quality Issue", "Trial Run", "To complete the day's order"];
+const objectives = ["Regular shift run", "Production Catch-up", "Maintenance", "Cleaning", "Changeover", "Quality Issue", "Trial Run", "To complete the day's order"];
 
 function Field({ label, children }) {
   return (
@@ -30,8 +32,8 @@ function SummaryItem({ label, value, color = "text-slate-800" }) {
   );
 }
 
-const defaultForm = {
-  ot_date: new Date().toISOString().split("T")[0],
+const createDefaultForm = () => ({
+  ot_date: todayStr(),
   production_line: "",
   product_sku: "",
   task: "",
@@ -46,7 +48,7 @@ const defaultForm = {
   rejected_wasted_qty: "",
   downtime_min: "",
   record_batch: "current",
-};
+});
 
 const toLocalDatetimeInput = (val) => {
   if (!val) return "";
@@ -59,11 +61,15 @@ const toLocalDatetimeInput = (val) => {
 };
 
 export default function OperationLogModal({ open, onClose, onSave, editData }) {
-  const [formData, setFormData] = useState(defaultForm);
+  const [formData, setFormData] = useState(createDefaultForm);
   const [opts, setOpts] = useState({ products: [] });
+  const [saving, setSaving] = useState(false);
+  const [, setEmpRev] = useState(0);
 
   useEffect(() => {
-    if (!open || opts.products.length) return;
+    if (!open) return;
+    loadEmployees().then(() => setEmpRev((v) => v + 1)).catch(() => {});
+    if (opts.products.length) return;
     loadProductOptions()
       .then((products) => setOpts({ products }))
       .catch(() => {});
@@ -82,28 +88,38 @@ export default function OperationLogModal({ open, onClose, onSave, editData }) {
           ot_end: toLocalDatetimeInput(editData.ot_end),
         });
       } else {
-        setFormData(defaultForm);
+        setFormData(createDefaultForm());
       }
     }
   }, [open, editData]);
 
+  const objectiveChoices = formData.ot_objective && !objectives.includes(formData.ot_objective)
+    ? [formData.ot_objective, ...objectives]
+    : objectives;
+
   const m = calculateOTMetrics(formData);
   const update = (key, value) => setFormData((prev) => ({ ...prev, [key]: value }));
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
+    if (saving) return;
     if (!formData.production_line || !formData.product_sku) {
       toast.error("Please select both a Production Line and a Product / SKU.");
       return;
     }
-    onSave({
-      ...formData,
-      staff_count: Number(formData.staff_count) || 0,
-      hourly_ot_rate: Number(formData.hourly_ot_rate) || 0,
-      planned_ot_qty: Number(formData.planned_ot_qty) || 0,
-      actual_good_output: Number(formData.actual_good_output) || 0,
-      rejected_wasted_qty: Number(formData.rejected_wasted_qty) || 0,
-      downtime_min: Number(formData.downtime_min) || 0,
-    });
+    setSaving(true);
+    try {
+      await onSave({
+        ...formData,
+        staff_count: Number(formData.staff_count) || 0,
+        hourly_ot_rate: Number(formData.hourly_ot_rate) || 0,
+        planned_ot_qty: Number(formData.planned_ot_qty) || 0,
+        actual_good_output: Number(formData.actual_good_output) || 0,
+        rejected_wasted_qty: Number(formData.rejected_wasted_qty) || 0,
+        downtime_min: Number(formData.downtime_min) || 0,
+      });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -172,7 +188,7 @@ export default function OperationLogModal({ open, onClose, onSave, editData }) {
               <Select value={formData.ot_objective} onValueChange={(v) => update("ot_objective", v)}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {objectives.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}
+                  {objectiveChoices.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}
                 </SelectContent>
               </Select>
             </Field>
@@ -193,7 +209,7 @@ export default function OperationLogModal({ open, onClose, onSave, editData }) {
             </Field>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mt-3">
-            <SummaryItem label="OT Hrs (after 5pm)" value={m.ot_duration_hours.toFixed(2)} />
+            <SummaryItem label="OT Hrs (by Staff Rule)" value={m.ot_duration_hours.toFixed(2)} />
             <SummaryItem label="OT Man-Hours" value={m.ot_man_hours.toFixed(1)} />
             <SummaryItem label="OT Spend" value={`RM ${m.expenditure_ot_man_hr.toFixed(2)}`} color="text-amber-600" />
           </div>
@@ -226,8 +242,10 @@ export default function OperationLogModal({ open, onClose, onSave, editData }) {
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={handleSubmit} className="bg-sky-600 hover:bg-sky-700 text-white">{editData ? "Update Operation Log" : "Save Operation Log"}</Button>
+          <Button variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
+          <Button onClick={handleSubmit} disabled={saving} className="bg-sky-600 hover:bg-sky-700 text-white">
+            {saving ? "Saving..." : editData ? "Update Operation Log" : "Save Operation Log"}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

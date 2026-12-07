@@ -8,11 +8,23 @@ import { fmtDay } from "@/lib/labels";
 export default function ItemDetailDialog({ open, item, onClose }) {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     if (!open || !item) return;
+    let active = true;
     setLoading(true);
-    loadItemBatches(item.id).then(setRows).finally(() => setLoading(false));
+    setError("");
+    loadItemBatches(item.id)
+      .then((res) => { if (active) setRows(res); })
+      .catch((err) => {
+        if (active) {
+          setRows([]);
+          setError(err?.message || "Could not load batch breakdown.");
+        }
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, [open, item?.id]);
 
   const suggested = fefoBatch(rows);
@@ -34,6 +46,8 @@ export default function ItemDetailDialog({ open, item, onClose }) {
             {suggested.expiry_date ? ` (expiry ${fmtDay(suggested.expiry_date)})` : ""} at rack {suggested.rack_location || "—"}
           </p>
         )}
+
+        {error && <p className="text-xs text-rose-600">{error}</p>}
 
         <div className="rounded-lg border border-[#E2E8F0] overflow-x-auto">
           <Table>

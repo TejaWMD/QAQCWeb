@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Check, ChevronDown, Search } from "lucide-react";
 import { inputClass } from "@/components/planning/styles";
@@ -7,13 +7,31 @@ import { inputClass } from "@/components/planning/styles";
 export default function ProductPicker({ products = [], value, onChange, disabled }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const rootRef = useRef(null);
   const selected = products.find((p) => p.id === value) || null;
 
-  const matches = useMemo(() => {
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e) => {
+      if (rootRef.current && !rootRef.current.contains(e.target)) setOpen(false);
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const { matches, totalMatches } = useMemo(() => {
     const term = query.trim().toLowerCase();
-    return products
-      .filter((p) => !term || `${p.product_name} ${p.product_code}`.toLowerCase().includes(term))
-      .slice(0, 60);
+    const all = products.filter(
+      (p) => !term || `${p.product_name} ${p.display_name || ""} ${p.product_code} ${p.carton_barcode || ""}`.toLowerCase().includes(term)
+    );
+    return { matches: all.slice(0, 60), totalMatches: all.length };
   }, [products, query]);
 
   const pick = (product) => {
@@ -23,7 +41,7 @@ export default function ProductPicker({ products = [], value, onChange, disabled
   };
 
   return (
-    <div className="relative">
+    <div ref={rootRef} className="relative">
       <button
         type="button"
         disabled={disabled}
@@ -67,6 +85,11 @@ export default function ProductPicker({ products = [], value, onChange, disabled
                   {product.id === value && <Check className="w-3.5 h-3.5 text-[#1D4ED8]" />}
                 </button>
               ))
+            )}
+            {totalMatches > matches.length && (
+              <p className="px-3 py-1.5 text-[11px] text-[#64748B] border-t border-[#E2E8F0]">
+                Showing {matches.length} of {totalMatches} products — type to filter.
+              </p>
             )}
           </div>
         </div>

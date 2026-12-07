@@ -99,7 +99,7 @@ export default function LabelSettingsDialog({ open, onClose, settings, user, onS
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => setLayouts(DEFAULT_LAYOUTS)} className={subtleButton} disabled={saving}>
+          <Button variant="outline" onClick={() => { setLayouts(DEFAULT_LAYOUTS); setDefaultId(DEFAULT_LAYOUTS[0].id); }} className={subtleButton} disabled={saving}>
             <RotateCcw className="w-3.5 h-3.5 mr-1.5" /> Reset to defaults
           </Button>
           <Button onClick={save} disabled={saving} className={primaryButton}>

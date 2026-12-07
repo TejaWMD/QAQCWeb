@@ -4,6 +4,7 @@ import { recordShiftLog, recordOperationLog, deleteShiftSession } from '@/servic
 import {
   getCurrentUserProfile,
   getUserAccessState,
+  logoutUser,
   setUserRoleAndPermissions,
   setUserStatus,
   submitRegistrationRequest,
@@ -61,7 +62,8 @@ export const base44 = {
       return data;
     },
     logout: async () => {
-      await supabase.auth.signOut();
+      logoutUser();
+      await supabase.auth.signOut().catch(() => {});
     },
     resetPasswordRequest: async (email: string) => {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
