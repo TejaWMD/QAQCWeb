@@ -13,7 +13,7 @@ export default function LineAchievementChart({ data }) {
           <BarChart data={data} barGap={4}>
             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
             <XAxis dataKey="line" tick={{ fontSize: 12, fill: "#64748b" }} axisLine={false} tickLine={false} />
-            <YAxis domain={[0, 100]} tick={{ fontSize: 12, fill: "#64748b" }} axisLine={false} tickLine={false} unit="%" />
+            <YAxis domain={[0, (max) => Math.max(100, Math.ceil((max || 0) / 10) * 10)]} tick={{ fontSize: 12, fill: "#64748b" }} axisLine={false} tickLine={false} unit="%" />
             <Tooltip formatter={(v) => `${v}%`} />
             <Bar dataKey="target" fill="#cbd5e1" radius={[4, 4, 0, 0]} />
             <Bar dataKey="actual" radius={[4, 4, 0, 0]}>

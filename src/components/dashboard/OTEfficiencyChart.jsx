@@ -1,7 +1,12 @@
 import React from "react";
 import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 
-export default function OTEfficiencyChart({ data }) {
+export default function OTEfficiencyChart({ data = [] }) {
+  const avgAchieve = data.length
+    ? data.reduce((s, d) => s + (Number(d.achieve) || 0), 0) / data.length
+    : 0;
+  const statusLabel = data.length === 0 ? "No data" : avgAchieve >= 90 ? "Optimal" : avgAchieve >= 75 ? "Watch" : "Below Target";
+  const statusColor = data.length === 0 ? "text-slate-400" : avgAchieve >= 90 ? "text-green-600" : avgAchieve >= 75 ? "text-amber-600" : "text-red-500";
   return (
     <div className="bg-slate-50 rounded-xl border border-slate-200 p-5 flex flex-col">
       <h3 className="font-semibold text-[#0F294A]">OT Man-Hours vs Output</h3>
@@ -12,7 +17,7 @@ export default function OTEfficiencyChart({ data }) {
             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
             <XAxis dataKey="line" tick={{ fontSize: 11, fill: "#64748b" }} axisLine={false} tickLine={false} />
             <YAxis yAxisId="left" domain={[0, "auto"]} tick={{ fontSize: 11, fill: "#64748b" }} axisLine={false} tickLine={false} />
-            <YAxis yAxisId="right" orientation="right" domain={[0, 100]} tick={{ fontSize: 11, fill: "#64748b" }} axisLine={false} tickLine={false} unit="%" />
+            <YAxis yAxisId="right" orientation="right" domain={[0, (max) => Math.max(100, Math.ceil((max || 0) / 10) * 10)]} tick={{ fontSize: 11, fill: "#64748b" }} axisLine={false} tickLine={false} unit="%" />
             <Tooltip />
             <Legend wrapperStyle={{ fontSize: 11 }} />
             <Bar yAxisId="left" dataKey="otHours" name="OT Hrs" fill="#f97316" radius={[4, 4, 0, 0]} />
@@ -22,7 +27,7 @@ export default function OTEfficiencyChart({ data }) {
       </div>
       <div className="flex items-center justify-between mt-3 pt-3 border-t border-slate-200 text-sm">
         <span className="font-semibold text-slate-700">Correlation: OT Efficiency Index</span>
-        <span className="text-green-600 font-medium">Optimal</span>
+        <span className={`${statusColor} font-medium`}>{statusLabel}</span>
       </div>
     </div>);
 

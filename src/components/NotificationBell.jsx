@@ -86,7 +86,9 @@ export default function NotificationBell({ compact = false, suppressToasts = fal
 
   useEffect(() => {
     if (!user) return;
-    void syncPushSubscriptionIfGranted(user).then(() => getPushStatus(user).then(setPushStatus));
+    syncPushSubscriptionIfGranted(user)
+      .then(() => getPushStatus(user).then(setPushStatus))
+      .catch(() => {});
   }, [user]);
 
   useEffect(() => {
@@ -117,6 +119,8 @@ export default function NotificationBell({ compact = false, suppressToasts = fal
           toast.error(res.message);
         }
       }
+    } catch (err) {
+      toast.error(err?.message || "Failed to update push notification settings.");
     } finally {
       setPushBusy(false);
     }
@@ -133,14 +137,22 @@ export default function NotificationBell({ compact = false, suppressToasts = fal
   );
 
   const handleOpenItem = async (item) => {
-    await markNotificationRead(item.id, user);
+    try {
+      await markNotificationRead(item.id, user);
+    } catch (err) {
+      toast.error(err?.message || "Failed to mark notification as read.");
+    }
     setOpen(false);
     if (item.path) navigate(item.path);
   };
 
   const handleMarkAll = async () => {
-    await markAllNotificationsRead(user);
-    await refresh(false);
+    try {
+      await markAllNotificationsRead(user);
+      await refresh(false);
+    } catch (err) {
+      toast.error(err?.message || "Failed to mark all notifications as read.");
+    }
   };
 
   if (!user) return null;

@@ -31,7 +31,7 @@ export class ErrorBoundary extends React.Component {
             <div className="flex justify-center gap-3">
               <Button
                 variant="outline"
-                className="border-[#E2E8F0] text-slate-200 hover:bg-[#1a2234]"
+                className="border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]"
                 onClick={() => window.location.reload()}
               >
                 <RefreshCw className="w-4 h-4 mr-1.5" /> Reload Page
@@ -40,7 +40,7 @@ export class ErrorBoundary extends React.Component {
                 className="bg-[#0F294A] text-white hover:bg-[#00c3d7]"
                 onClick={() => {
                   this.setState({ hasError: false, error: null });
-                  window.location.href = "/";
+                  window.location.href = `${import.meta.env.BASE_URL}#/`;
                 }}
               >
                 Go to Dashboard

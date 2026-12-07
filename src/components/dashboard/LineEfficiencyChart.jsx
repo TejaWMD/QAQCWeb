@@ -27,7 +27,7 @@ export default function LineEfficiencyChart({ data }) {
               </defs>
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e8f0e2" />
               <XAxis dataKey="line" tick={{ fontSize: 11, fill: "#64748b" }} axisLine={false} tickLine={false} />
-              <YAxis domain={[0, 100]} unit="%" tick={{ fontSize: 11, fill: "#64748b" }} axisLine={false} tickLine={false} />
+              <YAxis domain={[0, (max) => Math.max(100, Math.ceil((max || 0) / 10) * 10)]} unit="%" tick={{ fontSize: 11, fill: "#64748b" }} axisLine={false} tickLine={false} />
               <Tooltip formatter={(v) => `${v}%`} />
               <ReferenceLine y={EFFICIENCY_TARGET} stroke="#dc2626" strokeDasharray="4 4" />
               <Bar dataKey="target" name="Target" fill="#cbd5e1" radius={[4, 4, 0, 0]} />

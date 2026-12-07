@@ -203,11 +203,25 @@ function extractMissingColumn(message?: string): string | null {
   return null;
 }
 
-function stripVirtualFields(data: Record<string, any>): Record<string, any> {
+const TABLES_WITH_FULL_NAME = new Set(['profiles', 'registration_requests']);
+const TABLES_WITH_NAME = new Set(['machines', 'rack_lines', 'staging_areas', 'stock_takes', 'suppliers', 'users']);
+
+function localTodayIso(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function stripVirtualFields(data: Record<string, any>, table?: string): Record<string, any> {
   const clean: Record<string, any> = { ...data };
   delete clean.created_date;
   delete clean.updated_date;
-  delete clean.full_name;
+  if (!table || !TABLES_WITH_FULL_NAME.has(table)) {
+    delete clean.full_name;
+  }
+  if (table && !TABLES_WITH_NAME.has(table) && clean.description !== undefined && clean.name === clean.description) {
+    delete clean.name;
+  }
   for (const key of Object.keys(clean)) {
     if (clean[key] === undefined) delete clean[key];
     else if (clean[key] === '' && DATE_KEY.test(key)) clean[key] = null;
@@ -221,7 +235,7 @@ function coerceTimeColumnsToIso(payload: Record<string, any>): Record<string, an
     (typeof next.shift_date === 'string' && next.shift_date.slice(0, 10)) ||
     (typeof next.check_date === 'string' && next.check_date.slice(0, 10)) ||
     (typeof next.ot_date === 'string' && next.ot_date.slice(0, 10)) ||
-    new Date().toISOString().slice(0, 10);
+    localTodayIso();
   const [y, mo, da] = baseDate.split('-').map(Number);
   for (const col of TIME_ONLY_COLS) {
     if (typeof next[col] === 'string' && /^\d{1,2}:\d{2}(:\d{2})?$/.test(next[col].trim())) {
@@ -315,6 +329,12 @@ function applyOperators(q: any, col: string, val: Record<string, any>) {
   return matched ? out : q.eq(col, val);
 }
 
+function dateBound(col: string, op: string, v: any): any {
+  if (!DATE_ONLY_COLS.has(col) || typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
+  if (op === '$gt' || op === '$lte') return `${v}T23:59:59.999Z`;
+  return `${v}T00:00:00.000Z`;
+}
+
 function applyQueryFilters(qb: any, query: Record<string, any> = {}) {
   let q = qb;
   for (const [key, val] of Object.entries(query || {})) {
@@ -322,21 +342,26 @@ function applyQueryFilters(qb: any, query: Record<string, any> = {}) {
     if (key === '$or' && Array.isArray(val)) {
       const parts: string[] = [];
       for (const cond of val) {
+        const subParts: string[] = [];
         for (const [k, v] of Object.entries(cond as Record<string, any>)) {
           const col = colName(k);
-          if (v && typeof v === 'object' && '$regex' in v) parts.push(`${col}.ilike.${regexToLike(orSafe(v.$regex))}`);
-          else if (v && typeof v === 'object' && '$ne' in v) parts.push(v.$ne === null ? `${col}.not.is.null` : `${col}.neq.${orSafe(v.$ne)}`);
-          else if (v && typeof v === 'object' && '$eq' in v) parts.push(v.$eq === null ? `${col}.is.null` : `${col}.eq.${orSafe(v.$eq)}`);
-          else if (v && typeof v === 'object' && '$gt' in v) parts.push(`${col}.gt.${orSafe(v.$gt)}`);
-          else if (v && typeof v === 'object' && '$gte' in v) parts.push(`${col}.gte.${orSafe(v.$gte)}`);
-          else if (v && typeof v === 'object' && '$lt' in v) parts.push(`${col}.lt.${orSafe(v.$lt)}`);
-          else if (v && typeof v === 'object' && '$lte' in v) parts.push(`${col}.lte.${orSafe(v.$lte)}`);
+          if (v && typeof v === 'object' && '$regex' in v) subParts.push(`${col}.ilike.${regexToLike(orSafe(v.$regex))}`);
+          else if (v && typeof v === 'object' && '$ne' in v) subParts.push(v.$ne === null ? `${col}.not.is.null` : `${col}.neq.${orSafe(v.$ne)}`);
+          else if (v && typeof v === 'object' && '$eq' in v) subParts.push(v.$eq === null ? `${col}.is.null` : `${col}.eq.${orSafe(v.$eq)}`);
+          else if (v && typeof v === 'object' && '$gt' in v) subParts.push(`${col}.gt.${orSafe(dateBound(col, '$gt', v.$gt))}`);
+          else if (v && typeof v === 'object' && '$gte' in v) subParts.push(`${col}.gte.${orSafe(dateBound(col, '$gte', v.$gte))}`);
+          else if (v && typeof v === 'object' && '$lt' in v) subParts.push(`${col}.lt.${orSafe(dateBound(col, '$lt', v.$lt))}`);
+          else if (v && typeof v === 'object' && '$lte' in v) subParts.push(`${col}.lte.${orSafe(dateBound(col, '$lte', v.$lte))}`);
           else if (v && typeof v === 'object' && '$in' in v && Array.isArray(v.$in) && v.$in.length > 0) {
             const list = v.$in.map((x: any) => `"${orSafe(x).replace(/"/g, '\\"')}"`).join(',');
-            parts.push(`${col}.in.(${list})`);
-          } else if (v === null) parts.push(`${col}.is.null`);
-          else parts.push(`${col}.eq.${orSafe(v)}`);
+            subParts.push(`${col}.in.(${list})`);
+          } else if (v === null) subParts.push(`${col}.is.null`);
+          else if (DATE_ONLY_COLS.has(col) && typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) {
+            subParts.push(`and(${col}.gte.${v}T00:00:00.000Z,${col}.lte.${v}T23:59:59.999Z)`);
+          } else subParts.push(`${col}.eq.${orSafe(v)}`);
         }
+        if (subParts.length === 1) parts.push(subParts[0]);
+        else if (subParts.length > 1) parts.push(`and(${subParts.join(',')})`);
       }
       if (parts.length) q = q.or(parts.join(','));
       continue;
@@ -345,7 +370,7 @@ function applyQueryFilters(qb: any, query: Record<string, any> = {}) {
     if (val === null) q = q.is(col, null);
     else if (typeof val === 'object' && !Array.isArray(val)) q = applyOperators(q, col, val);
     else if (DATE_ONLY_COLS.has(col) && typeof val === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(val)) {
-      q = q.gte(col, `${val}T00:00:00`).lte(col, `${val}T23:59:59.999Z`);
+      q = q.gte(col, `${val}T00:00:00.000Z`).lte(col, `${val}T23:59:59.999Z`);
     } else q = q.eq(col, val);
   }
   return q;
@@ -354,12 +379,13 @@ function applyQueryFilters(qb: any, query: Record<string, any> = {}) {
 // Pages were written against the Base44 SDK, which returns `{ items, next_cursor,
 // has_more }` from filter(). Returning an array that also carries those fields keeps
 // both `rows.map(...)` and `page.items` working.
-function withPage<T>(rows: T[], extra: { next_cursor?: string | null; has_more?: boolean } = {}) {
+function withPage<T>(rows: T[], extra: { next_cursor?: string | null; has_more?: boolean; error?: string } = {}) {
   return Object.assign(rows, {
     items: rows,
     total: rows.length,
     next_cursor: extra.next_cursor ?? null,
     has_more: !!extra.has_more,
+    ...(extra.error ? { error: extra.error } : {}),
   });
 }
 
@@ -368,6 +394,8 @@ interface QueryOptions {
   limit?: number;
   cursor?: string | number | null;
   distinct?: string;
+  includeDeleted?: boolean;
+  throwOnError?: boolean;
 }
 
 function parseOptions(sortOrOpts: any, limitArg: any, defaultSort: string): Required<Pick<QueryOptions, 'sort' | 'limit'>> & QueryOptions {
@@ -377,9 +405,11 @@ function parseOptions(sortOrOpts: any, limitArg: any, defaultSort: string): Requ
       limit: Number(sortOrOpts.limit ?? limitArg ?? 500),
       cursor: sortOrOpts.cursor,
       distinct: sortOrOpts.distinct,
+      includeDeleted: Boolean(sortOrOpts.includeDeleted),
+      throwOnError: Boolean(sortOrOpts.throwOnError),
     };
   }
-  return { sort: typeof sortOrOpts === 'string' ? sortOrOpts : defaultSort, limit: Number(limitArg ?? 500) };
+  return { sort: typeof sortOrOpts === 'string' ? sortOrOpts : defaultSort, limit: Number(limitArg ?? 500), includeDeleted: false, throwOnError: false };
 }
 
 export function createSupabaseEntity(entityName: string) {
@@ -388,9 +418,13 @@ export function createSupabaseEntity(entityName: string) {
   const run = async (query: Record<string, any>, opts: QueryOptions & { sort: string; limit: number }, label: string) => {
     const { column, ascending } = mapSortField(opts.sort);
     const offset = Number(opts.cursor) > 0 ? Number(opts.cursor) : 0;
+    const effectiveQuery =
+      !opts.includeDeleted && !('deleted' in (query || {}))
+        ? { ...(query || {}), deleted: { $ne: true } }
+        : query || {};
     const exec = async (withOrder: boolean) => {
       let q = supabase.from(table).select('*');
-      q = applyQueryFilters(q, query);
+      q = applyQueryFilters(q, effectiveQuery);
       if (withOrder) q = q.order(column, { ascending });
       if (opts.limit) q = q.range(offset, offset + opts.limit); // limit + 1 rows, to detect more
       return await q;
@@ -404,7 +438,8 @@ export function createSupabaseEntity(entityName: string) {
     if (error) {
       console.error(`[Supabase:${table}] ${label} error:`, error.message);
       notifyReadError(table, label, error.message);
-      return withPage([] as any[]);
+      if (opts.throwOnError) throw new Error(error.message);
+      return withPage([] as any[], { error: error.message });
     }
     const all = (data || []).map(normalizeRow);
     const hasMore = !!opts.limit && all.length > opts.limit;
@@ -417,11 +452,12 @@ export function createSupabaseEntity(entityName: string) {
       const opts = parseOptions(sortOrOpts, limit, '-created_at');
       if (opts.distinct) {
         const col = colName(opts.distinct);
-        const { data, error } = await supabase.from(table).select(col).limit(5000);
+        const { data, error } = await supabase.from(table).select(col).neq('deleted', true).limit(5000);
         if (error) {
           console.error(`[Supabase:${table}] distinct error:`, error.message);
           notifyReadError(table, 'distinct', error.message);
-          return withPage([] as any[]);
+          if (opts.throwOnError) throw new Error(error.message);
+          return withPage([] as any[], { error: error.message });
         }
         const values = [...new Set((data || []).map((r: any) => r[col]).filter((v: any) => v !== null && v !== ''))];
         return withPage(values as any[]);
@@ -435,7 +471,8 @@ export function createSupabaseEntity(entityName: string) {
 
     async count(query: Record<string, any> = {}) {
       let q = supabase.from(table).select('id', { count: 'exact', head: true });
-      q = applyQueryFilters(q, query);
+      const effectiveQuery = !('deleted' in (query || {})) ? { ...(query || {}), deleted: { $ne: true } } : query || {};
+      q = applyQueryFilters(q, effectiveQuery);
       const { count, error } = await q;
       if (error) {
         console.error(`[Supabase:${table}] count error:`, error.message);
@@ -456,7 +493,7 @@ export function createSupabaseEntity(entityName: string) {
     },
 
     async create(payload: Record<string, any>) {
-      let clean = stripVirtualFields(payload);
+      let clean = stripVirtualFields(payload, table);
       let coercedTime = false;
       for (let attempt = 0; attempt < 25; attempt++) {
         const { data, error } = await supabase.from(table).insert(clean).select().single();
@@ -482,7 +519,7 @@ export function createSupabaseEntity(entityName: string) {
     },
 
     async update(id: string, payload: Record<string, any>) {
-      let clean = stripVirtualFields({ ...payload, updated_at: new Date().toISOString() });
+      let clean = stripVirtualFields({ ...payload, updated_at: new Date().toISOString() }, table);
       delete clean.id;
       let coercedTime = false;
       for (let attempt = 0; attempt < 25; attempt++) {
@@ -509,7 +546,7 @@ export function createSupabaseEntity(entityName: string) {
     },
 
     async updateMany(query: Record<string, any> = {}, change: Record<string, any> = {}) {
-      let values = stripVirtualFields({ ...(change.$set || change), updated_at: new Date().toISOString() });
+      let values = stripVirtualFields({ ...(change.$set || change), updated_at: new Date().toISOString() }, table);
       delete values.id;
       let coercedTime = false;
       for (let attempt = 0; attempt < 25; attempt++) {
@@ -555,7 +592,7 @@ export function createSupabaseEntity(entityName: string) {
 
     async bulkCreate(records: Record<string, any>[] = []) {
       if (!records.length) return [];
-      let clean = records.map(stripVirtualFields);
+      let clean = records.map((rec) => stripVirtualFields(rec, table));
       let coercedTime = false;
       for (let attempt = 0; attempt < 25; attempt++) {
         const { data, error } = await supabase.from(table).insert(clean).select();

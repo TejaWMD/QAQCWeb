@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -50,6 +51,10 @@ export default function BaselineCapacityModal({ open, onClose, onSave, editData 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
   const handleSave = async () => {
+    if (!String(form.product_name || "").trim() || !String(form.packing_line_code || "").trim()) {
+      toast.error("Please enter both Product Name and Packing Line Code.");
+      return;
+    }
     setSaving(true);
     try {
       const num = (v) => (v === "" || v === null || v === undefined ? null : Number(v));
@@ -63,6 +68,8 @@ export default function BaselineCapacityModal({ open, onClose, onSave, editData 
         adjusted_uph: num(form.adjusted_uph),
       });
       onClose();
+    } catch {
+      // Parent onSave already surfaced error toast
     } finally {
       setSaving(false);
     }
