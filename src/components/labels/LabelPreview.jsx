@@ -1,5 +1,5 @@
 import React from "react";
-import { barcodeImageUrl, batchQrPayload, fmtDay, qrImageUrl } from "@/lib/labels";
+import { barcodeImageUrl, batchQrPayload, fmtDay, qrImageUrl, sanitizeCartonBarcode } from "@/lib/labels";
 
 // The label drawn at its exact physical size. Everything is sized in millimetres
 // so the browser print output matches the selected layout.
@@ -10,7 +10,7 @@ export default function LabelPreview({ layout, data }) {
   const qr = Math.min(layout.qr_mm, height - 3, width * 0.62);
   const portrait = height > width;
   const batch = (data.batchNumber || "").trim().toUpperCase() || "BATCH-NO";
-  const barcodeVal = String(data.cartonBarcode || "").replace(/^\*+/, "").trim() || batch;
+  const barcodeVal = sanitizeCartonBarcode(data.cartonBarcode, batch);
   const qrSize = Math.max(6, qr);
 
   return (
@@ -40,15 +40,23 @@ export default function LabelPreview({ layout, data }) {
         <div>Prod: {fmtDay(data.productionDate)}</div>
         <div>Exp: {fmtDay(data.expiryDate)}</div>
         <div style={{ marginTop: "auto", paddingTop: "0.6mm" }}>
-          <img
-            src={barcodeImageUrl(barcodeVal)}
-            alt={`Barcode ${barcodeVal}`}
-            crossOrigin="anonymous"
-            style={{ display: "block", width: "100%", height: portrait ? "8mm" : "6mm" }}
-          />
-          <div style={{ fontSize: `${Math.max(5, fontSize * 0.78)}pt`, textAlign: "center", fontFamily: "monospace" }}>
-            {barcodeVal}
-          </div>
+          {barcodeVal ? (
+            <>
+              <img
+                src={barcodeImageUrl(barcodeVal)}
+                alt={`Carton Barcode ${barcodeVal}`}
+                crossOrigin="anonymous"
+                style={{ display: "block", width: "100%", height: portrait ? "8mm" : "6mm" }}
+              />
+              <div style={{ fontSize: `${Math.max(5, fontSize * 0.78)}pt`, textAlign: "center", fontFamily: "monospace" }}>
+                {barcodeVal}
+              </div>
+            </>
+          ) : (
+            <div style={{ fontSize: `${Math.max(5, fontSize * 0.72)}pt`, textAlign: "center", color: "#b91c1c" }}>
+              Carton barcode not set
+            </div>
+          )}
         </div>
       </div>
       <div

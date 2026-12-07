@@ -1,11 +1,11 @@
 import React from "react";
-import { barcodeImageUrl, batchQrPayload, fmtDay, qrImageUrl } from "@/lib/labels";
+import { barcodeImageUrl, batchQrPayload, fmtDay, qrImageUrl, sanitizeCartonBarcode } from "@/lib/labels";
 
 // Shared 60x40mm label card rendered at 380px width for both PDF export and
 // locked-template printing so Batch Records and Create Batch match identically.
 export default function LockedLabelCard({ id, data, qrEcc = "M", className = "" }) {
   if (!data) return null;
-  const barcodeVal = data.cartonBarcode || data.batchNumber;
+  const barcodeVal = sanitizeCartonBarcode(data.cartonBarcode, data.batchNumber);
 
   return (
     <div
@@ -29,22 +29,30 @@ export default function LockedLabelCard({ id, data, qrEcc = "M", className = "" 
           <p style={{ color: "#475569" }}>{data.pcsPerCarton || 24} pcs/carton</p>
         </div>
         <img
-          src={qrImageUrl(batchQrPayload(data), qrEcc)}
+          src={qrImageUrl(batchQrPayload({ ...data, cartonBarcode: barcodeVal }), qrEcc)}
           alt="QR"
           crossOrigin="anonymous"
           className="w-24 h-24 shrink-0"
         />
       </div>
       <div className="pt-2 text-center">
-        <img
-          src={barcodeImageUrl(barcodeVal)}
-          alt="Barcode"
-          crossOrigin="anonymous"
-          className="w-full h-11 object-contain"
-        />
-        <p className="text-[11px] font-mono tracking-wider mt-0.5" style={{ color: "#334155" }}>
-          {barcodeVal}
-        </p>
+        {barcodeVal ? (
+          <>
+            <img
+              src={barcodeImageUrl(barcodeVal)}
+              alt={`Carton Barcode ${barcodeVal}`}
+              crossOrigin="anonymous"
+              className="w-full h-11 object-contain"
+            />
+            <p className="text-[11px] font-mono tracking-wider mt-0.5" style={{ color: "#334155" }}>
+              {barcodeVal}
+            </p>
+          </>
+        ) : (
+          <p className="text-[11px] font-medium" style={{ color: "#b91c1c" }}>
+            Carton barcode not set in Product Master
+          </p>
+        )}
       </div>
     </div>
   );

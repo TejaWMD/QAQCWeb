@@ -6,15 +6,18 @@ const COLORS = {
   Caps: "#ef4444",
   Bottles: "#f97316",
   Labels: "#0284c7",
-  Cartons: "#8b5cf6"
+  Cartons: "#8b5cf6",
+  Other: "#64748b",
 };
 
 export default function ScrapBreakdownChart({ data = {} }) {
+  const otherVal = Number(data?.other) || 0;
   const chartData = [
     { name: "Caps", value: Number(data?.caps) || 0 },
     { name: "Bottles", value: Number(data?.bottles) || 0 },
     { name: "Labels", value: Number(data?.labels) || 0 },
-    { name: "Cartons", value: Number(data?.cartons) || 0 }
+    { name: "Cartons", value: Number(data?.cartons) || 0 },
+    ...(otherVal > 0 ? [{ name: "Other", value: otherVal }] : []),
   ];
 
   const total = chartData.reduce((s, d) => s + d.value, 0);

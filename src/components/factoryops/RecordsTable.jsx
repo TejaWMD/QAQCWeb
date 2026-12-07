@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
@@ -12,11 +12,7 @@ import AddRecordDialog from "@/components/factoryops/AddRecordDialog";
 import StatusBadge from "@/components/factoryops/StatusBadge";
 import { logSystemAction } from "@/lib/historyLog";
 import { deleteEntityWithCleanup } from "@/lib/deleteIntegrity";
-
-const eventStamp = () => {
-  const d = new Date();
-  return `${d.toISOString().slice(0, 10)} ${d.toTimeString().slice(0, 8)}`;
-};
+import { eventStamp, todayStr } from "@/lib/warehouse";
 
 // Generic records table for the FactoryOps modules: lists one entity,
 // supports adding records, editing records, inline status changes (recording
@@ -55,7 +51,7 @@ export default function RecordsTable({
       const data = await base44.entities[entity].list("-created_date", 200);
       setRecords(Array.isArray(data) ? data : []);
       if (markOverdue) {
-        const today = new Date().toISOString().slice(0, 10);
+        const today = todayStr();
         const ids = (Array.isArray(data) ? data : [])
           .filter((r) => markOverdue(r, today) && !["Overdue", "Completed", "Verified"].includes(r.status))
           .map((r) => r.id);
@@ -120,7 +116,8 @@ export default function RecordsTable({
     const payload = {
       ...values,
       status: values.status || (statuses ? statuses[0] : "Open"),
-      status_updated_at: nowIso,
+      ...(entity === "CAPA" ? { status_updated_at: nowIso } : {}),
+      ...(entity === "CAPA" && !String(values.owner || "").trim() ? { owner: actingUserName(user) } : {}),
       created_by: values.created_by || user?.email || user?.id || actingUserName(user),
     };
     const created = await base44.entities[entity].create(payload);
@@ -143,7 +140,7 @@ export default function RecordsTable({
     const statusChanged = nextStatus !== prevStatus;
     const patch = {
       ...values,
-      ...(statusChanged ? { status_updated_at: nowIso } : {}),
+      ...(statusChanged && entity === "CAPA" ? { status_updated_at: nowIso } : {}),
       ...(statusChanged && nextStatus === "Verified"
         ? { verified_by: actingUserName(user), verification_date: nowIso }
         : statusChanged && prevStatus === "Verified"
@@ -151,18 +148,13 @@ export default function RecordsTable({
           : {}),
     };
     const updated = await base44.entities[entity].update(editingRecord.id, patch);
-    setRecords((prev) =>
-      prev.map((r) =>
-        r.id === editingRecord.id
-          ? {
-              ...r,
-              ...patch,
-              ...(updated || {}),
-              ...(statusChanged ? { status_updated_at: nowIso, updated_date: nowIso } : {}),
-            }
-          : r
-      )
-    );
+    const mergedRecord = {
+      ...editingRecord,
+      ...patch,
+      ...(updated || {}),
+      ...(statusChanged ? { status_updated_at: nowIso, updated_date: nowIso } : {}),
+    };
+    setRecords((prev) => prev.map((r) => (r.id === editingRecord.id ? mergedRecord : r)));
     await audit(
       "Updated",
       editingRecord.id,
@@ -172,6 +164,9 @@ export default function RecordsTable({
       prevStatus,
       nextStatus
     );
+    if (statusChanged) {
+      await onAfterChange?.(mergedRecord, prevStatus);
+    }
     setEditingRecord(null);
     await load(true);
   };
@@ -189,7 +184,7 @@ export default function RecordsTable({
       const nowIso = new Date().toISOString();
       const patch = {
         status,
-        status_updated_at: nowIso,
+        ...(entity === "CAPA" ? { status_updated_at: nowIso } : {}),
         ...(status === "Verified"
           ? { verified_by: actingUserName(user), verification_date: nowIso }
           : prev === "Verified"
@@ -197,15 +192,12 @@ export default function RecordsTable({
             : {}),
       };
       const updated = await base44.entities[entity].update(record.id, patch);
+      const mergedRecord = { ...record, ...patch, ...(updated || {}), status_updated_at: nowIso, updated_date: nowIso };
       setRecords((prevList) =>
-        prevList.map((r) =>
-          r.id === record.id
-            ? { ...r, ...patch, ...(updated || {}), status_updated_at: nowIso, updated_date: nowIso }
-            : r
-        )
+        prevList.map((r) => (r.id === record.id ? mergedRecord : r))
       );
       await audit("Updated", record.id, `Status changed to "${status}" at ${eventStamp()}`, prev, status);
-      await onAfterChange?.(record, prev);
+      await onAfterChange?.(mergedRecord, prev);
       toast.success(`Status updated to "${status}" (${new Date(nowIso).toLocaleString()}).`);
     } catch (err) {
       toast.error(err?.message || "Failed to update status.");
@@ -224,14 +216,18 @@ export default function RecordsTable({
     }
   };
 
-  const editFields = statuses
-    ? [
-        ...fields,
-        ...(fields.some((f) => f.key === "status")
-          ? []
-          : [{ key: "status", label: "Status", type: "select", options: statuses }]),
-      ]
-    : fields;
+  const editFields = useMemo(
+    () =>
+      statuses
+        ? [
+            ...fields,
+            ...(fields.some((f) => f.key === "status")
+              ? []
+              : [{ key: "status", label: "Status", type: "select", options: statuses }]),
+          ]
+        : fields,
+    [fields, statuses]
+  );
 
   const roleFiltered = filterRows ? records.filter(filterRows) : records;
   const visible = statusFilter === "all" ? roleFiltered : roleFiltered.filter((r) => r.status === statusFilter);

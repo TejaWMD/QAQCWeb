@@ -9,11 +9,7 @@ import EvidenceUpload from "@/components/factoryops/EvidenceUpload";
 import StatusBadge from "@/components/factoryops/StatusBadge";
 import { PlayCircle, BadgeCheck, Lock } from "lucide-react";
 import { fmtDay } from "@/lib/labels";
-
-const eventStamp = () => {
-  const d = new Date();
-  return `${d.toISOString().slice(0, 10)} ${d.toTimeString().slice(0, 8)}`;
-};
+import { eventStamp } from "@/lib/warehouse";
 
 // Task cell detail dialog from the Task Matrix: a supervisor can only close a
 // task by attaching evidence; a manager (admin) then marks it Verified.
@@ -100,7 +96,7 @@ export default function TaskCellDialog({ task, onOpenChange, onUpdated }) {
           </p>
         </div>
         <DialogFooter className="sm:flex-wrap gap-2.5 pt-2">
-          {task.status === "Open" && canEdit && (
+          {["Open", "Pending"].includes(task.status) && canEdit && (
             <Button disabled={busy} onClick={() => update("In Progress")} className="bg-[#0F294A] hover:bg-[#193B68] text-white font-semibold">
               <PlayCircle className="w-4 h-4 mr-1" /> Start Task
             </Button>

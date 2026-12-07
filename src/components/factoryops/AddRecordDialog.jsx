@@ -53,18 +53,27 @@ export default function AddRecordDialog({ open, onOpenChange, title, fields, ini
       setValues(initialValues(fields, initialData));
       setError("");
     }
-  }, [open, initialData, fields]);
+    // Only reset when the dialog opens or target record changes — not when `fields` array identity changes during realtime refreshes
+  }, [open, initialData?.id]);
 
   useEffect(() => {
     if (!open || !needsLink || link.products.length) return;
     loadProductLinkData()
       .then((data) => setLink({ products: data.products, records: data.records }))
-      .catch(() => setLink({ products: [], records: [] }));
+      .catch((err) => {
+        setLink({ products: [], records: [] });
+        toast.error(err?.message || "Could not load product link options.");
+      });
   }, [open, needsLink, link.products.length]);
 
   useEffect(() => {
     if (!open || !needsLines || machines.length) return;
-    loadMachineOptions().then(setMachines).catch(() => setMachines([]));
+    loadMachineOptions()
+      .then(setMachines)
+      .catch((err) => {
+        setMachines([]);
+        toast.error(err?.message || "Could not load machine options.");
+      });
   }, [open, needsLines, machines.length]);
 
   const set = (key, value) => setValues((v) => ({ ...v, [key]: value }));
@@ -105,6 +114,10 @@ export default function AddRecordDialog({ open, onOpenChange, title, fields, ini
     try {
       const cleaned = { ...values };
       fields.forEach((f) => {
+        if (f.showIf && !f.showIf(values)) {
+          cleaned[f.key] = f.type === "checkbox" ? false : "";
+          return;
+        }
         if (f.type === "number") {
           cleaned[f.key] =
             cleaned[f.key] === "" || cleaned[f.key] === undefined || cleaned[f.key] === null
@@ -184,6 +197,7 @@ export default function AddRecordDialog({ open, onOpenChange, title, fields, ini
                       </SelectTrigger>
                       <SelectContent>
                         {[...new Set([
+                          ...(values[f.key] ? [values[f.key]] : []),
                           ...(Array.isArray(f.options) ? f.options : []),
                           ...machines.map((m) => (typeof m === "string" ? m : m?.value || m?.name || "")).filter(Boolean),
                         ])].map((lineOpt) => (
