@@ -8,7 +8,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { calculateOTMetrics } from "@/lib/otCalculations";
 import { loadEmployees } from "@/lib/employeeList";
-import { taskOptions } from "@/lib/shiftLogConstants";
+import { productionLines, taskOptions } from "@/lib/shiftLogConstants";
+import { BASELINE_PACKAGING_LINES } from "@/lib/baselineCapacityData";
 import { loadProductOptions } from "@/lib/masterOptions";
 import { todayStr } from "@/lib/warehouse";
 
@@ -135,11 +136,14 @@ export default function OperationLogModal({ open, onClose, onSave, editData }) {
             <Field label="Date">
               <Input type="date" value={formData.ot_date} onChange={(e) => update("ot_date", e.target.value)} />
             </Field>
-            <Field label="Line">
-              <Input
+            <Field label="Packaging Line">
+              <SearchableSelect
                 value={formData.production_line || ""}
-                onChange={(e) => update("production_line", e.target.value)}
-                placeholder="Enter line..."
+                onValueChange={(v) => update("production_line", v)}
+                options={Array.from(new Set([...productionLines, ...BASELINE_PACKAGING_LINES]))}
+                placeholder="Select packaging line..."
+                searchPlaceholder="Search packaging line..."
+                allowCustom
               />
             </Field>
             <Field label="Product / SKU">
@@ -156,7 +160,7 @@ export default function OperationLogModal({ open, onClose, onSave, editData }) {
                 }}
                 options={opts.products.map((p) => ({
                   value: p.product_name || p.product_code,
-                  label: p.product_code ? `${p.product_code} — ${p.product_name}` : p.product_name,
+                  label: p.product_name || p.product_code,
                   sublabel: p.brand,
                 }))}
                 placeholder="Select product..."

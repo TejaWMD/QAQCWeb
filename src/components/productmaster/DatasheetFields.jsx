@@ -158,7 +158,7 @@ export default function DatasheetFields({ form, set, brands = [], customers = []
 
       <div>
         <Field label="Remarks">
-          <Input value={form.remarks} onChange={(e) => set("remarks", e.target.value)} className={inputClass} placeholder="Optional remark" />
+          <Input value={form.remarks} onChange={(e) => set("remarks", e.target.value)} className={inputClass} placeholder="No remarks" />
         </Field>
       </div>
     </div>

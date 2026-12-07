@@ -11,7 +11,7 @@ import { inputClass, primaryButton, subtleButton, labelClass } from "@/component
 
 const TOKEN_HELP = [
   ["{CODE}", "product code"],
-  ["{DDMMYYYY}", "production date"],
+  ["{DDMMYY}", "production date (DDMMYY)"],
   ["{YYMMDD}", "short date"],
   ["{LETTER}", "A, B, C…"],
   ["{SEQ}", "01, 02, 03…"],
@@ -74,7 +74,7 @@ export default function ProductionSettingsDialog({ open, onClose, settings, user
             <label className={labelClass}>Batch number pattern</label>
             <Input value={pattern} onChange={(e) => setPattern(e.target.value)} className={inputClass} placeholder={BATCH_PATTERN_DEFAULT} />
             <p className="text-[11px] text-[#64748B]">
-              Normal products (all batches on same day share suffix A): <span className="text-[#1D4ED8] font-mono">{normalPreview}</span>
+              1st product of the day (A → B → C… by daily sequence): <span className="text-[#1D4ED8] font-mono">{normalPreview}</span>
             </p>
             <p className="text-[11px] text-[#64748B]">
               Rasto Carbonara / Mushroom / Traditional (200g, 220g, 350g) per-batch: <span className="text-[#1D4ED8] font-mono">{exceptionPreview}</span>

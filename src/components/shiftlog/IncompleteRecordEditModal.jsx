@@ -17,6 +17,7 @@ import { Save } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { DEFAULT_EMPLOYEES, calculateNationalityOt, loadEmployees } from "@/lib/employeeList";
 import { productionLines, productNames, wasteComponents } from "@/lib/shiftLogConstants";
+import { BASELINE_PACKAGING_LINES } from "@/lib/baselineCapacityData";
 import {
   loadBatchOptions,
   loadProductOptions,
@@ -92,6 +93,7 @@ export default function IncompleteRecordEditModal({ record, open, onClose, onSav
       hourlyRate: Number(form.hourly_ot_rate) || 12,
     });
     const otHours = natOt.effectiveOtHoursPerStaff;
+    const compWasteTotal = wasteComponents.reduce((sum, c) => sum + (Number(record[`${c.key}_waste`]) || 0), 0);
     const payload = {
       ...form,
       session_id: record.session_id || undefined,
@@ -107,7 +109,7 @@ export default function IncompleteRecordEditModal({ record, open, onClose, onSav
       hourly_ot_rate: Number(form.hourly_ot_rate) || 0,
       planned_qty: Number(form.planned_qty) || 0,
       actual_output: Number(form.actual_output) || 0,
-      rejected_qty: Number(form.rejected_qty) || 0,
+      rejected_qty: compWasteTotal > 0 ? compWasteTotal : (Number(record.rejected_qty) || 0),
       staff_name: cleaned.join(", "),
       staff_names: cleaned,
       status,
@@ -146,11 +148,11 @@ export default function IncompleteRecordEditModal({ record, open, onClose, onSav
               </SelectContent>
             </Select>
           </Field>
-          <Field label="Line #">
+          <Field label="Packaging Line">
             <SearchableSelect
               value={form.production_line}
               onValueChange={(v) => set("production_line", v)}
-              options={productionLines}
+              options={Array.from(new Set([...productionLines, ...BASELINE_PACKAGING_LINES]))}
               placeholder="Select line"
               searchPlaceholder="Search line..."
               allowCustom
@@ -164,7 +166,7 @@ export default function IncompleteRecordEditModal({ record, open, onClose, onSav
                 opts.products.length
                   ? opts.products.map((p) => ({
                       value: p.product_name,
-                      label: p.product_code ? `${p.product_code} — ${p.product_name}` : p.product_name,
+                      label: p.product_name,
                     }))
                   : productNames
               }
@@ -200,9 +202,6 @@ export default function IncompleteRecordEditModal({ record, open, onClose, onSav
           </Field>
           <Field label="Actual Output">
             <Input type="number" value={form.actual_output} onChange={(e) => set("actual_output", e.target.value)} />
-          </Field>
-          <Field label="Rejected Qty">
-            <Input type="number" value={form.rejected_qty} onChange={(e) => set("rejected_qty", e.target.value)} />
           </Field>
         </div>
 

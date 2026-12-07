@@ -21,7 +21,14 @@ export default function CompletenessTab({ products = [], brands = [], user, onRe
   const [search, setSearch] = useState("");
   const [brand, setBrand] = useState("all");
   const [status, setStatus] = useState("all");
-  const [onlyGaps, setOnlyGaps] = useState(true);
+  // Show all products by default so Data Completeness matches Datasheet 1-to-1;
+  // users can toggle "Gaps only" to filter down to incomplete items.
+  const [onlyGaps, setOnlyGaps] = useState(false);
+
+  const brandNames = useMemo(
+    () => [...new Set([...brands, ...products.map((p) => p.brand).filter(Boolean)])].sort(),
+    [brands, products]
+  );
 
   const saveField = async (product, field, value) => {
     try {
@@ -46,7 +53,7 @@ export default function CompletenessTab({ products = [], brands = [], user, onRe
       .filter((p) => brand === "all" || (p.brand || "") === brand)
       .filter((p) => status === "all" || productStatus(p) === status)
       .filter((p) => (onlyGaps ? productCompleteness(p).incomplete : true))
-      .filter((p) => !needle || `${p.product_code} ${productDisplayName(p)} ${p.product_name} ${p.brand}`.toLowerCase().includes(needle));
+      .filter((p) => !needle || `${p.product_code} ${productDisplayName(p)} ${p.product_name} ${p.brand} ${p.batch_prefix}`.toLowerCase().includes(needle));
   }, [products, search, brand, status, onlyGaps]);
 
   const exportGaps = () =>
@@ -65,7 +72,7 @@ export default function CompletenessTab({ products = [], brands = [], user, onRe
             <SelectTrigger className={selectClass}><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All brands</SelectItem>
-              {brands.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}
+              {brandNames.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}
             </SelectContent>
           </Select>
           <Select value={status} onValueChange={setStatus}>
@@ -119,7 +126,7 @@ export default function CompletenessTab({ products = [], brands = [], user, onRe
                     </Cell>
                   </td>
                   <td className="px-3 py-2">
-                    <Cell filled={num(p.shelf_life_months) > 0}>
+                    <Cell filled={num(p.shelf_life_months) > 0 || num(p.shelf_life_days) > 0}>
                       <InlineCell type="number" value={num(p.shelf_life_months)} onSave={(v) => saveField(p, "shelf_life_months", v)} canEdit={canEditProductField(user, "shelf_life_months")} />
                     </Cell>
                   </td>
@@ -151,6 +158,8 @@ export default function CompletenessTab({ products = [], brands = [], user, onRe
                   <td className="px-3 py-2">
                     {completeness.incomplete ? (
                       <span className="text-amber-700 text-xs">{completeness.core.join(", ")}</span>
+                    ) : completeness.allMissing.length > 0 ? (
+                      <span className="text-[#64748B] text-xs">{completeness.allMissing.join(", ")}</span>
                     ) : (
                       <span className="inline-flex items-center gap-1 text-emerald-700 text-xs"><Check className="w-3.5 h-3.5" /> Ready</span>
                     )}
@@ -162,7 +171,7 @@ export default function CompletenessTab({ products = [], brands = [], user, onRe
         </table>
       </div>
 
-      <p className="text-xs text-[#64748B]">{filtered.length} product(s). QA may edit shelf life and barcodes; other fields are Admin only.</p>
+      <p className="text-xs text-[#64748B]">{filtered.length} of {products.length} product(s). QA may edit shelf life and barcodes; other fields are Admin only.</p>
     </div>
   );
 }
