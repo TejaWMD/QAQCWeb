@@ -472,7 +472,9 @@ export default function BatchRecords({ embedded = false, onChanged } = {}) {
                     <p className="font-bold">{viewTarget.batch_number}</p>
                     <p className="text-slate-600">Prod: {fmtDay(viewTarget.production_date)}</p>
                     <p className="text-slate-600">Exp: {fmtDay(viewTarget.expiry_date)}</p>
-                    <p className="text-slate-600">{viewTarget.pcs_per_carton || 24} pcs/carton · {fmtQty(viewTarget.quantity_cartons)} cartons</p>
+                    {viewTarget.quantity_cartons > 0 && (
+                      <p className="text-slate-600">{fmtQty(viewTarget.quantity_cartons)} cartons</p>
+                    )}
                   </div>
                   <img
                     src={qrImageUrl(

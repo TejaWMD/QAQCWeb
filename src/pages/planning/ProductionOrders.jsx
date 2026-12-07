@@ -155,6 +155,7 @@ export default function ProductionOrders() {
                 <th className="text-left font-semibold px-3 py-2">Product</th>
                 <th className="text-right font-semibold px-3 py-2">Cartons</th>
                 <th className="text-right font-semibold px-3 py-2">Batches</th>
+                <th className="text-left font-semibold px-3 py-2">Batch #</th>
                 <th className="text-left font-semibold px-3 py-2">Machine (Tank)</th>
                 <th className="text-left font-semibold px-3 py-2">Planned</th>
                 <th className="text-left font-semibold px-3 py-2">Status</th>
@@ -165,7 +166,7 @@ export default function ProductionOrders() {
             <tbody>
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-3 py-8 text-center text-[#64748B]">
+                  <td colSpan={10} className="px-3 py-8 text-center text-[#64748B]">
                     {active.length === 0 ? "No orders yet. Generate the first one." : "No orders match these filters."}
                   </td>
                 </tr>
@@ -202,6 +203,22 @@ export default function ProductionOrders() {
                         )}
                       </td>
                       <td className="px-3 py-2 text-right text-[#64748B]">{o.batches || 1}</td>
+                      <td className="px-3 py-2 whitespace-nowrap">
+                        {(o.batch_codes || []).length > 0 ? (
+                          <div className="flex flex-wrap gap-1 max-w-[180px]">
+                            {o.batch_codes.map((code) => (
+                              <span
+                                key={code}
+                                className="text-[11px] px-1.5 py-0.5 rounded bg-[#EBF3FF] text-[#1D4ED8] border border-[#BFD7FF] font-mono font-medium"
+                              >
+                                {code}
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className="text-xs text-[#64748B]">—</span>
+                        )}
+                      </td>
                       <td className="px-3 py-2 text-[#64748B] max-w-[200px] truncate">{o.machine || "—"}</td>
                       <td className="px-3 py-2 text-[#64748B] whitespace-nowrap text-xs">
                         {fmtDateTime(o.planned_start)}<br />to {fmtDateTime(o.planned_end)}

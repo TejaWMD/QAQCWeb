@@ -10,7 +10,6 @@ import { ClipboardList, ClipboardCheck, AlertTriangle } from "lucide-react";
 import KpiCard from "@/components/factoryops/KpiCard";
 import DashboardFilterBar from "@/components/factoryops/DashboardFilterBar";
 import CriticalAttentionTable from "@/components/factoryops/CriticalAttentionTable";
-import PackagingLowStock from "@/components/packaging/PackagingLowStock";
 import TodayScheduleSummary from "@/components/dashboard/TodayScheduleSummary";
 import LossTodayTile from "@/components/yieldloss/LossTodayTile";
 import ProductDataHealth from "@/components/productmaster/ProductDataHealth";
@@ -208,10 +207,7 @@ export default function AttentionDashboard() {
 
       <ProductDataHealth />
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
-        <LossTodayTile />
-        <PackagingLowStock />
-      </div>
+      <LossTodayTile />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <KpiCard

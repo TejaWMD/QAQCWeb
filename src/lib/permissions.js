@@ -7,8 +7,6 @@ export const MODULES = [
   { key: "dashboard", label: "Operations Overview", path: "/operations-overview", description: "Overview of output, waste, overtime and downtime" },
   { key: "production_line_logs", label: "Daily Packaging Data", path: "/production-line-logs", description: "Overview, operation, overtime, wastage, and baseline logs" },
   { key: "production_orders", label: "Production Orders", path: "/production-orders", description: "Orders with batches, machine, run time and batch numbers" },
-  { key: "demand_planner", label: "Demand Planner", path: "/demand-planner", description: "Shortage calculation, priority scoring & sequence optimizer" },
-  { key: "procurement", label: "Procurement (PR / PO)", path: "/procurement", description: "Suppliers, purchase requests and purchase orders" },
   { key: "production_schedule", label: "Production Schedule", path: "/production-schedule", description: "Day timeline per machine with drag-and-drop planning" },
   { key: "create_batch", label: "Label Generator", path: "/create-batch", description: "Generate batch labels and view batch records" },
   { key: "batch_scan", label: "Carton Barcode Lookup", path: "/batch-scan", description: "Scan EAN-13 carton barcode to view product & batch history" },
@@ -27,7 +25,6 @@ export const MODULES = [
   { key: "capa_tracker", label: "Unified CAPA Tracker", path: "/capa-tracker", description: "Corrective and preventive actions" },
   { key: "audit_trail", label: "Audit Trail Log", path: "/audit-trail", description: "Chronological record of actions across modules" },
   { key: "wms_warehouse", label: "Finished Goods WMS", path: "/wms", description: "QR scan-in and warehouse stock" },
-  { key: "packaging_stock", label: "Material Stock", path: "/packaging-stock", description: "Material stock and movement history" },
   { key: "product_master", label: "Product Master", path: "/product-master", description: "Product codes, carton sizes and packaging used per carton" },
   { key: "user_management", label: "User Management", path: "/users", description: "Members, roles and invitations", adminOnly: true },
   { key: "data_import", label: "Data Import", path: "/data-import", description: "One-time historical CSV import for Operation & Wastage logs", adminOnly: true },
@@ -52,8 +49,8 @@ export const APP_ROLES = [
   { key: "operator", label: "Operator / Line Leader", preset: ["shift_log", "downtime", "production_orders", "production_schedule", "create_batch", "yield_loss"] },
   { key: "supervisor", label: "Supervisor", preset: ["qa_haccp", "task_matrix", "positive_release", "production_line_logs", "shift_log", "downtime", "product_master", "production_orders", "production_schedule", "create_batch", "yield_loss"] },
   { key: "qa_officer", label: "QA Officer", preset: ["qa_haccp", "positive_release", "task_matrix", "capa_tracker", "product_master", "yield_loss"] },
-  { key: "warehouse_staff", label: "Warehouse Staff", preset: ["wms_warehouse", "packaging_stock"] },
-  { key: "warehouse_supervisor", label: "Warehouse Supervisor", preset: ["wms_warehouse", "positive_release", "packaging_stock"] },
+  { key: "warehouse_staff", label: "Warehouse Staff", preset: ["wms_warehouse"] },
+  { key: "warehouse_supervisor", label: "Warehouse Supervisor", preset: ["wms_warehouse", "positive_release"] },
   { key: "sales", label: "Sales Team", preset: ["capa_tracker"] },
   { key: "manager", label: "Production Manager / MD", preset: MANAGER_PRESET_KEYS },
 ];
@@ -121,7 +118,6 @@ export const effectiveModuleKeys = (user) => {
 const MODULE_ALIASES = {
   production_line_logs: ["dashboard", "operation_record", "overtime_record", "wastage_records", "baseline_capacity", "activity_logs"],
   create_batch: ["batch_records"],
-  packaging_stock: ["packaging_movements", "packaging_approvals"],
   qa_haccp: ["task_matrix"],
 };
 

@@ -219,14 +219,16 @@ export const isPapadamProduct = (product) => {
 const missing = (test, label) => (test ? null : label);
 
 export const productCompleteness = (product) => {
+  const hasShelfLife = num(product?.shelf_life_days) > 0 || num(product?.shelf_life_months) > 0;
   const labels = [
     isPapadamProduct(product) ? null : missing(!!clean(product?.batch_prefix), "Batch code"),
-    missing(num(product?.shelf_life_days) > 0, "Shelf life"),
+    missing(hasShelfLife, "Shelf life"),
   ].filter(Boolean);
   const scheduling = [missing(num(product?.batch_output_kg) > 0, "Batch output"), missing(num(product?.cartons_per_batch) > 0, "Cartons per batch")].filter(Boolean);
   const yieldGaps = [missing(num(product?.net_weight_kg) > 0, "Net weight"), missing(num(product?.net_filling_kg) > 0, "Net filling")].filter(Boolean);
   const traceGaps = [missing(!!clean(product?.barcode), "SKU barcode")].filter(Boolean);
   const core = [...labels, ...scheduling].filter(Boolean);
+  const allMissing = [...labels, ...scheduling, ...yieldGaps, ...traceGaps].filter(Boolean);
   const met = [labels, scheduling, yieldGaps, traceGaps].filter((gaps) => gaps.length === 0).length;
   return {
     labels: { ok: labels.length === 0, missing: labels },
@@ -234,6 +236,7 @@ export const productCompleteness = (product) => {
     yieldLoss: { ok: yieldGaps.length === 0, missing: yieldGaps },
     traceability: { ok: traceGaps.length === 0, missing: traceGaps },
     core,
+    allMissing,
     incomplete: core.length > 0,
     percent: Math.round((met / 4) * 100),
   };
@@ -424,7 +427,7 @@ export const PRODUCT_CSV_HEADERS = [
   "Item Description/ Carton Description", "Product Name", "Item Code", "Recipe", "Machine (Tank)",
   "Cooking Time (hr)", "Batch Output (kg)", "Unit per carton", "Unit Net Weight (kg)",
   "Carton Net Filling (kg)", "Carton/Batch", "Brand", "Packaging Line",
-  "Batch Code", "Shelf Life (Months)", "SKU Barcode", "Carton Barcode", "Customer", "Status (Active/ na)",
+  "Batch Code", "Shelf Life (Months)", "SKU Barcode", "Carton Barcode", "Customer", "Remarks", "Status (Active/ na)",
 ];
 
 export const downloadCsv = (filename, headers, rows) => {
@@ -446,7 +449,7 @@ export const TEMPLATE_HEADERS = PRODUCT_CSV_HEADERS;
 
 export const TEMPLATE_EXAMPLE = [
   "EXAMPLE SAUCE 500G X 12", "EXAMPLE SAUCE 500G", "EX500GX12", "EXAMPLE SAUCE", "CK1", "1.5", "600",
-  "12", "0.5", "6", "100", "EXAMPLE", "SAUCE", "EXS", "12", "9556123456789", "9556123456796", "GENERAL", "Active",
+  "12", "0.5", "6", "100", "EXAMPLE", "SAUCE", "EXS", "12", "9556123456789", "9556123456796", "GENERAL", "No remarks", "Active",
 ];
 
 export const downloadBlankTemplate = () =>
@@ -459,5 +462,5 @@ export const productExportRow = (p) => [
   num(p.carton_size) || "", num(p.net_weight_kg) || "", num(p.net_filling_kg) || "",
   num(p.cartons_per_batch) || "", p.brand || "", p.line_type || "", p.batch_prefix || "",
   num(p.shelf_life_months) || "", p.barcode || "", p.carton_barcode || "",
-  p.customer || "", productStatus(p),
+  p.customer || "", clean(p.remarks) || "No remarks", productStatus(p),
 ];

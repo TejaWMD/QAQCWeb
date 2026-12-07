@@ -146,13 +146,55 @@ export const computeResidualProductLoss = ({
     (product_name && productByName.get(upper(product_name))) ||
     null;
 
-  const netFillingFor = (product) => {
-    if (!product) return 0;
-    const direct = num(product.net_filling_kg);
+  // Parse single-unit weight (in kg) from product size fields or product description (e.g. "200G", "1 LITRE", "750ML", "900G+100G")
+  const parseUnitWeightKg = (product, fallbackName = "") => {
+    const directKg = num(product?.net_weight_kg);
+    if (directKg > 0) return directKg;
+    const targetG = num(product?.target_net_weight_g);
+    if (targetG > 0) return targetG / 1000;
+    const sizeVal = num(product?.size_value);
+    const sizeUnit = upper(product?.size_unit);
+    if (sizeVal > 0 && sizeUnit) {
+      if (["G", "GM", "GR", "ML", "MLS"].includes(sizeUnit)) return sizeVal / 1000;
+      if (["KG", "KGS", "L", "LT", "LTR", "LITRE", "LITER"].includes(sizeUnit)) return sizeVal;
+    }
+    const text = [product?.product_name, product?.display_name, fallbackName].filter(Boolean).join(" ");
+    // Handle composite weights like "900G+100G" or "200G+27G"
+    const plusMatch = text.match(/(\d+(?:\.\d+)?)\s*(G|GM|KG|ML|L|LITRE|LITER)\s*\+\s*(\d+(?:\.\d+)?)\s*(G|GM|KG|ML|L|LITRE|LITER)/i);
+    if (plusMatch) {
+      const toKg = (val, u) => (/^(KG|L|LITRE|LITER)$/i.test(u) ? Number(val) : Number(val) / 1000);
+      return toKg(plusMatch[1], plusMatch[2]) + toKg(plusMatch[3], plusMatch[4]);
+    }
+    const singleMatch = text.match(/(\d+(?:\.\d+)?)\s*(KG|KGS|GM|G|ML|MLS|LITRE|LITER|LTR|LT|L)(?:\b|[^A-Z])/i);
+    if (singleMatch) {
+      const val = Number(singleMatch[1]);
+      const u = singleMatch[2].toUpperCase();
+      if (val > 0) {
+        if (["KG", "KGS", "LITRE", "LITER", "LTR", "LT", "L"].includes(u)) return val;
+        if (["G", "GM", "ML", "MLS"].includes(u)) return val / 1000;
+      }
+    }
+    return 0;
+  };
+
+  const netFillingFor = (product, fallbackPpc = 0, fallbackName = "") => {
+    const direct = num(product?.net_filling_kg);
     if (direct > 0) return direct;
-    const cs = num(product.carton_size);
-    const wt = num(product.net_weight_kg) || num(product.target_net_weight_g) / 1000;
-    return cs > 0 && wt > 0 ? Math.round(cs * wt * 1000) / 1000 : 0;
+    const cs =
+      num(product?.carton_size) ||
+      num(fallbackPpc) ||
+      num(parsePcsPerCarton(product?.product_name || fallbackName)) ||
+      0;
+    const unitKg = parseUnitWeightKg(product, fallbackName);
+    if (cs > 0 && unitKg > 0) {
+      return Math.round(cs * unitKg * 1000) / 1000;
+    }
+    const batchKg = num(product?.batch_output_kg);
+    const cpb = num(product?.cartons_per_batch) || num(product?.standard_batch_cartons);
+    if (batchKg > 0 && cpb > 0) {
+      return Math.round((batchKg / cpb) * 1000) / 1000;
+    }
+    return 0;
   };
 
   // 1. Planned output (cartons) per batch number from Production Schedule (ProductionOrder)
@@ -283,21 +325,38 @@ export const computeResidualProductLoss = ({
     const hasPlanned = !!planned && plannedCartons > 0;
     const hasActual = !!actual && actual.log_count > 0;
 
+    // Residual loss sign convention: Actual − Planned
+    // When Actual < Planned, residual loss (ctn), loss (kg), and loss % are negative (-).
     const residualCartons = hasPlanned && hasActual
-      ? Math.round((plannedCartons - actualCartons) * 100) / 100
+      ? Math.round((actualCartons - plannedCartons) * 100) / 100
       : null;
     const residualPct =
       residualCartons !== null && plannedCartons > 0
         ? Math.round((residualCartons / plannedCartons) * 1000) / 10
         : null;
 
-    const netFillKg = netFillingFor(product);
-    const plannedKg = netFillKg > 0 ? Math.round(plannedCartons * netFillKg * 100) / 100 : 0;
-    const actualKg = netFillKg > 0 ? Math.round(actualCartons * netFillKg * 100) / 100 : 0;
-    const residualKg =
-      residualCartons !== null && netFillKg > 0
-        ? Math.round(residualCartons * netFillKg * 100) / 100
-        : null;
+    const fallbackName = planned?.product_name || actual?.product_name || "";
+    const fallbackPpc = actual?.pcs_per_carton || num(product?.carton_size) || 0;
+    const netFillKg = netFillingFor(product, fallbackPpc, fallbackName);
+    const batchOutputKg = num(product?.batch_output_kg);
+    const scheduledBatches = num(planned?.scheduled_batches);
+
+    let plannedKg = 0;
+    let actualKg = 0;
+    let residualKg = null;
+    if (netFillKg > 0) {
+      plannedKg = Math.round(plannedCartons * netFillKg * 100) / 100;
+      actualKg = Math.round(actualCartons * netFillKg * 100) / 100;
+      if (residualCartons !== null) {
+        residualKg = Math.round((actualKg - plannedKg) * 100) / 100;
+      }
+    } else if (batchOutputKg > 0 && scheduledBatches > 0 && hasPlanned) {
+      plannedKg = Math.round(scheduledBatches * batchOutputKg * 100) / 100;
+      actualKg = plannedCartons > 0 ? Math.round(plannedKg * (actualCartons / plannedCartons) * 100) / 100 : 0;
+      if (residualCartons !== null) {
+        residualKg = Math.round((actualKg - plannedKg) * 100) / 100;
+      }
+    }
 
     const matchStatus =
       hasPlanned && hasActual

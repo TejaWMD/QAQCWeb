@@ -36,12 +36,18 @@ export const canEditProductionSettings = (user) =>
 export const fmtQty = (v) => num(v).toLocaleString("en-US", { maximumFractionDigits: 2 });
 const pad2 = (n) => String(n).padStart(2, "0");
 
+// Always normalize legacy {DDMMYYYY} to {DDMMYY} so batch numbers use 2-digit year (e.g. CPA051226A).
+export const normalizeBatchPattern = (pattern) => {
+  const raw = String(pattern || "").trim() || BATCH_PATTERN_DEFAULT;
+  return raw.replace(/\{DDMMYYYY\}/gi, "{DDMMYY}");
+};
+
 export const loadProductionSettings = async () => {
   const page = await base44.entities.ProductionSettings.filter({ key: PRODUCTION_SETTINGS_KEY }, { limit: 1 });
   const doc = (page.items || [])[0] || {};
   return {
     id: doc.id || "",
-    batch_pattern: doc.batch_pattern || BATCH_PATTERN_DEFAULT,
+    batch_pattern: normalizeBatchPattern(doc.batch_pattern),
     default_cph: num(doc.default_cph) || DEFAULT_CPH,
   };
 };
@@ -49,7 +55,7 @@ export const loadProductionSettings = async () => {
 export const saveProductionSettings = async ({ settings, user }) => {
   const payload = {
     key: PRODUCTION_SETTINGS_KEY,
-    batch_pattern: (settings.batch_pattern || "").trim() || BATCH_PATTERN_DEFAULT,
+    batch_pattern: normalizeBatchPattern(settings.batch_pattern),
     default_cph: num(settings.default_cph) || DEFAULT_CPH,
     updated_by: actingUserName(user),
   };
@@ -217,28 +223,30 @@ const yymmdd = (dateStr) => {
 export const applyBatchPattern = (pattern, { code, dateStr, index }) => {
   const parts = {
     "{CODE}": String(code || "PROD").toUpperCase().replace(/\s+/g, ""),
-    "{DDMMYYYY}": ddmmyyyy(dateStr),
+    "{DDMMYYYY}": ddmmyy(dateStr),
     "{DDMMYY}": ddmmyy(dateStr),
     "{YYMMDD}": yymmdd(dateStr),
     "{LETTER}": letterFor(index),
     "{SEQ}": pad2(index),
   };
-  let out = pattern || BATCH_PATTERN_DEFAULT;
+  let out = normalizeBatchPattern(pattern);
   Object.entries(parts).forEach(([token, value]) => { out = out.split(token).join(value); });
   return out.replace(/[^A-Za-z0-9-]/g, "").toUpperCase();
 };
 
 const escapeRegex = (s) => String(s || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-const buildSequenceMatcher = (pattern, { code, dateStr }) => {
-  const rawPattern = pattern || BATCH_PATTERN_DEFAULT;
+const buildSequenceMatcher = (pattern, { code, dateStr, anyCode = false }) => {
+  const rawPattern = normalizeBatchPattern(pattern);
   const codeVal = String(code || "PROD").toUpperCase().replace(/[^A-Za-z0-9-]/g, "");
   const hasLetter = rawPattern.includes("{LETTER}");
   const hasSeq = rawPattern.includes("{SEQ}");
   const hasDateToken = rawPattern.includes("{DDMMYYYY}") || rawPattern.includes("{DDMMYY}") || rawPattern.includes("{YYMMDD}");
   if (!hasLetter && !hasSeq) return { regex: null, kind: null, hasDateToken };
 
-  const tokenRe = /\{CODE\}|\{DDMMYYYY\}|\{YYMMDD\}|\{LETTER\}|\{SEQ\}/g;
+  const tokenRe = /\{CODE\}|\{DDMMYYYY\}|\{DDMMYY\}|\{YYMMDD\}|\{LETTER\}|\{SEQ\}/g;
+  const date6 = ddmmyy(dateStr);
+  const date8 = ddmmyyyy(dateStr);
   let src = "^";
   let lastIdx = 0;
   let kind = null;
@@ -247,8 +255,8 @@ const buildSequenceMatcher = (pattern, { code, dateStr }) => {
     const literal = rawPattern.slice(lastIdx, m.index).replace(/[^A-Za-z0-9-]/g, "").toUpperCase();
     src += escapeRegex(literal);
     const tok = m[0];
-    if (tok === "{CODE}") src += escapeRegex(codeVal);
-    else if (tok === "{DDMMYYYY}") src += escapeRegex(ddmmyyyy(dateStr));
+    if (tok === "{CODE}") src += anyCode ? "[A-Z0-9-]+?" : escapeRegex(codeVal);
+    else if (tok === "{DDMMYYYY}" || tok === "{DDMMYY}") src += `(?:${escapeRegex(date6)}|${escapeRegex(date8)})`;
     else if (tok === "{YYMMDD}") src += escapeRegex(yymmdd(dateStr));
     else if (tok === "{LETTER}") {
       if (!kind) {
@@ -272,22 +280,44 @@ const buildSequenceMatcher = (pattern, { code, dateStr }) => {
   return { regex: new RegExp(src), kind, hasDateToken };
 };
 
-export const highestBatchIndexOnDate = ({ orders = [], code, dateStr, pattern, ignoreOrderId = "" }) => {
-  const { regex, kind, hasDateToken } = buildSequenceMatcher(pattern, { code, dateStr });
+export const highestBatchIndexOnDate = ({
+  orders = [],
+  code,
+  dateStr,
+  pattern,
+  ignoreOrderId = "",
+  anyCode = true,
+}) => {
+  const { regex, kind, hasDateToken } = buildSequenceMatcher(pattern, { code, dateStr, anyCode });
   if (!regex || !kind) return 0;
   let maxIndex = 0;
   (orders || []).forEach((o) => {
     if (!o || o.deleted || o.status === "Cancelled") return;
     if (ignoreOrderId && o.id === ignoreOrderId) return;
-    if (!hasDateToken && o.planned_start && localDateStr(o.planned_start) !== dateStr) return;
+    if (o.planned_start && localDateStr(o.planned_start) !== dateStr) {
+      if (!hasDateToken) return;
+    }
     const codes = Array.isArray(o.batch_codes) ? o.batch_codes : [];
+    let matchedOrder = false;
     codes.forEach((raw) => {
       const clean = String(raw || "").trim().toUpperCase();
       const match = regex.exec(clean);
       if (!match) return;
+      matchedOrder = true;
       const idx = kind === "letter" ? letterToIndex(match[1]) : Number(match[1]) || 0;
       if (idx > maxIndex) maxIndex = idx;
     });
+    // Fallback for same-day active orders whose codes don't match the current pattern:
+    // still extract any trailing letter suffix if it belongs to the same planned date.
+    if (!matchedOrder && anyCode && o.planned_start && localDateStr(o.planned_start) === dateStr && kind === "letter") {
+      codes.forEach((raw) => {
+        const trailing = String(raw || "").trim().toUpperCase().match(/\d([A-Z]{1,3})$/);
+        if (trailing) {
+          const idx = letterToIndex(trailing[1]);
+          if (idx > maxIndex) maxIndex = idx;
+        }
+      });
+    }
   });
   return maxIndex;
 };
@@ -306,21 +336,24 @@ export const buildBatchCodes = ({
   const batchTotal = Math.max(1, Math.round(num(count) || 1));
   const useUnique = forceUniquePerBatch || isUniqueBatchSuffixProduct(product);
 
-  // Normal products: ALL batches of the same product on the same day share the same batch number (suffix A).
-  if (!useUnique) {
-    return [applyBatchPattern(pattern, { code, dateStr, index: 1 })];
-  }
-
-  // Exception products (Rasto Carbonara / Mushroom / Traditional 200g, 220g, 350g):
-  // each batch gets its own sequential suffix (A, B, C...), continuing past any existing orders on the same date.
+  // Follow daily production sequence across all products scheduled on the same date:
+  // 1st product -> A, 2nd product -> B, 3rd -> C, 4th -> D, 5th -> E, etc.
   const startIndex = highestBatchIndexOnDate({
     orders: existingOrders,
     code,
     dateStr,
     pattern,
     ignoreOrderId,
+    anyCode: true,
   }) + 1;
 
+  // Normal products: all batches of this product order share its daily sequence suffix.
+  if (!useUnique) {
+    return [applyBatchPattern(pattern, { code, dateStr, index: startIndex })];
+  }
+
+  // Exception products (Rasto Carbonara / Mushroom / Traditional 200g, 220g, 350g):
+  // each batch gets its own sequential suffix continuing from the day's sequence.
   return Array.from({ length: batchTotal }, (_, i) =>
     applyBatchPattern(pattern, { code, dateStr, index: startIndex + i })
   );
