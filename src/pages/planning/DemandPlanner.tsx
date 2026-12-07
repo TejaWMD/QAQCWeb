@@ -8,16 +8,18 @@ import {
 import {
   buildBatchCodes,
   loadProductionSettings,
+  localDateStr,
   logProductionAudit,
   nextOrderNumber,
 } from '@/lib/production';
+import { todayStr } from '@/lib/warehouse';
 import { useAuth } from '@/lib/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from 'sonner';
-import { Factory, Sparkles, CheckCircle2, AlertTriangle, Plus } from 'lucide-react';
+import { Factory, Sparkles, CheckCircle2, AlertTriangle, Plus, Pencil } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { SearchableSelect } from '@/components/ui/searchable-select';
 
@@ -33,7 +35,7 @@ export default function DemandPlanner() {
   const [productsMap, setProductsMap] = useState<Map<string, any>>(new Map());
   const [machinesList, setMachinesList] = useState<any[]>([]);
   const [selectedQty, setSelectedQty] = useState<Record<string, number>>({});
-  const [productionDate, setProductionDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [productionDate, setProductionDate] = useState(() => todayStr());
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [forecastOpen, setForecastOpen] = useState(false);
@@ -50,36 +52,44 @@ export default function DemandPlanner() {
     setLoading(true);
     try {
       const [prodRes, invRes, wmsRes, planRes, machRes] = await Promise.all([
-        supabase.from('products').select('*').eq('deleted', false),
-        supabase.from('finished_goods_inventory').select('*').eq('deleted', false),
-        supabase.from('wms_stock_items').select('item_code, carton, quantity, pcs_per_carton').eq('deleted', false).neq('status', 'shipped'),
-        supabase.from('sales_planning').select('*').eq('deleted', false),
-        supabase.from('machines').select('*').eq('deleted', false),
+        supabase.from('products').select('*').neq('deleted', true),
+        supabase.from('finished_goods_inventory').select('*').neq('deleted', true),
+        supabase.from('wms_stock_items').select('item_code, carton, quantity, pcs_per_carton, status').neq('deleted', true),
+        supabase.from('sales_planning').select('*').neq('deleted', true).order('updated_at', { ascending: false }),
+        supabase.from('machines').select('*').neq('deleted', true).order('name', { ascending: true }),
       ]);
       const firstErr = [prodRes, invRes, wmsRes, planRes, machRes].find((r) => r.error)?.error;
       if (firstErr) {
         toast.error(`Failed to load planner data: ${firstErr.message}`);
       }
 
+      const activeProds = (prodRes.data || []).filter((p: any) => p.active !== false && p.status !== 'Inactive' && !p.hidden);
       const invByProd = new Map((invRes.data || []).map((i: any) => [i.product_id, i]));
-      const planByProd = new Map((planRes.data || []).map((p: any) => [p.product_id, p]));
-      setProductsMap(new Map((prodRes.data || []).map((p: any) => [p.id, p])));
+      const planByProd = new Map<string, any>();
+      (planRes.data || []).forEach((p: any) => {
+        if (p.product_id && !planByProd.has(p.product_id)) planByProd.set(p.product_id, p);
+      });
+      setProductsMap(new Map(activeProds.map((p: any) => [p.id, p])));
       setMachinesList(machRes.data || []);
 
-      // Live WMS finished-goods cartons summed by item_code
+      // Live WMS finished-goods cartons summed by item_code (tracks any SKU ever tracked in WMS so depleted SKUs read 0 instead of stale fallback)
+      const wmsTrackedCodes = new Set<string>();
       const wmsCartonsByCode = new Map<string, number>();
       (wmsRes.data || []).forEach((w: any) => {
         const code = String(w.item_code || '').trim().toUpperCase();
         if (!code) return;
+        wmsTrackedCodes.add(code);
+        if (w.status === 'shipped') return;
         const ctns = Number(w.carton) || (Number(w.pcs_per_carton) > 0 ? Math.floor((Number(w.quantity) || 0) / Number(w.pcs_per_carton)) : 0);
         wmsCartonsByCode.set(code, (wmsCartonsByCode.get(code) || 0) + ctns);
       });
 
-      const calculated = (prodRes.data || []).map((p: any) => {
+      const calculated = activeProds.map((p: any) => {
         const inv: any = invByProd.get(p.id);
         const plan: any = planByProd.get(p.id);
         const codeUpper = String(p.product_code || '').trim().toUpperCase();
-        const wmsCtns = wmsCartonsByCode.has(codeUpper) ? wmsCartonsByCode.get(codeUpper)! : null;
+        const isWmsTracked = wmsTrackedCodes.has(codeUpper);
+        const wmsCtns = isWmsTracked ? (wmsCartonsByCode.get(codeUpper) || 0) : null;
 
         const pcsPerCarton = Number(p.carton_size) || Number(p.pcs_per_carton) || 1;
         const netFilling = Number(p.net_filling_kg) || (Number(p.net_weight_kg) || 0.1) * pcsPerCarton;
@@ -87,13 +97,14 @@ export default function DemandPlanner() {
         const cookHr =
           Number(p.cooking_time_hr) ||
           (Number(p.cooking_time_min) ? Number(p.cooking_time_min) / 60 : 2);
+        const buf = Number(plan?.buffer_percentage) > 0 ? Number(plan.buffer_percentage) : 1;
 
         return calculateShortageAndPriority({
           productId: p.id,
           productCode: p.product_code || '',
           productName: p.product_name || '',
           brand: p.brand || '',
-          batchPrefix: p.batch_prefix || 'WMG',
+          batchPrefix: p.batch_prefix || '',
           pcsPerCarton,
           netFillingKgPerCarton: netFilling,
           batchOutputKg: batchOut,
@@ -101,6 +112,8 @@ export default function DemandPlanner() {
           currentStockCartons: wmsCtns !== null ? wmsCtns : Number(inv?.available_stock_cartons) || 0,
           reorderLevel: Number(plan?.reorder_level) || 0,
           forecastQty: Number(plan?.forecast_quantity) || 0,
+          bufferMultiplier: buf,
+          stockSource: isWmsTracked ? 'wms' : 'manual',
         });
       });
 
@@ -157,47 +170,63 @@ export default function DemandPlanner() {
       const [{ data: existingOrders, error: existingOrdersErr }, prodSettings] = await Promise.all([
         supabase
           .from('production_orders')
-          .select('order_number, batch_codes')
+          .select('id, order_number, batch_codes, planned_start, planned_end, machine, product_id, product_code, status, deleted')
           .order('created_at', { ascending: false })
           .limit(2000),
         loadProductionSettings(),
       ]);
       if (existingOrdersErr) throw new Error(existingOrdersErr.message);
 
-      const orderPool = [...(existingOrders || [])];
+      const orderPool: any[] = [...(existingOrders || [])];
       const priorityMap: Record<string, string> = {
         critical: 'Urgent',
         high: 'High',
         medium: 'Normal',
         low: 'Low',
       };
-      let cursorMs = new Date(`${productionDate}T08:00:00`).getTime();
-      if (Number.isNaN(cursorMs)) cursorMs = Date.now();
+      let baseStartMs = new Date(`${productionDate}T08:00:00`).getTime();
+      if (Number.isNaN(baseStartMs)) baseStartMs = Date.now();
+      const activeMachines = machinesList.filter((m) => m.status !== 'Under Maintenance' && m.status !== 'Inactive');
+      const fallbackMachine = activeMachines[0] || machinesList[0] || null;
+      const nextStartByTank = new Map<string, number>();
 
       const inserts = plannedOrders.ordered.map((item) => {
         const orderNo = nextOrderNumber(orderPool);
-        orderPool.push({ order_number: orderNo, batch_codes: [] });
-
         const prod = productsMap.get(item.row.productId);
-        const machineName = prod?.default_machine || machinesList[0]?.name || '';
+        const machineName = prod?.default_machine || fallbackMachine?.name || '';
         const machineRec = machinesList.find(
           (m) => String(m.name || '').trim().toLowerCase() === String(machineName).trim().toLowerCase()
         );
+        const tankKey = String(machineRec?.name || machineName || 'UNASSIGNED').trim().toLowerCase();
+        let startMs = nextStartByTank.get(tankKey) ?? baseStartMs;
+        // Avoid overlapping existing active orders on the same machine for this productionDate
+        for (const ex of orderPool) {
+          if (ex.deleted || ex.status === 'Cancelled') continue;
+          if (String(ex.machine || '').trim().toLowerCase() !== tankKey) continue;
+          if (localDateStr(ex.planned_start) !== productionDate) continue;
+          const exEnd = ex.planned_end ? new Date(ex.planned_end).getTime() : 0;
+          if (exEnd > startMs) startMs = exEnd;
+        }
         const runMins = Math.max(30, Math.round((item.run_time_hours || 1) * 60));
-        const startIso = new Date(cursorMs).toISOString();
-        const endIso = new Date(cursorMs + runMins * 60000).toISOString();
-        cursorMs += runMins * 60000;
+        const startIso = new Date(startMs).toISOString();
+        const endIso = new Date(startMs + runMins * 60000).toISOString();
+        nextStartByTank.set(tankKey, startMs + runMins * 60000);
         const batchCodes = buildBatchCodes({
           pattern: prodSettings.batch_pattern,
           code: item.row.batchPrefix || item.row.productCode,
           plannedStart: startIso,
           count: item.batches,
+          product: prod || {
+            product_code: item.row.productCode,
+            product_name: item.row.productName,
+          },
+          existingOrders: orderPool,
         });
         const batchCtns = item.row.netFillingKgPerCarton > 0
           ? Math.round(item.row.batchOutputKg / item.row.netFillingKgPerCarton)
           : item.cartons;
 
-        return {
+        const record = {
           order_number: orderNo,
           product_id: item.row.productId,
           product_code: item.row.productCode,
@@ -216,6 +245,8 @@ export default function DemandPlanner() {
           plan_changes: [],
           deleted: false,
         };
+        orderPool.push(record);
+        return record;
       });
 
       const { error } = await supabase.from('production_orders').insert(inserts);
@@ -244,7 +275,7 @@ export default function DemandPlanner() {
       product_id: row?.productId || '',
       forecast_quantity: row ? String(row.forecastQty || 0) : '',
       reorder_level: row ? String(row.reorderLevel || 0) : '',
-      buffer_percentage: '1.1',
+      buffer_percentage: row?.bufferMultiplier ? String(row.bufferMultiplier) : '1.1',
       available_stock_cartons: row ? String(row.currentStockCartons || 0) : '',
     });
     setForecastOpen(true);
@@ -266,7 +297,8 @@ export default function DemandPlanner() {
         .from('sales_planning')
         .select('id')
         .eq('product_id', targetRow.productId)
-        .eq('deleted', false)
+        .neq('deleted', true)
+        .order('updated_at', { ascending: false })
         .limit(1);
       const existingPlan = existingPlans?.[0] || null;
 
@@ -279,6 +311,7 @@ export default function DemandPlanner() {
         target_stock: Math.round(fQty * buf),
         monthly_sales: fQty,
         average_daily_sales: Number((fQty / 30).toFixed(2)),
+        updated_at: new Date().toISOString(),
         deleted: false,
       };
 
@@ -287,7 +320,7 @@ export default function DemandPlanner() {
         : await supabase.from('sales_planning').insert(planPayload);
       if (planErr) throw planErr;
 
-      if (forecastForm.available_stock_cartons !== '') {
+      if (forecastForm.available_stock_cartons !== '' && targetRow.stockSource !== 'wms') {
         const ctns = Math.max(0, Number(forecastForm.available_stock_cartons) || 0);
         const pcs = Math.round(ctns * (targetRow.pcsPerCarton || 1));
         const { error: invErr } = await supabase.from('finished_goods_inventory').upsert(
@@ -389,6 +422,7 @@ export default function DemandPlanner() {
                 <th className="text-right p-3">Shortage</th>
                 <th className="text-center p-3">Priority</th>
                 <th className="text-right p-3">Order Ctns</th>
+                <th className="text-right p-3 w-12" />
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -400,7 +434,14 @@ export default function DemandPlanner() {
                       {r.productCode} · {r.pcsPerCarton} pcs/ctn · {r.cookingTimeHours}h/batch
                     </div>
                   </td>
-                  <td className="p-3 text-right font-mono">{r.currentStockCartons}</td>
+                  <td className="p-3 text-right font-mono">
+                    {r.currentStockCartons}
+                    {r.stockSource === 'wms' && (
+                      <span className="ml-1 text-[10px] font-sans px-1 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        WMS
+                      </span>
+                    )}
+                  </td>
                   <td className="p-3 text-right font-mono">{r.reorderLevel}</td>
                   <td className="p-3 text-right font-mono">{r.forecastQty}</td>
                   <td className="p-3 text-right font-mono font-semibold text-rose-600">
@@ -432,11 +473,22 @@ export default function DemandPlanner() {
                       }}
                     />
                   </td>
+                  <td className="p-3 text-right">
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="h-8 w-8 text-slate-500 hover:text-[#0F294A]"
+                      title="Edit forecast & reorder"
+                      onClick={() => openForecastModal(r)}
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </Button>
+                  </td>
                 </tr>
               ))}
               {!loading && rows.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="p-8 text-center text-slate-500">
+                  <td colSpan={8} className="p-8 text-center text-slate-500">
                     No active products found. Import or add products in Product Master first.
                   </td>
                 </tr>
@@ -462,7 +514,7 @@ export default function DemandPlanner() {
                     product_id: v,
                     forecast_quantity: found ? String(found.forecastQty || 0) : '100',
                     reorder_level: found ? String(found.reorderLevel || 0) : '50',
-                    buffer_percentage: '1.1',
+                    buffer_percentage: found?.bufferMultiplier ? String(found.bufferMultiplier) : '1.1',
                     available_stock_cartons: found ? String(found.currentStockCartons || 0) : '',
                   });
                 }}
@@ -501,11 +553,14 @@ export default function DemandPlanner() {
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-600">Current Stock (Ctns)</label>
+                <label className="text-xs font-medium text-slate-600">
+                  Current Stock (Ctns){rows.find((r) => r.productId === forecastForm.product_id)?.stockSource === 'wms' ? ' (Live from WMS)' : ''}
+                </label>
                 <Input
                   type="number"
                   min="0"
                   placeholder="Optional"
+                  disabled={rows.find((r) => r.productId === forecastForm.product_id)?.stockSource === 'wms'}
                   value={forecastForm.available_stock_cartons}
                   onChange={(e) => setForecastForm({ ...forecastForm, available_stock_cartons: e.target.value })}
                 />

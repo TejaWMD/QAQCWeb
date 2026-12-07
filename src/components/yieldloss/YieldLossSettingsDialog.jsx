@@ -23,7 +23,6 @@ export default function YieldLossSettingsDialog({ open, onClose, settings, onSav
     setError("");
     setForm({
       ...settings,
-      waste_reasons_text: (settings?.waste_reasons || []).join("\n"),
       rework_reasons_text: (settings?.rework_reasons || []).join("\n"),
     });
   }, [open, settings]);
@@ -31,20 +30,16 @@ export default function YieldLossSettingsDialog({ open, onClose, settings, onSav
   const set = (key, value) => setForm((f) => ({ ...f, [key]: value }));
 
   const save = async () => {
-    const waste = linesToList(form.waste_reasons_text);
     const rework = linesToList(form.rework_reasons_text);
-    if (!waste.length) return setError("Keep at least one waste reason.");
     if (!rework.length) return setError("Keep at least one rework reason.");
     setSaving(true);
     setError("");
     try {
       await saveYieldSettings({
         settings: {
+          ...settings,
           ...form,
-          waste_reasons: waste,
           rework_reasons: rework,
-          yield_tolerance_pct: num(form.yield_tolerance_pct),
-          packaging_waste_threshold_pct: num(form.packaging_waste_threshold_pct),
           max_rework_pct: num(form.max_rework_pct),
         },
         user,
@@ -53,11 +48,11 @@ export default function YieldLossSettingsDialog({ open, onClose, settings, onSav
         user,
         action: "Updated",
         recordId: settings?.id || "yield_loss",
-        details: `Settings changed: yield tolerance ${num(form.yield_tolerance_pct)}%, waste threshold ${num(form.packaging_waste_threshold_pct)}%, max rework ${num(form.max_rework_pct)}%`,
-        oldValue: `${settings?.yield_tolerance_pct}% / ${settings?.packaging_waste_threshold_pct}% / ${settings?.max_rework_pct}%`,
-        newValue: `${num(form.yield_tolerance_pct)}% / ${num(form.packaging_waste_threshold_pct)}% / ${num(form.max_rework_pct)}%`,
+        details: `Rework Items Data settings updated: max rework ${num(form.max_rework_pct)}%, ${rework.length} rework reason(s)`,
+        oldValue: `${settings?.max_rework_pct}%`,
+        newValue: `${num(form.max_rework_pct)}%`,
       });
-      toast({ title: "Settings saved", description: "Tolerances and reason lists updated." });
+      toast({ title: "Settings saved", description: "Rework settings and reason list updated." });
       onSaved?.();
       onClose();
     } catch (e) {
@@ -71,34 +66,19 @@ export default function YieldLossSettingsDialog({ open, onClose, settings, onSav
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
       <DialogContent className={dialogClass}>
         <DialogHeader>
-          <DialogTitle className="text-[#0F294A]">Yield &amp; Loss Settings</DialogTitle>
+          <DialogTitle className="text-[#0F294A]">Rework Items Data Settings</DialogTitle>
         </DialogHeader>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <Field label="Yield tolerance %" hint="Shortfall allowed below standard">
-            <Input type="number" step="0.1" value={form?.yield_tolerance_pct ?? ""} onChange={(e) => set("yield_tolerance_pct", e.target.value)} className={inputClass} />
+        <div className="space-y-3">
+          <Field label="Max rework % per batch" hint="Flag rework lots exceeding this percentage of batch output">
+            <Input type="number" min="0" step="0.1" value={form?.max_rework_pct ?? ""} onChange={(e) => set("max_rework_pct", e.target.value)} className={inputClass} />
           </Field>
-          <Field label="Waste threshold %" hint="Flag above this">
-            <Input type="number" step="0.1" value={form?.packaging_waste_threshold_pct ?? ""} onChange={(e) => set("packaging_waste_threshold_pct", e.target.value)} className={inputClass} />
-          </Field>
-          <Field label="Max rework % per batch">
-            <Input type="number" step="0.1" value={form?.max_rework_pct ?? ""} onChange={(e) => set("max_rework_pct", e.target.value)} className={inputClass} />
-          </Field>
-        </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Field label="Waste reasons" hint="One per line">
-            <textarea
-              value={form?.waste_reasons_text || ""}
-              onChange={(e) => set("waste_reasons_text", e.target.value)}
-              className="w-full min-h-[140px] rounded-md border border-[#E2E8F0] bg-[#F6F8FC] text-[#0F294A] text-sm p-2"
-            />
-          </Field>
           <Field label="Rework reasons" hint="One per line">
             <textarea
               value={form?.rework_reasons_text || ""}
               onChange={(e) => set("rework_reasons_text", e.target.value)}
-              className="w-full min-h-[140px] rounded-md border border-[#E2E8F0] bg-[#F6F8FC] text-[#0F294A] text-sm p-2"
+              className="w-full min-h-[160px] rounded-md border border-[#E2E8F0] bg-[#F6F8FC] text-[#0F294A] text-sm p-2"
             />
           </Field>
         </div>

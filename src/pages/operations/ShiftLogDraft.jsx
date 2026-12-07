@@ -1,20 +1,32 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/components/ui/use-toast";
-import { Calendar, Plus, Trash2, Timer, Save, ClipboardList, AlertTriangle, Recycle, CheckCircle2, Gauge } from "lucide-react";
+import { Calendar, Plus, Trash2, Timer, Save, ClipboardList, AlertTriangle, Recycle, CheckCircle2, Gauge, ChevronsUpDown, Search, Users, X } from "lucide-react";
 import { productionLines, wasteComponents, productNames } from "@/lib/shiftLogConstants";
 import IncompleteDataAlert from "@/components/shiftlog/IncompleteDataAlert";
 import WastageGroupTable from "@/components/shiftlog/WastageGroupTable";
 import WastagePickerRow from "@/components/shiftlog/WastagePickerRow";
+import EmployeeListManager from "@/components/shiftlog/EmployeeListManager";
 import { pcsPerCarton } from "@/lib/packingConfig";
+import { todayStr } from "@/lib/warehouse";
 import { loadProductOptions } from "@/lib/masterOptions";
+import {
+  DEFAULT_EMPLOYEES,
+  calculateNationalityOt,
+  canManageEmployees,
+  loadEmployees,
+} from "@/lib/employeeList";
 
 const primaryContainers = ["bottle", "jar", "plastic", "pouch", "foil", "cup", "tub", "packet"];
 const closures = ["cap", "lid"];
@@ -54,11 +66,13 @@ const calcUpm = (start, end, actual) => {
 };
 
 export default function ShiftLogDraft({ onSavedTab } = {}) {
+  const { user } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
+  const canEditEmployees = canManageEmployees(user);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
-    shift_date: new Date().toISOString().split("T")[0],
+    shift_date: todayStr(),
     shift_type: "Morning",
     production_line: productionLines[0],
     task: "Carton Packing",
@@ -67,7 +81,7 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
     planned_cartons: "",
     pcs_per_carton: "",
     batch_number: "",
-    staff_count: 1,
+    staff_count: 0,
     break_duration: 1,
     hourly_ot_rate: 12,
     bottle_used: 0, bottle_waste: 0,
@@ -89,7 +103,11 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
     task_label_applied: false,
     task_carton_packed: false
   });
-  const [staffNames, setStaffNames] = useState([""]);
+  const [staffNames, setStaffNames] = useState([]);
+  const [employees, setEmployees] = useState(DEFAULT_EMPLOYEES);
+  const [staffPickerOpen, setStaffPickerOpen] = useState(false);
+  const [staffSearch, setStaffSearch] = useState("");
+  const [employeeDialogOpen, setEmployeeDialogOpen] = useState(false);
   const [timeRows, setTimeRows] = useState([{ start: "08:00", end: "17:00", actual_output: "", rejected_qty: "" }]);
   const [downtimeRows, setDowntimeRows] = useState([{ reason: "", start: "", end: "", remarks: "" }]);
   const [logRecords, setLogRecords] = useState([]);
@@ -99,13 +117,28 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
   const [opts, setOpts] = useState({ products: [] });
 
   useEffect(() => {
-    base44.entities.ShiftLog.filter({}, { sort: "-created_date", limit: 100 }).
-    then(({ items }) => setLogRecords(items)).
-    catch(() => {});
+    base44.entities.ShiftLog.filter({}, { sort: "-created_date", limit: 100 })
+      .then(({ items }) => setLogRecords(items))
+      .catch((err) => {
+        toast({
+          title: "Could not load recent shift logs",
+          description: err?.message || "Please refresh and try again.",
+          variant: "destructive",
+        });
+      });
     loadProductOptions()
       .then((products) => setOpts({ products }))
+      .catch((err) => {
+        toast({
+          title: "Could not load product options",
+          description: err?.message || "Dropdown options may be incomplete.",
+          variant: "destructive",
+        });
+      });
+    loadEmployees()
+      .then((list) => setEmployees(list))
       .catch(() => {});
-  }, []);
+  }, [toast]);
 
   const handleDeleteLog = async (record) => {
     try {
@@ -150,24 +183,31 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
   const totalUpm = grossHours > 0 ? totalActual / grossHours / 60 : 0;
   const breakHours = Number(form.break_duration) || 0;
   const netHours = Math.max(0, grossHours - breakHours);
-  const OT_START = 17 * 60;
-  const calcOtHours = (start, end) => {
-    if (!start || !end) return 0;
-    const [sh, sm] = start.split(":").map(Number);
-    const [eh, em] = end.split(":").map(Number);
-    const sMin = sh * 60 + sm;
-    const eMin = eh * 60 + em;
-    if (eMin === sMin) return 0;
-    if (eMin < sMin) {
-      const beforeMidnight = Math.max(0, 1440 - Math.max(sMin, OT_START));
-      return (beforeMidnight + eMin) / 60;
-    }
-    if (eMin <= OT_START) return 0;
-    return (eMin - Math.max(sMin, OT_START)) / 60;
-  };
-  const otHours = timeRows.reduce((s, r) => s + calcOtHours(r.start, r.end), 0);
-  const otManHours = otHours * (Number(form.staff_count) || 0);
-  const otSpend = otManHours * form.hourly_ot_rate;
+
+  const activeEmployees = useMemo(
+    () => (employees || []).filter((e) => e.active !== false),
+    [employees]
+  );
+  const filteredEmployees = useMemo(() => {
+    const q = staffSearch.trim().toLowerCase();
+    if (!q) return activeEmployees;
+    return activeEmployees.filter((e) => String(e.name || "").toLowerCase().includes(q));
+  }, [activeEmployees, staffSearch]);
+
+  const otSummary = useMemo(
+    () =>
+      calculateNationalityOt({
+        segments: timeRows,
+        staffNames,
+        staffCount: Number(form.staff_count) || 0,
+        employees,
+        hourlyRate: form.hourly_ot_rate,
+      }),
+    [timeRows, staffNames, form.staff_count, employees, form.hourly_ot_rate]
+  );
+  const otHours = otSummary.effectiveOtHoursPerStaff;
+  const otManHours = otSummary.totalOtManHours;
+  const otSpend = otSummary.otSpend;
   const latestEnd = timeRows.filter((r) => r.end).slice(-1)[0]?.end || "";
 
   const totalDowntime = downtimeRows.reduce((s, r) => s + calcMinutes(r.start, r.end), 0);
@@ -222,9 +262,27 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
     setClosure(newKey);
   };
 
-  const addName = () => setStaffNames((a) => [...a, ""]);
-  const removeName = (i) => setStaffNames((a) => a.filter((_, idx) => idx !== i));
-  const updateName = (i, v) => setStaffNames((a) => a.map((n, idx) => idx === i ? v : n));
+  const toggleStaffName = (empName) => {
+    setStaffNames((prev) => {
+      const exists = prev.some((n) => n.toLowerCase() === empName.toLowerCase());
+      const next = exists
+        ? prev.filter((n) => n.toLowerCase() !== empName.toLowerCase())
+        : [...prev, empName];
+      setForm((f) => ({ ...f, staff_count: next.length }));
+      return next;
+    });
+  };
+  const removeStaffName = (empName) => {
+    setStaffNames((prev) => {
+      const next = prev.filter((n) => n.toLowerCase() !== empName.toLowerCase());
+      setForm((f) => ({ ...f, staff_count: next.length }));
+      return next;
+    });
+  };
+  const employeeNationalityOf = (name) => {
+    const hit = employees.find((e) => String(e.name || "").toLowerCase() === String(name || "").toLowerCase());
+    return hit?.nationality === "I" ? "I" : "NI";
+  };
 
   const addTimeRow = () => setTimeRows((a) => [...a, { start: "", end: "", actual_output: "", rejected_qty: "" }]);
   const removeTimeRow = (i) => setTimeRows((a) => a.filter((_, idx) => idx !== i));
@@ -237,6 +295,7 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
   const handleSave = async () => {
     const cleanedNames = staffNames.map((n) => n.trim()).filter(Boolean);
     const errors = [];
+    if (!String(form.production_line || "").trim()) errors.push("Production Line");
     if (!form.product_name) errors.push("Product");
     if (!form.batch_number.trim()) errors.push("Lot # (Batch)");
     if (!form.staff_count || Number(form.staff_count) < 1) errors.push("Staff Count");
@@ -286,6 +345,7 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
         start_time: timeRows[0]?.start || "",
         end_time: latestEnd,
         _has_multi_segments: timeRows.length > 1,
+        _has_nationality_ot: true,
         break_duration: Number(form.break_duration) || 0,
         ot_duration_hours: Number(otHours.toFixed(2)) || 0,
         hourly_ot_rate: Number(form.hourly_ot_rate) || 0,
@@ -428,29 +488,133 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
               </Field>
             </div>
 
-            <Field label="Staff Names" required>
-              <div className="space-y-2">
-                {staffNames.map((name, i) =>
-                <div key={i} className="flex items-center gap-2">
-                    <div className="flex-1">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Label className="block text-xs font-medium text-slate-500">
+                  Staff Name <span className="text-red-500 ml-0.5">*</span>
+                  <span className="ml-2 font-normal text-[11px] text-slate-400">
+                    (Choose &amp; tick names · Indonesian: 8am–8pm, OT auto after 8pm)
+                  </span>
+                </Label>
+                {canEditEmployees && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setEmployeeDialogOpen(true)}
+                    className="h-7 text-xs text-[#0F294A] border-[#E2E8F0] hover:bg-slate-50"
+                  >
+                    <Users className="w-3.5 h-3.5 mr-1.5" /> Add / Edit Employee List
+                  </Button>
+                )}
+              </div>
+
+              <Popover open={staffPickerOpen} onOpenChange={setStaffPickerOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    role="combobox"
+                    aria-expanded={staffPickerOpen}
+                    className="w-full justify-between bg-white border-slate-200 font-normal text-slate-700 hover:bg-slate-50 h-auto min-h-10 py-2"
+                  >
+                    <span className="truncate text-left">
+                      {staffNames.length > 0
+                        ? `${staffNames.length} staff selected: ${staffNames.join(", ")}`
+                        : "Choose staff name (search & tick)..."}
+                    </span>
+                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] min-w-[300px] p-0 bg-white border border-slate-200 shadow-lg">
+                  <div className="p-2 border-b border-slate-100">
+                    <div className="relative">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                       <Input
-                        value={name}
-                        onChange={(e) => updateName(i, e.target.value)}
-                        placeholder={`Enter staff ${i + 1} name`}
+                        value={staffSearch}
+                        onChange={(e) => setStaffSearch(e.target.value)}
+                        placeholder="Search employee name..."
+                        className="pl-8 h-8 text-xs bg-white border-slate-200"
                       />
                     </div>
-                    {staffNames.length > 1 &&
-                  <Button variant="ghost" size="icon" onClick={() => removeName(i)} className="text-red-400 hover:text-red-600 shrink-0">
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
-                  }
                   </div>
-                )}
-                <Button variant="outline" size="sm" onClick={addName} className="text-sky-600 border-sky-200 hover:bg-sky-50">
-                  <Plus className="w-4 h-4 mr-1" /> Add name
-                </Button>
-              </div>
-            </Field>
+                  <div className="max-h-64 overflow-y-auto divide-y divide-slate-100 p-1">
+                    {filteredEmployees.length === 0 ? (
+                      <p className="py-4 text-center text-xs text-slate-400">No matching employee found.</p>
+                    ) : (
+                      filteredEmployees.map((emp) => {
+                        const checked = staffNames.some((n) => n.toLowerCase() === emp.name.toLowerCase());
+                        const isIndo = emp.nationality === "I";
+                        return (
+                          <label
+                            key={emp.id}
+                            className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-md cursor-pointer text-xs transition-colors ${
+                              checked ? "bg-sky-50" : "hover:bg-slate-50"
+                            }`}
+                          >
+                            <span className="flex items-center gap-2 min-w-0">
+                              <Checkbox
+                                checked={checked}
+                                onCheckedChange={() => toggleStaffName(emp.name)}
+                              />
+                              <span className="font-medium text-slate-800 truncate">{emp.name}</span>
+                            </span>
+                            <span
+                              className={`shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-full border ${
+                                isIndo
+                                  ? "bg-blue-50 text-[#1D4ED8] border-blue-200"
+                                  : "bg-slate-100 text-slate-600 border-slate-200"
+                              }`}
+                            >
+                              {isIndo ? "Indonesian · OT > 8pm" : "NI · OT > 5pm"}
+                            </span>
+                          </label>
+                        );
+                      })
+                    )}
+                  </div>
+                  <div className="px-2.5 py-1.5 border-t border-slate-100 bg-slate-50 flex items-center justify-between text-[11px] text-slate-500">
+                    <span>{staffNames.length} ticked</span>
+                    <button
+                      type="button"
+                      onClick={() => setStaffPickerOpen(false)}
+                      className="text-sky-700 font-semibold hover:underline"
+                    >
+                      Done
+                    </button>
+                  </div>
+                </PopoverContent>
+              </Popover>
+
+              {staffNames.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {staffNames.map((name) => {
+                    const isIndo = employeeNationalityOf(name) === "I";
+                    return (
+                      <Badge
+                        key={name}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium border ${
+                          isIndo
+                            ? "bg-blue-50 text-[#1D4ED8] border-blue-200 hover:bg-blue-50"
+                            : "bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-100"
+                        }`}
+                      >
+                        <span>{name}</span>
+                        <span className="text-[10px] opacity-75">({isIndo ? "IDN >8pm" : "NI >5pm"})</span>
+                        <button
+                          type="button"
+                          onClick={() => removeStaffName(name)}
+                          className="ml-0.5 rounded-full hover:bg-black/10 p-0.5"
+                          title={`Remove ${name}`}
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </Badge>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
 
             <div>
               <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Task Checklist <span className="text-red-500 normal-case">*</span></p>
@@ -566,8 +730,27 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
               <Field label="Overtime (auto)">
                 <div className="relative">
                   <Timer className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-amber-500" />
-                  <Input value={otHours > 0 ? `${otHours.toFixed(2)} hrs` : "0 hrs"} readOnly className={`pl-9 font-semibold ${otHours > 0 ? "text-amber-600 bg-amber-50" : "text-slate-500 bg-slate-50"}`} />
+                  <Input
+                    value={otManHours > 0 ? `${otManHours.toFixed(2)} man-hrs (${otHours.toFixed(2)}h avg/staff)` : "0 hrs"}
+                    readOnly
+                    className={`pl-9 font-semibold ${otManHours > 0 ? "text-amber-600 bg-amber-50" : "text-slate-500 bg-slate-50"}`}
+                  />
                 </div>
+                {(otSummary.indoCount > 0 || otSummary.nonIndoCount > 0) && (
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    {otSummary.indoCount > 0 && (
+                      <span className="text-[#1D4ED8] font-medium">
+                        {otSummary.indoCount} Indonesian (8am–8pm, OT &gt; 8pm: {otSummary.indoHoursPerWorker.toFixed(2)}h)
+                      </span>
+                    )}
+                    {otSummary.indoCount > 0 && otSummary.nonIndoCount > 0 && " · "}
+                    {otSummary.nonIndoCount > 0 && (
+                      <span>
+                        {otSummary.nonIndoCount} Non-Indonesian (OT &gt; 5pm: {otSummary.nonIndoHoursPerWorker.toFixed(2)}h)
+                      </span>
+                    )}
+                  </p>
+                )}
               </Field>
             </div>
           </div>
@@ -690,12 +873,25 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
         <div className="bg-slate-900 rounded-xl px-5 py-4 flex items-center gap-6 text-sm flex-wrap text-white">
           <span className="flex items-center gap-1"><CheckCircle2 className="w-4 h-4 text-sky-400" /> Achieve: <span className="font-bold text-sky-400">{achieveRate}%</span></span>
           <span className="flex items-center gap-1"><Recycle className="w-4 h-4 text-rose-400" /> Waste: <span className="font-bold text-rose-400">{totalWaste.toLocaleString()} pcs</span></span>
-          <span className="flex items-center gap-1"><Timer className="w-4 h-4 text-amber-400" /> OT: <span className="font-bold text-amber-400">{otHours.toFixed(2)} hrs</span></span>
+          <span className="flex items-center gap-1"><Timer className="w-4 h-4 text-amber-400" /> OT: <span className="font-bold text-amber-400">{otManHours.toFixed(2)} man-hrs</span></span>
           <span>OT Spend: <span className="font-bold text-orange-400">RM {otSpend.toFixed(2)}</span></span>
           <span className="flex items-center gap-1"><AlertTriangle className="w-4 h-4 text-amber-400" /> Downtime: <span className="font-bold text-amber-400">{totalDowntime} min</span></span>
           <span className="flex items-center gap-1"><Gauge className="w-4 h-4 text-violet-400" /> UPM: <span className="font-bold text-violet-400">{totalUpm.toFixed(2)}</span></span>
         </div>
       </div>
+
+      {/* Quick Employee List Manager Dialog (Packaging Supervisor / Manager / Admin) */}
+      <Dialog open={employeeDialogOpen} onOpenChange={setEmployeeDialogOpen}>
+        <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] max-w-4xl max-h-[90dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-[#0F294A]">Manage Employee Name List</DialogTitle>
+          </DialogHeader>
+          <EmployeeListManager
+            embedded
+            onChanged={(updatedList) => setEmployees(updatedList)}
+          />
+        </DialogContent>
+      </Dialog>
     </div>);
 
 }

@@ -55,11 +55,23 @@ export function coerceValue(field, raw) {
     if (/^\d{4}-\d{2}-\d{2}/.test(value)) return { value: value.slice(0, 10) };
     const dmy = value.match(/^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})$/); // DD/MM/YYYY (plant locale)
     if (dmy) {
-      const pad = (s) => s.padStart(2, "0");
-      return { value: `${dmy[3]}-${pad(dmy[2])}-${pad(dmy[1])}` };
+      const dd = Number(dmy[1]);
+      const mm = Number(dmy[2]);
+      const yyyy = Number(dmy[3]);
+      if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) {
+        const check = new Date(yyyy, mm - 1, dd);
+        if (check.getFullYear() === yyyy && check.getMonth() === mm - 1 && check.getDate() === dd) {
+          const pad = (n) => String(n).padStart(2, "0");
+          return { value: `${yyyy}-${pad(mm)}-${pad(dd)}` };
+        }
+      }
+      return { error: `"${value}" is not a valid date` };
     }
     const d = new Date(value);
-    if (!isNaN(d.getTime())) return { value: d.toISOString().slice(0, 10) };
+    if (!isNaN(d.getTime())) {
+      const pad = (n) => String(n).padStart(2, "0");
+      return { value: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` };
+    }
     return { error: `"${value}" is not a valid date` };
   }
 

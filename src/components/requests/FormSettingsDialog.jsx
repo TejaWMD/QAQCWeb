@@ -126,7 +126,7 @@ export default function FormSettingsDialog({ open, onOpenChange, config = DEFAUL
       setRequired(config.required || DEFAULT_REQUIRED);
       setEvidenceDowntime(config.evidence_required_downtime !== false);
       setEvidenceApprovals(config.evidence_required_approval_types || EVIDENCE_REQUIRED_APPROVAL_TYPES);
-      setMdLimit(config.purchase_md_limit || 500);
+      setMdLimit(config.purchase_md_limit ?? 500);
       setError("");
     }
   }, [open, config]);
@@ -165,7 +165,7 @@ export default function FormSettingsDialog({ open, onOpenChange, config = DEFAUL
         purchase_md_limit: Number(mdLimit) || 0,
         updated_by: user?.full_name || user?.email || "",
       };
-      const page = await base44.entities.FormConfig.filter({ key: CONFIG_KEY }, { limit: 1 });
+      const page = await base44.entities.FormConfig.filter({ key: CONFIG_KEY }, { limit: 1, throwOnError: true });
       if (page.items?.length) {
         await base44.entities.FormConfig.update(page.items[0].id, payload);
       } else {

@@ -1,4 +1,5 @@
 import { base44 } from "@/api/base44Client";
+import { todayStr } from "@/lib/warehouse";
 
 // Any item past its due date automatically becomes "Overdue" so it shows up on
 // the Attention Dashboard. Best-effort: entities the caller cannot read are skipped.
@@ -12,15 +13,16 @@ export const sweepOverdue = async (force = false) => {
   if (!force && now - lastSweepAt < SWEEP_COOLDOWN_MS) return;
   if (sweepInFlight) return sweepInFlight;
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayStr();
   sweepInFlight = Promise.all(
     SWEEP_ENTITIES.map(async (name) => {
       try {
+        const openStatuses = name === "Task" ? ["Open", "Pending", "In Progress"] : ["Open", "In Progress"];
         const page = await base44.entities[name].filter(
-          { status: { $in: ["Open", "In Progress"] }, due_date: { $lt: today } },
+          { status: { $in: openStatuses }, due_date: { $lt: today } },
           { limit: 200 }
         );
-        const ids = (page.items || []).map((r) => r.id);
+        const ids = (page.items || []).filter((r) => !r.deleted).map((r) => r.id);
         if (ids.length > 0) {
           await base44.entities[name].updateMany({ id: { $in: ids } }, { $set: { status: "Overdue" } });
         }

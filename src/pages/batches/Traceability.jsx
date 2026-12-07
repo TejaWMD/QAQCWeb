@@ -1,6 +1,6 @@
 import React, { useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { AlertTriangle, ArrowLeft, FlaskConical, ShieldAlert, Warehouse } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CheckCircle2, FlaskConical, ShieldAlert, Warehouse } from "lucide-react";
 import LabelPreview from "@/components/labels/LabelPreview";
 import BatchDowntimeList from "@/components/labels/BatchDowntimeList";
 import BatchLotLinks from "@/components/labels/BatchLotLinks";
@@ -17,10 +17,11 @@ export default function Traceability() {
   const [params] = useSearchParams();
   const batch = (params.get("batch") || "").trim();
   const lot = (params.get("lot") || "").trim();
-  const { loading, record, order, downtimes, lots, packaging, holds = [], defects = [], wmsStock = [], plDispatches = [], lotMatches, lotInfo } = useBatchTrace(batch, lot);
+  const { loading, record, order, downtimes, lots, packaging, holds = [], defects = [], positiveReleases = [], wmsStock = [], plDispatches = [], lotMatches, lotInfo } = useBatchTrace(batch, lot);
 
   const lotMissing = !!lot && !batch && lotMatches.length === 0 && lotInfo.receipts.length === 0 && lotInfo.movements.length === 0;
-  const missing = lot ? lotMissing : !record;
+  const hasAnyBatchEvidence = !!record || holds.length > 0 || defects.length > 0 || positiveReleases.length > 0 || wmsStock.length > 0 || plDispatches.length > 0;
+  const missing = lot ? lotMissing : !hasAnyBatchEvidence;
 
   useEffect(() => {
     if (loading || !missing) return undefined;
@@ -79,6 +80,7 @@ export default function Traceability() {
         <LotForwardTrace lot={lot} matches={lotMatches} lotInfo={lotInfo} />
       ) : (
         <>
+          {record ? (
           <div className="grid grid-cols-1 xl:grid-cols-[1.3fr_0.7fr] gap-4 items-start">
             <div className="space-y-4">
               <div className={`${panelClass} p-4 space-y-4`}>
@@ -147,7 +149,9 @@ export default function Traceability() {
                     layout={layoutOfRecord(record)}
                     data={{
                       productName: record.product_name,
+                      cartonDescription: record.carton_description || record.product_name,
                       productCode: record.product_code,
+                      cartonBarcode: record.carton_barcode || "",
                       batchNumber: record.batch_number,
                       productionDate: record.production_date,
                       expiryDate: record.expiry_date,
@@ -158,6 +162,38 @@ export default function Traceability() {
               <p className="text-[11px] text-[#64748B]">{record.label_layout_name || "Saved layout"}</p>
             </div>
           </div>
+          ) : (
+            <div className={`${panelClass} p-4 border-amber-200 bg-amber-50/40`}>
+              <p className="text-sm font-semibold text-[#0F294A]">Batch {batch} (no Label Generator record)</p>
+              <p className="text-xs text-[#64748B] mt-0.5">Showing linked QA, Positive Release, Warehouse, and Dispatch records below.</p>
+            </div>
+          )}
+
+          {positiveReleases.length > 0 && (
+            <div className={`${panelClass} p-4 space-y-2`}>
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                <h3 className="text-sm font-semibold text-[#0F294A]">Product Positive Release ({positiveReleases.length})</h3>
+              </div>
+              {positiveReleases.map((pr, idx) => {
+                const inControl = pr.parameter_control_status === "In Control" || pr.status === "Released";
+                return (
+                  <div key={pr.id || idx} className={`rounded-md border px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2 ${inControl ? "border-emerald-200 bg-emerald-50/50" : "border-rose-200 bg-rose-50/50"}`}>
+                    <div>
+                      <span className={`font-semibold ${inControl ? "text-emerald-700" : "text-rose-700"}`}>
+                        {pr.parameter_control_status || pr.status || "Checked"}
+                      </span>
+                      {pr.datasheet_check_status && <span className="text-[#64748B]"> · Datasheet: {pr.datasheet_check_status}</span>}
+                      {pr.remarks && <span className="text-[#0F294A]"> · {pr.remarks}</span>}
+                    </div>
+                    <span className="text-[#64748B]">
+                      {pr.released_by || pr.checked_by || "QA"} · {pr.checked_at ? fmtDateTime(pr.checked_at) : ""}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
           <BatchLotLinks lots={lots} packaging={packaging} />
 
@@ -241,7 +277,7 @@ export default function Traceability() {
             </div>
           )}
 
-          <ReworkTraceList batchNumber={record.batch_number} />
+          <ReworkTraceList batchNumber={record?.batch_number || batch} />
         </>
       )}
     </div>

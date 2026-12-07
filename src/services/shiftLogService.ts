@@ -1,4 +1,10 @@
 import { supabase } from '@/api/supabaseClient';
+import {
+  DEFAULT_EMPLOYEES,
+  calculateNationalityOt,
+  loadEmployees,
+  otWindowStartForCutoff,
+} from '@/lib/employeeList';
 
 const WASTE_FIELDS = [
   'bottle_waste',
@@ -81,6 +87,36 @@ function hasAnyWaste(s: Record<string, any>): boolean {
   return WASTE_FIELDS.some((f) => Number(s[f]) > 0);
 }
 
+const DATE_ONLY_KEYS = new Set(['shift_date', 'ot_date', 'date']);
+const DATE_EMPTY_RE = /(_date|_at|_datetime|_time|_start|_end|^date)$/;
+
+function localTodayIso(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function normalizeWrittenRow(row: any): any {
+  if (!row || typeof row !== 'object') return row;
+  const out = { ...row };
+  for (const col of DATE_ONLY_KEYS) {
+    if (typeof out[col] === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(out[col])) {
+      out[col] = out[col].slice(0, 10);
+    }
+  }
+  return out;
+}
+
+async function findSessionRows(table: string, sessionId: string): Promise<string[]> {
+  const { data, error } = await supabase
+    .from(table)
+    .select('id')
+    .eq('session_id', sessionId)
+    .order('created_at', { ascending: true });
+  if (error || !Array.isArray(data)) return [];
+  return data.map((r: any) => r.id).filter(Boolean);
+}
+
 async function resilientTableWrite(
   table: string,
   rawPayload: Record<string, any>,
@@ -93,14 +129,16 @@ async function resilientTableWrite(
   delete clean.updated_date;
   for (const k of Object.keys(clean)) {
     if (clean[k] === undefined) delete clean[k];
+    else if (clean[k] === '' && DATE_EMPTY_RE.test(k)) clean[k] = null;
   }
 
   let lastError: any = null;
+  let coercedTime = false;
   for (let attempt = 0; attempt < 15; attempt++) {
     const res = existingId
       ? await supabase.from(table).update(clean).eq('id', existingId).select().single()
       : await supabase.from(table).insert(clean).select().single();
-    if (!res.error) return res.data;
+    if (!res.error) return normalizeWrittenRow(res.data);
     lastError = res.error;
     const msg = res.error.message || '';
     const missingMatch = msg.match(/Could not find the '([^']+)' column/);
@@ -111,8 +149,9 @@ async function resilientTableWrite(
       clean = next;
       continue;
     }
-    if (/invalid input syntax for type timestamp/i.test(msg)) {
-      const dStr = baseDate || String(clean.shift_date || clean.ot_date || clean.date || new Date().toISOString()).slice(0, 10);
+    if (!coercedTime && /invalid input syntax for type timestamp/i.test(msg)) {
+      coercedTime = true;
+      const dStr = baseDate || String(clean.shift_date || clean.ot_date || clean.date || localTodayIso()).slice(0, 10);
       const next = { ...clean };
       if (typeof next.start_time === 'string' && /^\d{1,2}:\d{2}/.test(next.start_time)) {
         next.start_time = toTimestamp(dStr, next.start_time.slice(0, 5));
@@ -127,6 +166,17 @@ async function resilientTableWrite(
     break;
   }
   throw new Error(`[${table}] ${lastError?.message || 'Database write failed'}`);
+}
+
+async function writeNonBlockingLog(table: 'activity_logs' | 'audit_logs', payload: Record<string, any>) {
+  try {
+    const { error } = await supabase.from(table).insert(payload);
+    if (error) {
+      console.warn(`[${table}] Non-blocking insert failed:`, error.message);
+    }
+  } catch (err: any) {
+    console.warn(`[${table}] Non-blocking insert error:`, err?.message || err);
+  }
 }
 
 export async function recordShiftLog(args: {
@@ -147,21 +197,29 @@ export async function recordShiftLog(args: {
     existingSessionId = prevShift?.session_id;
   }
   const sessionId = existingSessionId || args.shiftLogId || `sess_${crypto.randomUUID()}`;
-  const calcOt = otHoursAfterFive(s.start_time, s.end_time);
+  const employees = await loadEmployees().catch(() => DEFAULT_EMPLOYEES);
+  const natOt = calculateNationalityOt({
+    start: s.start_time,
+    end: s.end_time,
+    staffNames: s.staff_names || s.staff_name,
+    staffCount: Number(s.staff_count) || 0,
+    employees,
+    hourlyRate: Number(s.hourly_ot_rate) || 12,
+  });
   const explicitOt =
     s.ot_duration_hours !== undefined && s.ot_duration_hours !== null
       ? Number(s.ot_duration_hours)
       : null;
   const otHours =
-    s._has_multi_segments && explicitOt !== null && Number.isFinite(explicitOt)
+    (s._has_multi_segments || s._has_nationality_ot) && explicitOt !== null && Number.isFinite(explicitOt)
       ? Number(explicitOt.toFixed(2))
-      : calcOt > 0
-      ? calcOt
-      : explicitOt !== null && Number.isFinite(explicitOt)
-      ? Number(explicitOt.toFixed(2))
-      : 0;
+      : natOt.effectiveOtHoursPerStaff;
 
-  const { _has_multi_segments: _ignoredFlag, ...cleanShiftInput } = s;
+  const {
+    _has_multi_segments: _ignoredFlag,
+    _has_nationality_ot: _ignoredNatFlag,
+    ...cleanShiftInput
+  } = s;
   const shiftPayload = {
     ...cleanShiftInput,
     session_id: sessionId,
@@ -197,48 +255,43 @@ export async function recordShiftLog(args: {
     updated_at: new Date().toISOString(),
   };
 
-  const { data: existingOp } = await supabase
-    .from('operation_logs')
-    .select('id')
-    .eq('session_id', sessionId)
-    .maybeSingle();
-
-  const opLog = await resilientTableWrite('operation_logs', opPayload, existingOp?.id, s.shift_date);
+  const existingOpIds = await findSessionRows('operation_logs', sessionId);
+  const opLog = await resilientTableWrite('operation_logs', opPayload, existingOpIds[0], s.shift_date);
+  if (existingOpIds.length > 1) {
+    const { error: cleanupOpErr } = await supabase.from('operation_logs').delete().in('id', existingOpIds.slice(1));
+    if (cleanupOpErr) console.warn('[recordShiftLog] Extra operation_logs cleanup failed:', cleanupOpErr.message);
+  }
 
   // 2. Mirror OTLog (only if otHours > 0)
   let otLog: any = null;
-  const { data: existingOt } = await supabase
-    .from('otlogs')
-    .select('id')
-    .eq('session_id', sessionId)
-    .maybeSingle();
+  const existingOtIds = await findSessionRows('otlogs', sessionId);
 
   if (otHours > 0) {
-    const winStart = otWindowStart(s.start_time);
+    const winStart = otWindowStartForCutoff(s.start_time, natOt.cutoffMinutes) || otWindowStart(s.start_time);
     const otPayload = {
       ...opPayload,
       operation_log_id: opLog.id,
       shift_type: s.shift_type || 'Morning',
       start_time: winStart || s.start_time || null,
       end_time: s.end_time || null,
-      // Overtime starts at 5 PM (or later) and ends with the shift so duration matches end minus start
+      // Overtime starts at 8 PM (Indonesian only) or 5 PM (standard/mixed)
       ot_start: toTimestamp(s.shift_date, winStart),
       ot_end: toTimestamp(s.shift_date, s.end_time, winStart),
       ot_duration_hours: otHours,
     };
-    otLog = await resilientTableWrite('otlogs', otPayload, existingOt?.id, s.shift_date);
-  } else if (existingOt?.id) {
-    const { error: delOtErr } = await supabase.from('otlogs').delete().eq('id', existingOt.id);
+    otLog = await resilientTableWrite('otlogs', otPayload, existingOtIds[0], s.shift_date);
+    if (existingOtIds.length > 1) {
+      const { error: cleanupOtErr } = await supabase.from('otlogs').delete().in('id', existingOtIds.slice(1));
+      if (cleanupOtErr) console.warn('[recordShiftLog] Extra otlogs cleanup failed:', cleanupOtErr.message);
+    }
+  } else if (existingOtIds.length > 0) {
+    const { error: delOtErr } = await supabase.from('otlogs').delete().eq('session_id', sessionId);
     if (delOtErr) throw new Error(`[otlogs] delete failed: ${delOtErr.message}`);
   }
 
   // 3. Mirror WastageLog (only if any waste > 0)
   let wastageLog: any = null;
-  const { data: existingWaste } = await supabase
-    .from('wastage_logs')
-    .select('id')
-    .eq('session_id', sessionId)
-    .maybeSingle();
+  const existingWasteIds = await findSessionRows('wastage_logs', sessionId);
 
   if (hasAnyWaste(s)) {
     const wastePayload: Record<string, any> = {
@@ -255,9 +308,13 @@ export async function recordShiftLog(args: {
     for (const f of WASTE_FIELDS) {
       wastePayload[f] = Number(s[f]) || 0;
     }
-    wastageLog = await resilientTableWrite('wastage_logs', wastePayload, existingWaste?.id, s.shift_date);
-  } else if (existingWaste?.id) {
-    const { error: delWasteErr } = await supabase.from('wastage_logs').delete().eq('id', existingWaste.id);
+    wastageLog = await resilientTableWrite('wastage_logs', wastePayload, existingWasteIds[0], s.shift_date);
+    if (existingWasteIds.length > 1) {
+      const { error: cleanupWasteErr } = await supabase.from('wastage_logs').delete().in('id', existingWasteIds.slice(1));
+      if (cleanupWasteErr) console.warn('[recordShiftLog] Extra wastage_logs cleanup failed:', cleanupWasteErr.message);
+    }
+  } else if (existingWasteIds.length > 0) {
+    const { error: delWasteErr } = await supabase.from('wastage_logs').delete().eq('session_id', sessionId);
     if (delWasteErr) throw new Error(`[wastage_logs] delete failed: ${delWasteErr.message}`);
   }
 
@@ -266,7 +323,7 @@ export async function recordShiftLog(args: {
   const actorName = args.actor?.full_name || args.actor?.email || 'System';
   const summaryDetails = `${s.production_line || 'Line'} — ${s.product_name || 'Product'} (${s.shift_date})`;
   await Promise.all([
-    Promise.resolve(supabase.from('activity_logs').insert({
+    writeNonBlockingLog('activity_logs', {
       event_time: nowIso,
       user_name: actorName,
       user_email: args.actor?.email || null,
@@ -276,8 +333,8 @@ export async function recordShiftLog(args: {
       record_id: shiftLog.id,
       session_id: sessionId,
       details: summaryDetails,
-    })).catch(() => {}),
-    Promise.resolve(supabase.from('audit_logs').insert({
+    }),
+    writeNonBlockingLog('audit_logs', {
       event_time: nowIso,
       event_stamp: nowIso.slice(0, 19).replace('T', ' '),
       user_name: actorName,
@@ -286,7 +343,7 @@ export async function recordShiftLog(args: {
       entity: 'ShiftLog',
       record_id: shiftLog.id,
       details: summaryDetails,
-    })).catch(() => {}),
+    }),
   ]);
 
   return {
@@ -345,37 +402,47 @@ export async function recordOperationLog(args: {
 
   const startHHMM = toHHMM(opLog.ot_start);
   const endHHMM = toHHMM(opLog.ot_end);
-  const otHours = otHoursAfterFive(startHHMM, endHHMM);
+  const employees = await loadEmployees().catch(() => DEFAULT_EMPLOYEES);
+  const natOt = calculateNationalityOt({
+    start: startHHMM,
+    end: endHHMM,
+    staffNames: opLog.staff_name,
+    staffCount: Number(opLog.staff_count) || 1,
+    employees,
+    hourlyRate: Number(opLog.hourly_ot_rate) || 12,
+  });
+  const otHours = natOt.effectiveOtHoursPerStaff;
 
   const syncWarnings: string[] = [];
 
   // Sync linked ShiftLog if one exists for this session_id
-  const { data: existingShift } = await supabase
-    .from('shift_logs')
-    .select('id')
-    .eq('session_id', sessionId)
-    .maybeSingle();
-  if (existingShift?.id) {
+  const existingShiftIds = await findSessionRows('shift_logs', sessionId);
+  if (existingShiftIds.length > 0) {
     await resilientTableWrite(
       'shift_logs',
       {
         shift_date: opLog.ot_date,
         production_line: opLog.production_line,
         product_name: opLog.product_name || opLog.product_sku || '',
+        product_type: opLog.product_type || '',
+        batch_number: opLog.batch_number || '',
         task: opLog.task || '',
         staff_count: Number(opLog.staff_count) || 1,
         staff_name: opLog.staff_name || '',
         start_time: startHHMM || undefined,
         end_time: endHHMM || undefined,
         hourly_ot_rate: Number(opLog.hourly_ot_rate) || 12,
+        planned_cartons: Number(opLog.planned_cartons) || 0,
+        pcs_per_carton: Number(opLog.pcs_per_carton) || 0,
         planned_qty: Number(opLog.planned_ot_qty) || 0,
         actual_output: Number(opLog.actual_good_output) || 0,
         rejected_qty: Number(opLog.rejected_wasted_qty) || 0,
         downtime_min: Number(opLog.downtime_min) || 0,
         ot_duration_hours: otHours,
+        record_batch: opLog.record_batch || 'current',
         updated_at: new Date().toISOString(),
       },
-      existingShift.id,
+      existingShiftIds[0],
       dayStr
     ).catch((err) => {
       console.error('[recordOperationLog] Failed to sync linked shift_logs:', err);
@@ -384,14 +451,10 @@ export async function recordOperationLog(args: {
   }
 
   // Sync OTLog from the OperationLog
-  const { data: existingOt } = await supabase
-    .from('otlogs')
-    .select('id')
-    .eq('session_id', sessionId)
-    .maybeSingle();
+  const existingOtIds = await findSessionRows('otlogs', sessionId);
 
   if (otHours > 0) {
-    const winStart = otWindowStart(startHHMM);
+    const winStart = otWindowStartForCutoff(startHHMM, natOt.cutoffMinutes) || otWindowStart(startHHMM);
     const otPayload = {
       ot_date: opLog.ot_date,
       operation_log_id: opLog.id,
@@ -417,42 +480,92 @@ export async function recordOperationLog(args: {
       record_batch: opLog.record_batch || 'current',
       updated_at: new Date().toISOString(),
     };
-    await resilientTableWrite('otlogs', otPayload, existingOt?.id, dayStr).catch((err) => {
-      console.error('[recordOperationLog] Failed to sync linked otlogs:', err);
-      syncWarnings.push(`otlogs: ${err?.message || 'sync failed'}`);
-    });
-  } else if (existingOt?.id) {
-    const { error: otDelErr } = await supabase.from('otlogs').delete().eq('id', existingOt.id);
+    await resilientTableWrite('otlogs', otPayload, existingOtIds[0], dayStr)
+      .then(async () => {
+        if (existingOtIds.length > 1) {
+          const { error: cleanupOtErr } = await supabase.from('otlogs').delete().in('id', existingOtIds.slice(1));
+          if (cleanupOtErr) console.warn('[recordOperationLog] Extra otlogs cleanup failed:', cleanupOtErr.message);
+        }
+      })
+      .catch((err) => {
+        console.error('[recordOperationLog] Failed to sync linked otlogs:', err);
+        syncWarnings.push(`otlogs: ${err?.message || 'sync failed'}`);
+      });
+  } else if (existingOtIds.length > 0) {
+    const { error: otDelErr } = await supabase.from('otlogs').delete().eq('session_id', sessionId);
     if (otDelErr) {
       console.error('[recordOperationLog] Failed to remove stale otlogs row:', otDelErr);
       syncWarnings.push(`otlogs delete: ${otDelErr.message}`);
     }
   }
 
-  // Sync linked WastageLog total_waste if one exists for this session_id
-  const { data: existingWaste } = await supabase
-    .from('wastage_logs')
-    .select('id')
-    .eq('session_id', sessionId)
-    .maybeSingle();
-  if (existingWaste?.id) {
-    await resilientTableWrite(
-      'wastage_logs',
-      {
-        date: opLog.ot_date,
-        production_line: opLog.production_line,
-        product_name: opLog.product_name || opLog.product_sku || '',
-        batch_number: opLog.batch_number || '',
-        total_waste: Number(opLog.rejected_wasted_qty) || 0,
-        updated_at: new Date().toISOString(),
-      },
-      existingWaste.id,
-      dayStr
-    ).catch((err) => {
-      console.error('[recordOperationLog] Failed to sync linked wastage_logs:', err);
-      syncWarnings.push(`wastage_logs: ${err?.message || 'sync failed'}`);
-    });
+  // Sync linked WastageLog symmetrically with recordShiftLog
+  const existingWasteIds = await findSessionRows('wastage_logs', sessionId);
+  const rejectedQty = Number(opLog.rejected_wasted_qty) || 0;
+  if (rejectedQty > 0 || existingWasteIds.length > 0) {
+    if (rejectedQty > 0 || existingShiftIds.length > 0) {
+      await resilientTableWrite(
+        'wastage_logs',
+        {
+          operation_log_id: opLog.id,
+          session_id: sessionId,
+          date: opLog.ot_date,
+          production_line: opLog.production_line,
+          product_name: opLog.product_name || opLog.product_sku || '',
+          product_type: opLog.product_type || '',
+          batch_number: opLog.batch_number || '',
+          total_waste: rejectedQty,
+          updated_at: new Date().toISOString(),
+        },
+        existingWasteIds[0],
+        dayStr
+      )
+        .then(async () => {
+          if (existingWasteIds.length > 1) {
+            const { error: cleanupWasteErr } = await supabase.from('wastage_logs').delete().in('id', existingWasteIds.slice(1));
+            if (cleanupWasteErr) console.warn('[recordOperationLog] Extra wastage_logs cleanup failed:', cleanupWasteErr.message);
+          }
+        })
+        .catch((err) => {
+          console.error('[recordOperationLog] Failed to sync linked wastage_logs:', err);
+          syncWarnings.push(`wastage_logs: ${err?.message || 'sync failed'}`);
+        });
+    } else if (existingWasteIds.length > 0) {
+      const { error: wasteDelErr } = await supabase.from('wastage_logs').delete().eq('session_id', sessionId);
+      if (wasteDelErr) {
+        console.error('[recordOperationLog] Failed to remove stale wastage_logs row:', wasteDelErr);
+        syncWarnings.push(`wastage_logs delete: ${wasteDelErr.message}`);
+      }
+    }
   }
+
+  // ActivityLog & AuditLog
+  const nowIso = new Date().toISOString();
+  const actorName = args.actor?.full_name || args.actor?.email || 'System';
+  const summaryDetails = `${opLog.production_line || 'Line'} — ${opLog.product_name || opLog.product_sku || 'Product'} (${dayStr})`;
+  await Promise.all([
+    writeNonBlockingLog('activity_logs', {
+      event_time: nowIso,
+      user_name: actorName,
+      user_email: args.actor?.email || null,
+      user_id: args.actor?.id || null,
+      module: 'Operation Record',
+      action_type: args.operationLogId ? 'Data Modified' : 'New Entry Created',
+      record_id: opLog.id,
+      session_id: sessionId,
+      details: summaryDetails,
+    }),
+    writeNonBlockingLog('audit_logs', {
+      event_time: nowIso,
+      event_stamp: nowIso.slice(0, 19).replace('T', ' '),
+      user_name: actorName,
+      module: 'Operation Record',
+      action: args.operationLogId ? 'Updated' : 'Created',
+      entity: 'OperationLog',
+      record_id: opLog.id,
+      details: summaryDetails,
+    }),
+  ]);
 
   return { operationLog: opLog, syncWarnings };
 }
@@ -484,19 +597,51 @@ export async function syncOvertimeFromOperationLogs(
   otSyncInFlight = (async (): Promise<boolean> => {
     let changed = false;
     try {
-      const [opRes, otRes] = await Promise.all([
-        supabase.from('operation_logs').select('*').order('created_at', { ascending: false }).limit(limit),
-        supabase.from('otlogs').select('*').order('created_at', { ascending: false }).limit(limit),
+      const [opRes, employees] = await Promise.all([
+        supabase.from('operation_logs').select('*').neq('deleted', true).order('created_at', { ascending: false }).limit(limit),
+        loadEmployees().catch(() => DEFAULT_EMPLOYEES),
       ]);
       const opRows = opRes.data || [];
-      const otRows = otRes.data || [];
       if (!opRows.length) return false;
 
-      const otBySession = new Map<string, any>();
-      const otByOpId = new Map<string, any>();
+      // Query matching otlogs by exact session_id and operation_log_id in chunks so large otlogs tables never miss existing rows and duplicate them
+      const sessionIds = [...new Set(opRows.map((op: any) => op.session_id).filter(Boolean))];
+      const opIds = [...new Set(opRows.map((op: any) => op.id).filter(Boolean))];
+      const otRows: any[] = [];
+      const seenOtIds = new Set<string>();
+      const CHUNK = 100;
+      for (let i = 0; i < sessionIds.length; i += CHUNK) {
+        const { data } = await supabase.from('otlogs').select('*').in('session_id', sessionIds.slice(i, i + CHUNK));
+        for (const r of data || []) {
+          if (r?.id && !seenOtIds.has(r.id)) {
+            seenOtIds.add(r.id);
+            otRows.push(r);
+          }
+        }
+      }
+      for (let i = 0; i < opIds.length; i += CHUNK) {
+        const { data } = await supabase.from('otlogs').select('*').in('operation_log_id', opIds.slice(i, i + CHUNK));
+        for (const r of data || []) {
+          if (r?.id && !seenOtIds.has(r.id)) {
+            seenOtIds.add(r.id);
+            otRows.push(r);
+          }
+        }
+      }
+
+      const otBySession = new Map<string, any[]>();
+      const otByOpId = new Map<string, any[]>();
       for (const ot of otRows) {
-        if (ot.session_id) otBySession.set(ot.session_id, ot);
-        if (ot.operation_log_id) otByOpId.set(ot.operation_log_id, ot);
+        if (ot.session_id) {
+          const list = otBySession.get(ot.session_id) || [];
+          list.push(ot);
+          otBySession.set(ot.session_id, list);
+        }
+        if (ot.operation_log_id) {
+          const list = otByOpId.get(ot.operation_log_id) || [];
+          list.push(ot);
+          otByOpId.set(ot.operation_log_id, list);
+        }
       }
 
       const tasks: Array<() => Promise<void>> = [];
@@ -504,7 +649,27 @@ export async function syncOvertimeFromOperationLogs(
       for (const op of opRows) {
         const dayStr = String(op.ot_date || '').slice(0, 10);
         if (!dayStr) continue;
-        const linkedOt = (op.session_id && otBySession.get(op.session_id)) || otByOpId.get(op.id);
+        const matchedOts = [
+          ...((op.session_id && otBySession.get(op.session_id)) || []),
+          ...(otByOpId.get(op.id) || []),
+        ];
+        const uniqueMatched: any[] = [];
+        const matchedSeen = new Set<string>();
+        for (const m of matchedOts) {
+          if (m?.id && !matchedSeen.has(m.id)) {
+            matchedSeen.add(m.id);
+            uniqueMatched.push(m);
+          }
+        }
+        const linkedOt = uniqueMatched[0];
+        const duplicateOts = uniqueMatched.slice(1);
+        if (duplicateOts.length > 0) {
+          const dupIds = duplicateOts.map((d) => d.id);
+          tasks.push(async () => {
+            const { error: dupDelErr } = await supabase.from('otlogs').delete().in('id', dupIds);
+            if (!dupDelErr) changed = true;
+          });
+        }
 
         let startHHMM = toHHMM(op.ot_start);
         let endHHMM = toHHMM(op.ot_end);
@@ -532,9 +697,17 @@ export async function syncOvertimeFromOperationLogs(
           }
         }
 
-        const calcOt = otHoursAfterFive(startHHMM, endHHMM);
+        const natOt = calculateNationalityOt({
+          start: startHHMM,
+          end: endHHMM,
+          staffNames: op.staff_name,
+          staffCount: Number(op.staff_count) || 1,
+          employees,
+          hourlyRate: Number(op.hourly_ot_rate) || 12,
+        });
+        const calcOt = natOt.effectiveOtHoursPerStaff;
         if (calcOt <= 0) {
-          // Clean up stale OTLog if OperationLog was edited to have zero overtime
+          // Clean up stale OTLog if OperationLog has zero overtime under nationality rules
           if (linkedOt?.id && Number(linkedOt.ot_duration_hours || 0) > 0) {
             tasks.push(async () => {
               const { error: delErr } = await supabase.from('otlogs').delete().eq('id', linkedOt.id);
@@ -544,7 +717,7 @@ export async function syncOvertimeFromOperationLogs(
           continue;
         }
 
-        const winStart = otWindowStart(startHHMM) || startHHMM;
+        const winStart = otWindowStartForCutoff(startHHMM, natOt.cutoffMinutes) || otWindowStart(startHHMM) || startHHMM;
         const sessionId = op.session_id || `sess_${op.id}`;
         const expectedStartIso = toTimestamp(dayStr, winStart);
         const expectedEndIso = toTimestamp(dayStr, endHHMM, winStart);
@@ -605,7 +778,8 @@ export async function syncOvertimeFromOperationLogs(
         await Promise.all(tasks.slice(i, i + BATCH_SIZE).map((fn) => fn()));
       }
       return changed;
-    } catch {
+    } catch (err: any) {
+      console.warn('[syncOvertimeFromOperationLogs] Sync failed:', err?.message || err);
       return false;
     } finally {
       otLastSyncAt = Date.now();
@@ -666,6 +840,12 @@ export async function deleteShiftSession(args: {
       supabase.from('operation_logs').delete().eq('session_id', sessionId),
       supabase.from('otlogs').delete().eq('session_id', sessionId),
       supabase.from('wastage_logs').delete().eq('session_id', sessionId),
+      ...(args.operationLogId
+        ? [
+            supabase.from('otlogs').delete().eq('operation_log_id', args.operationLogId),
+            supabase.from('wastage_logs').delete().eq('operation_log_id', args.operationLogId),
+          ]
+        : []),
       ...(shiftIdsToClean.length
         ? [supabase.from('packaging_wastes').delete().in('shift_log_id', shiftIdsToClean)]
         : []),
@@ -675,12 +855,22 @@ export async function deleteShiftSession(args: {
       console.error('[deleteShiftSession] Linked cleanup errors:', cleanupErrors);
       throw new Error(`Failed to clean up linked records: ${cleanupErrors.map((e) => e!.message).join('; ')}`);
     }
+  } else if (args.operationLogId) {
+    const cleanupResults = await Promise.all([
+      supabase.from('otlogs').delete().eq('operation_log_id', args.operationLogId),
+      supabase.from('wastage_logs').delete().eq('operation_log_id', args.operationLogId),
+    ]);
+    const cleanupErrors = cleanupResults.map((r) => r.error).filter(Boolean);
+    if (cleanupErrors.length > 0) {
+      console.error('[deleteShiftSession] Linked op cleanup errors:', cleanupErrors);
+      throw new Error(`Failed to clean up linked records: ${cleanupErrors.map((e) => e!.message).join('; ')}`);
+    }
   }
 
   const nowIso = new Date().toISOString();
   const actorName = args.actor?.full_name || args.actor?.email || 'System';
   await Promise.all([
-    Promise.resolve(supabase.from('activity_logs').insert({
+    writeNonBlockingLog('activity_logs', {
       event_time: nowIso,
       user_name: actorName,
       user_email: args.actor?.email || null,
@@ -690,8 +880,8 @@ export async function deleteShiftSession(args: {
       record_id: args.shiftLogId || args.operationLogId || null,
       session_id: sessionId,
       details,
-    })).catch(() => {}),
-    Promise.resolve(supabase.from('audit_logs').insert({
+    }),
+    writeNonBlockingLog('audit_logs', {
       event_time: nowIso,
       event_stamp: nowIso.slice(0, 19).replace('T', ' '),
       user_name: actorName,
@@ -700,7 +890,7 @@ export async function deleteShiftSession(args: {
       entity: 'ShiftLog',
       record_id: args.shiftLogId || args.operationLogId || null,
       details,
-    })).catch(() => {}),
+    }),
   ]);
 
   return { deleted: true };

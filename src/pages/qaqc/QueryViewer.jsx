@@ -114,13 +114,20 @@ export default function QueryViewer() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [relationFilter, setRelationFilter] = useState("all");
-  const [selectedQuery, setSelectedQuery] = useState(null);
+  const [selectedQueryId, setSelectedQueryId] = useState(null);
+  const mountedRef = React.useRef(true);
+
+  const selectedQuery = useMemo(
+    () => (selectedQueryId ? queries.find((q) => q.queryId === selectedQueryId) || null : null),
+    [queries, selectedQueryId]
+  );
 
   const loadQueries = useCallback(async (isManual = false) => {
     if (isManual) setRefreshing(true);
     else setLoading(true);
 
     const result = await fetchMutthaQueries();
+    if (!mountedRef.current) return;
     if (result.error) {
       setErrorState({
         message: result.error,
@@ -137,9 +144,11 @@ export default function QueryViewer() {
   }, []);
 
   useEffect(() => {
+    mountedRef.current = true;
     loadQueries(false);
     const unsubscribe = subscribeToMutthaQueries(() => loadQueries(true));
     return () => {
+      mountedRef.current = false;
       if (typeof unsubscribe === "function") unsubscribe();
     };
   }, [loadQueries]);
@@ -405,7 +414,7 @@ export default function QueryViewer() {
                     )}
                     <button
                       type="button"
-                      onClick={() => setSelectedQuery(q)}
+                      onClick={() => setSelectedQueryId(q.queryId)}
                       className="font-medium text-[#60a5fa] hover:text-[#93c5fd] hover:underline"
                     >
                       Details
@@ -459,7 +468,7 @@ export default function QueryViewer() {
       {/* Full Details Dialog */}
       <Dialog
         open={Boolean(selectedQuery)}
-        onOpenChange={(open) => !open && setSelectedQuery(null)}
+        onOpenChange={(open) => !open && setSelectedQueryId(null)}
       >
         <DialogContent className="max-w-2xl bg-[#0e131d] border-[#1e2740] text-white max-h-[90dvh] overflow-y-auto">
           {selectedQuery && (

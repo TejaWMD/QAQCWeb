@@ -7,8 +7,8 @@ import { eventStamp, todayStr } from "@/lib/warehouse";
 import { num } from "@/lib/planning";
 
 export const PRODUCTION_SETTINGS_KEY = "production";
-export const BATCH_PATTERN_DEFAULT = "{CODE}{DDMMYYYY}{LETTER}";
-export const BATCH_PATTERN_TOKENS = ["{CODE}", "{DDMMYYYY}", "{YYMMDD}", "{LETTER}", "{SEQ}"];
+export const BATCH_PATTERN_DEFAULT = "{CODE}{DDMMYY}{LETTER}";
+export const BATCH_PATTERN_TOKENS = ["{CODE}", "{DDMMYY}", "{DDMMYYYY}", "{YYMMDD}", "{LETTER}", "{SEQ}"];
 export const DEFAULT_CPH = 300;
 export const ORDER_STATUSES = ["Planned", "In Progress", "Completed", "Cancelled"];
 export const PRIORITIES = ["Critical", "High", "Medium", "Normal", "Low", "Urgent"];
@@ -54,17 +54,20 @@ export const saveProductionSettings = async ({ settings, user }) => {
     updated_by: actingUserName(user),
   };
   if (settings.id) return base44.entities.ProductionSettings.update(settings.id, payload);
+  const existingPage = await base44.entities.ProductionSettings.filter({ key: PRODUCTION_SETTINGS_KEY }, { limit: 1, throwOnError: true });
+  const existingId = (existingPage.items || [])[0]?.id;
+  if (existingId) return base44.entities.ProductionSettings.update(existingId, payload);
   return base44.entities.ProductionSettings.create(payload);
 };
 
-export const loadOrders = async () => {
-  const rows = await base44.entities.ProductionOrder.list("-created_date", 1000).catch(() => []);
+export const loadOrders = async ({ includeDeleted = false } = {}) => {
+  const rows = await base44.entities.ProductionOrder.list({ sort: "-created_date", limit: 1000, includeDeleted }).catch(() => []);
   return Array.isArray(rows) ? rows : [];
 };
 
 export const loadReceipts = async () => {
   const rows = await base44.entities.GoodsReceipt.list("-created_date", 500).catch(() => []);
-  return Array.isArray(rows) ? rows : [];
+  return (Array.isArray(rows) ? rows : []).filter((r) => !r.deleted);
 };
 
 export const liveOrders = (orders = []) => orders.filter((o) => !o.deleted);
@@ -157,9 +160,54 @@ export const letterFor = (index) => {
   return out;
 };
 
+export const letterToIndex = (letters = "") => {
+  const clean = String(letters || "").trim().toUpperCase();
+  if (!/^[A-Z]+$/.test(clean)) return 0;
+  let value = 0;
+  for (let i = 0; i < clean.length; i += 1) {
+    value = value * 26 + (clean.charCodeAt(i) - 64);
+  }
+  return value;
+};
+
+// Exception products where each batch gets its own sequential alphabet suffix (A, B, C...):
+// Rasto Carbonara, Rasto Mushroom, and Rasto Traditional in 200gm, 220gm, or 350gm.
+// All normal products share the same batch suffix (A) for every batch of the same product on the same day.
+const UNIQUE_BATCH_CODE_RE = /^RSP[CMT](200|220|350)/i;
+const UNIQUE_BATCH_SIZE_RE = /(?:^|[^0-9])(200|220|350)\s*(?:gm|g|gram|grams)(?:\b|x\s*\d|[^a-z]|$)/i;
+
+export const isUniqueBatchSuffixProduct = (product) => {
+  if (!product) return false;
+  const code = String(product.product_code || product.item_code || "").trim();
+  if (UNIQUE_BATCH_CODE_RE.test(code)) return true;
+
+  const text = [
+    product.product_name,
+    product.display_name,
+    product.recipe_name,
+    product.brand,
+    product.unit_weight,
+    product.pack_size,
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toUpperCase();
+
+  const isRastoExceptionFlavor =
+    text.includes("RASTO") &&
+    (text.includes("CARBONARA") || text.includes("MUSHROOM") || text.includes("TRADITIONAL"));
+
+  if (!isRastoExceptionFlavor) return false;
+  return UNIQUE_BATCH_SIZE_RE.test(text);
+};
+
 const ddmmyyyy = (dateStr) => {
   const [y, m, d] = (dateStr || todayStr()).split("-");
   return `${d}${m}${y}`;
+};
+const ddmmyy = (dateStr) => {
+  const [y, m, d] = (dateStr || todayStr()).split("-");
+  return `${d}${m}${y.slice(2)}`;
 };
 const yymmdd = (dateStr) => {
   const [y, m, d] = (dateStr || todayStr()).split("-");
@@ -170,6 +218,7 @@ export const applyBatchPattern = (pattern, { code, dateStr, index }) => {
   const parts = {
     "{CODE}": String(code || "PROD").toUpperCase().replace(/\s+/g, ""),
     "{DDMMYYYY}": ddmmyyyy(dateStr),
+    "{DDMMYY}": ddmmyy(dateStr),
     "{YYMMDD}": yymmdd(dateStr),
     "{LETTER}": letterFor(index),
     "{SEQ}": pad2(index),
@@ -179,10 +228,101 @@ export const applyBatchPattern = (pattern, { code, dateStr, index }) => {
   return out.replace(/[^A-Za-z0-9-]/g, "").toUpperCase();
 };
 
-export const buildBatchCodes = ({ code, plannedStart, count, pattern }) => {
+const escapeRegex = (s) => String(s || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const buildSequenceMatcher = (pattern, { code, dateStr }) => {
+  const rawPattern = pattern || BATCH_PATTERN_DEFAULT;
+  const codeVal = String(code || "PROD").toUpperCase().replace(/[^A-Za-z0-9-]/g, "");
+  const hasLetter = rawPattern.includes("{LETTER}");
+  const hasSeq = rawPattern.includes("{SEQ}");
+  const hasDateToken = rawPattern.includes("{DDMMYYYY}") || rawPattern.includes("{DDMMYY}") || rawPattern.includes("{YYMMDD}");
+  if (!hasLetter && !hasSeq) return { regex: null, kind: null, hasDateToken };
+
+  const tokenRe = /\{CODE\}|\{DDMMYYYY\}|\{YYMMDD\}|\{LETTER\}|\{SEQ\}/g;
+  let src = "^";
+  let lastIdx = 0;
+  let kind = null;
+  let m;
+  while ((m = tokenRe.exec(rawPattern)) !== null) {
+    const literal = rawPattern.slice(lastIdx, m.index).replace(/[^A-Za-z0-9-]/g, "").toUpperCase();
+    src += escapeRegex(literal);
+    const tok = m[0];
+    if (tok === "{CODE}") src += escapeRegex(codeVal);
+    else if (tok === "{DDMMYYYY}") src += escapeRegex(ddmmyyyy(dateStr));
+    else if (tok === "{YYMMDD}") src += escapeRegex(yymmdd(dateStr));
+    else if (tok === "{LETTER}") {
+      if (!kind) {
+        kind = "letter";
+        src += "([A-Z]+)";
+      } else {
+        src += "[A-Z]+";
+      }
+    } else if (tok === "{SEQ}") {
+      if (!kind) {
+        kind = "seq";
+        src += "(\\d+)";
+      } else {
+        src += "\\d+";
+      }
+    }
+    lastIdx = tokenRe.lastIndex;
+  }
+  const tail = rawPattern.slice(lastIdx).replace(/[^A-Za-z0-9-]/g, "").toUpperCase();
+  src += `${escapeRegex(tail)}$`;
+  return { regex: new RegExp(src), kind, hasDateToken };
+};
+
+export const highestBatchIndexOnDate = ({ orders = [], code, dateStr, pattern, ignoreOrderId = "" }) => {
+  const { regex, kind, hasDateToken } = buildSequenceMatcher(pattern, { code, dateStr });
+  if (!regex || !kind) return 0;
+  let maxIndex = 0;
+  (orders || []).forEach((o) => {
+    if (!o || o.deleted || o.status === "Cancelled") return;
+    if (ignoreOrderId && o.id === ignoreOrderId) return;
+    if (!hasDateToken && o.planned_start && localDateStr(o.planned_start) !== dateStr) return;
+    const codes = Array.isArray(o.batch_codes) ? o.batch_codes : [];
+    codes.forEach((raw) => {
+      const clean = String(raw || "").trim().toUpperCase();
+      const match = regex.exec(clean);
+      if (!match) return;
+      const idx = kind === "letter" ? letterToIndex(match[1]) : Number(match[1]) || 0;
+      if (idx > maxIndex) maxIndex = idx;
+    });
+  });
+  return maxIndex;
+};
+
+export const buildBatchCodes = ({
+  code,
+  plannedStart,
+  count,
+  pattern,
+  product = null,
+  existingOrders = [],
+  ignoreOrderId = "",
+  forceUniquePerBatch = false,
+}) => {
   const dateStr = localDateStr(plannedStart) || todayStr();
-  return Array.from({ length: Math.max(1, Math.round(num(count) || 1)) }, (_, i) =>
-    applyBatchPattern(pattern, { code, dateStr, index: i + 1 })
+  const batchTotal = Math.max(1, Math.round(num(count) || 1));
+  const useUnique = forceUniquePerBatch || isUniqueBatchSuffixProduct(product);
+
+  // Normal products: ALL batches of the same product on the same day share the same batch number (suffix A).
+  if (!useUnique) {
+    return [applyBatchPattern(pattern, { code, dateStr, index: 1 })];
+  }
+
+  // Exception products (Rasto Carbonara / Mushroom / Traditional 200g, 220g, 350g):
+  // each batch gets its own sequential suffix (A, B, C...), continuing past any existing orders on the same date.
+  const startIndex = highestBatchIndexOnDate({
+    orders: existingOrders,
+    code,
+    dateStr,
+    pattern,
+    ignoreOrderId,
+  }) + 1;
+
+  return Array.from({ length: batchTotal }, (_, i) =>
+    applyBatchPattern(pattern, { code, dateStr, index: startIndex + i })
   );
 };
 

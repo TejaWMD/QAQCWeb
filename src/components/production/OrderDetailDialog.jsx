@@ -8,8 +8,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { AlertTriangle, Loader2, Play, CheckCircle2, Trash2, Ban, Pencil, Save } from "lucide-react";
 import { actingUserName } from "@/lib/permissions";
 import {
-  PRIORITIES, ORDER_STATUSES, batchCount, buildRisks, canDeleteOrders, canPlanOrders, canRunOrders,
-  fmtDateTime, fmtDuration, fmtQty, fmtRange, fmtTime, logProductionAudit,
+  PRIORITIES, ORDER_STATUSES, batchCount, buildBatchCodes, buildRisks, canDeleteOrders, canPlanOrders, canRunOrders,
+  fmtDateTime, fmtDuration, fmtQty, fmtRange, fmtTime, logProductionAudit, runMinutes,
 } from "@/lib/production";
 import { fmtDay } from "@/lib/labels";
 import { inputClass, selectClass, primaryButton, subtleButton, labelClass } from "@/components/planning/styles";
@@ -43,7 +43,7 @@ const RiskList = ({ title, rows, emptyText }) => (
 
 // Full order view: details, batch numbers, planned vs actual, stock risk and the
 // Start / Finish / Cancel / Delete actions.
-export default function OrderDetailDialog({ order, products = [], packagingItems = [], receipts = [], user, onClose, onChanged }) {
+export default function OrderDetailDialog({ order, products = [], orders = [], settings = null, packagingItems = [], receipts = [], user, onClose, onChanged }) {
   const { toast } = useToast();
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -65,28 +65,57 @@ export default function OrderDetailDialog({ order, products = [], packagingItems
     setEditing(true);
   };
 
+  const product = products.find((p) => p.id === order?.product_id) || null;
+
   const saveEdit = async () => {
     const qty = Number(editForm.quantity_cartons);
     if (!(qty > 0)) {
       toast({ title: "Invalid cartons", description: "Cartons must be greater than zero.", variant: "destructive" });
       return;
     }
+    const nowIso = new Date().toISOString();
     const nextBatches = product ? (batchCount(product, qty) || 1) : (order.batches || 1);
+    const patch = {
+      quantity_cartons: qty,
+      batches: nextBatches,
+      priority: editForm.priority,
+      due_date: editForm.due_date || null,
+      status: editForm.status,
+    };
+    if (order.planned_start && qty !== Number(order.quantity_cartons)) {
+      const mins = runMinutes(qty, order.capacity_cph || product?.capacity_cph || 0);
+      if (mins > 0) {
+        patch.planned_end = new Date(new Date(order.planned_start).getTime() + mins * 60000).toISOString();
+      }
+    }
+    if (editForm.status === "In Progress" && !order.actual_start) {
+      patch.actual_start = nowIso;
+    }
+    if (editForm.status === "Completed") {
+      patch.actual_start = order.actual_start || nowIso;
+      patch.actual_end = order.actual_end || nowIso;
+      if (!Number(order.produced_cartons)) patch.produced_cartons = qty;
+    }
+    if (nextBatches !== (order.batches || 1)) {
+      const targetProd = product || { product_code: order.product_code, product_name: order.product_name };
+      patch.batch_codes = buildBatchCodes({
+        code: targetProd.batch_prefix || order.product_code,
+        plannedStart: order.planned_start,
+        count: nextBatches,
+        pattern: settings?.batch_pattern,
+        product: targetProd,
+        existingOrders: orders,
+        ignoreOrderId: order.id,
+      });
+    }
     await run(
-      {
-        quantity_cartons: qty,
-        batches: nextBatches,
-        priority: editForm.priority,
-        due_date: editForm.due_date || null,
-        status: editForm.status,
-      },
+      patch,
       "Updated",
       `${order.order_number} updated (${fmtQty(qty)} cartons · ${editForm.priority})`
     );
     setEditing(false);
   };
 
-  const product = products.find((p) => p.id === order?.product_id) || null;
   const risks = buildRisks({ order, product, packagingItems, receipts });
   const plannedMins = order?.planned_end
     ? Math.round((new Date(order.planned_end).getTime() - new Date(order.planned_start).getTime()) / 60000)
@@ -119,7 +148,12 @@ export default function OrderDetailDialog({ order, products = [], packagingItems
   const finish = () => {
     const now = new Date().toISOString();
     return run(
-      { status: "Completed", actual_start: order.actual_start || now, actual_end: now },
+      {
+        status: "Completed",
+        actual_start: order.actual_start || now,
+        actual_end: now,
+        produced_cartons: Number(order.produced_cartons) > 0 ? Number(order.produced_cartons) : Number(order.quantity_cartons) || 0,
+      },
       "Completed",
       `${order.order_number} finished on ${order.machine}`
     );
@@ -222,10 +256,17 @@ export default function OrderDetailDialog({ order, products = [], packagingItems
 
         {(order.batch_codes || []).length > 0 && (
           <div>
-            <p className={labelClass}>Batch numbers</p>
+            <p className={labelClass}>
+              Batch numbers
+              {order.batches > 1 && order.batch_codes.length === 1 && (
+                <span className="ml-1.5 font-normal normal-case tracking-normal text-[#64748B]">
+                  (shared across all {order.batches} batches)
+                </span>
+              )}
+            </p>
             <div className="flex flex-wrap gap-1.5 mt-1">
               {order.batch_codes.map((c) => (
-                <span key={c} className="text-xs px-1.5 py-0.5 rounded bg-[#EBF3FF] text-[#1D4ED8] border border-[#BFD7FF]">{c}</span>
+                <span key={c} className="text-xs px-1.5 py-0.5 rounded bg-[#EBF3FF] text-[#1D4ED8] border border-[#BFD7FF] font-mono">{c}</span>
               ))}
             </div>
           </div>

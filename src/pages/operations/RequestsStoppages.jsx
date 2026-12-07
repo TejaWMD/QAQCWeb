@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
-import { actingUserName, isAdminUser } from "@/lib/permissions";
+import { actingUserName, isEffectiveAdmin } from "@/lib/permissions";
+import { eventStamp } from "@/lib/warehouse";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
@@ -39,12 +40,8 @@ import {
   loadFormConfig,
 } from "@/lib/requestConstants";
 
-const eventStamp = () => {
-  const d = new Date();
-  return `${d.toISOString().slice(0, 10)} ${d.toTimeString().slice(0, 8)}`;
-};
-
 const ALL_STATUSES = [...new Set([...DOWNTIME_STATUSES, ...ITEM_STATUSES, ...APPROVAL_STATUSES])];
+const POSITIVE_ALERT_STATUSES = new Set(["Approved", "Resolved", "Completed", "Fulfilled", "Under Review"]);
 
 // One page for all three request types: Downtime / Stoppage records stay in
 // their own entity (no data lost), Item / Material and Approval requests live
@@ -69,8 +66,8 @@ export default function RequestsStoppages() {
     if (!silent) setLoading(true);
     try {
       const [down, req] = await Promise.all([
-        base44.entities.Downtime.list("-created_date", 200),
-        base44.entities.Request.list("-created_date", 200),
+        base44.entities.Downtime.list("-created_date", 500),
+        base44.entities.Request.list("-created_date", 500),
       ]);
       setDowntime(Array.isArray(down) ? down : down?.items || []);
       setRequests(Array.isArray(req) ? req : req?.items || []);
@@ -123,7 +120,7 @@ export default function RequestsStoppages() {
       }
     };
 
-    const intervalId = window.setInterval(refreshIfVisible, 10000);
+    const intervalId = window.setInterval(refreshIfVisible, 30000);
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", refreshIfVisible);
     if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
@@ -202,12 +199,23 @@ export default function RequestsStoppages() {
       toast.error(`Only the assigned owner (${ownersLabel}) can update the status of this record.`);
       return;
     }
+    const entity = row._type === DOWNTIME_TYPE ? "Downtime" : "Request";
+    const isDecision = ["Approved", "Rejected", "Returned for more info"].includes(status);
+    if (entity === "Request" && isDecision) {
+      if (row.requester_id && user?.id && row.requester_id === user.id && !isEffectiveAdmin(user)) {
+        toast.error("You cannot decide your own request.");
+        return;
+      }
+      if (status === "Rejected" || status === "Returned for more info") {
+        setDeciding(row);
+        toast.info(`Please enter a comment to mark this request as "${status}".`);
+        return;
+      }
+    }
     try {
       const prev = row.status || "";
-      const entity = row._type === DOWNTIME_TYPE ? "Downtime" : "Request";
       const deciderName = user?.full_name || user?.name || user?.email || actingUserName(user);
-      const isDecision = status === "Approved" || status === "Rejected";
-      const patch = isDecision && entity === "Request"
+      const patch = (status === "Approved" || status === "Rejected") && entity === "Request"
         ? {
             status,
             decided_by: deciderName,
@@ -277,7 +285,7 @@ export default function RequestsStoppages() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-[#0F294A] text-lg font-semibold">Requests &amp; Stoppages</h2>
         <div className="flex flex-wrap items-center gap-2">
-          {isAdminUser(user) && downtime.some((d) => d.is_demo) && (
+          {isEffectiveAdmin(user) && downtime.some((d) => d.is_demo) && (
             <Button
               variant="outline"
               disabled={purgingDemo}
@@ -287,7 +295,7 @@ export default function RequestsStoppages() {
               <Trash2 className="w-4 h-4 mr-1.5" /> Clear Demo
             </Button>
           )}
-          {isAdminUser(user) && (
+          {isEffectiveAdmin(user) && (
             <Button
               variant="outline"
               onClick={() => setSettingsOpen(true)}
@@ -307,7 +315,7 @@ export default function RequestsStoppages() {
       {unreadAlerts.length > 0 && (
         <div className="space-y-2">
           {unreadAlerts.slice(0, 5).map((alert) => {
-            const approved = alert.status === "Approved";
+            const approved = POSITIVE_ALERT_STATUSES.has(alert.status);
             return (
               <div
                 key={alert.id}
@@ -331,8 +339,12 @@ export default function RequestsStoppages() {
                 <button
                   type="button"
                   onClick={async () => {
-                    await markNotificationRead(alert.id, user);
-                    setUnreadAlerts((prev) => prev.filter((a) => a.id !== alert.id));
+                    try {
+                      await markNotificationRead(alert.id, user);
+                      setUnreadAlerts((prev) => prev.filter((a) => a.id !== alert.id));
+                    } catch (err) {
+                      toast.error(err?.message || "Failed to dismiss notification.");
+                    }
                   }}
                   title="Dismiss notification"
                   className="p-1 rounded hover:bg-white/10 shrink-0"

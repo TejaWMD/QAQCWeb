@@ -14,7 +14,7 @@ export const todayStr = (d = new Date()) => {
 
 export const eventStamp = (d = new Date()) => {
   const pad = (n) => String(n).padStart(2, "0");
-  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 };
 
 // Admins and Warehouse Supervisors can edit any entry at any time.
@@ -43,11 +43,11 @@ export const downloadCsv = (filename, columns, rows) => {
   rows.forEach((row) => {
     lines.push(columns.map((c) => esc(typeof c.value === "function" ? c.value(row) : row[c.key])).join(","));
   });
-  const blob = new Blob([lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+  const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;
   link.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 };

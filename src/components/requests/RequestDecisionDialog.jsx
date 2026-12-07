@@ -108,8 +108,8 @@ export default function RequestDecisionDialog({ open, onOpenChange, request, use
           decidedByEmail: user?.email || "",
           comment: comment.trim(),
           requesterId: request.requester_id || "",
-          requesterName: request.requester_name || "",
-          requesterEmail: request.requester_email || "",
+          requesterName: request.requester_name || request.created_by || "",
+          requesterEmail: request.requester_email || (String(request.created_by || "").includes("@") ? request.created_by : ""),
           owners: rowOwnerTeams(request),
         });
         toast.success(

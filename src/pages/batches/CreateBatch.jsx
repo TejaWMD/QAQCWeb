@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
@@ -11,10 +11,13 @@ import ProductPicker from "@/components/labels/ProductPicker";
 import LabelPrintSheet from "@/components/labels/LabelPrintSheet";
 import LabelSettingsDialog from "@/components/labels/LabelSettingsDialog";
 import LockedLabelCard from "@/components/labels/LockedLabelCard";
-import BatchRecords from "@/pages/batches/BatchRecords";
+const BatchRecords = lazy(() => import("@/pages/batches/BatchRecords"));
 import { loadProducts, num } from "@/lib/planning";
-import { isPapadamProduct, labelBlock } from "@/lib/productMaster";
-import { actingUserName, isAdminUser } from "@/lib/permissions";
+import { cleanBarcode, isPapadamProduct, labelBlock, productDisplayName as formatProductDisplayName } from "@/lib/productMaster";
+import { loadOrders } from "@/lib/production";
+import { recordBatchOnOrder } from "@/lib/batchTrace";
+import { SearchableSelect } from "@/components/ui/searchable-select";
+import { actingUserName, isEffectiveAdmin } from "@/lib/permissions";
 import {
   DEFAULT_LAYOUTS,
   LOCKED_PRINT_TEMPLATE,
@@ -43,15 +46,18 @@ export default function CreateBatch() {
   const { toast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = searchParams.get("tab") === "records" ? "records" : "generate";
-  const admin = isAdminUser(user);
+  const admin = isEffectiveAdmin(user);
 
   const [products, setProducts] = useState([]);
   const [records, setRecords] = useState([]);
+  const [orders, setOrders] = useState([]);
   const [recordsVersion, setRecordsVersion] = useState(0);
   const [settings, setSettings] = useState(EMPTY_SETTINGS);
   const [loading, setLoading] = useState(true);
 
   const [productId, setProductId] = useState("");
+  const [orderId, setOrderId] = useState("");
+  const [machineName, setMachineName] = useState("");
   const [alphabetSuffix, setAlphabetSuffix] = useState("");
   const [productionDate, setProductionDate] = useState("");
   const [manualBatch, setManualBatch] = useState("");
@@ -68,17 +74,28 @@ export default function CreateBatch() {
   const [savedPrintView, setSavedPrintView] = useState(null);
 
   const reload = useCallback(async () => {
-    const [productRows, recordRows, labelSettings] = await Promise.all([
-      loadProducts(),
-      loadBatchRecords(),
-      loadLabelSettings(),
-    ]);
-    setProducts(productRows.filter((p) => p.active !== false && !p.hidden));
-    setRecords(recordRows);
-    setSettings(labelSettings);
-    setLayoutId((prev) => prev || labelSettings.default_layout_id || "qr13_l");
-    setLoading(false);
-  }, []);
+    try {
+      const [productRows, recordRows, labelSettings, orderRows] = await Promise.all([
+        loadProducts(),
+        loadBatchRecords(),
+        loadLabelSettings(),
+        loadOrders(),
+      ]);
+      setProducts(productRows.filter((p) => p.active !== false && !p.hidden));
+      setRecords(recordRows);
+      setOrders((orderRows || []).filter((o) => !o.deleted && o.status !== "Cancelled"));
+      setSettings(labelSettings);
+      setLayoutId((prev) => prev || labelSettings.default_layout_id || "qr13_l");
+    } catch (e) {
+      toast({
+        title: "Could not load batch data",
+        description: e?.message || "Please refresh and try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, [toast]);
 
   useEffect(() => {
     reload();
@@ -93,14 +110,47 @@ export default function CreateBatch() {
   };
 
   const product = products.find((p) => p.id === productId) || null;
+  const selectedOrder = orders.find((o) => o.id === orderId) || null;
+  const matchingOrders = useMemo(() => {
+    if (!product) return orders;
+    return orders.filter(
+      (o) =>
+        o.product_id === product.id ||
+        (o.product_code && product.product_code && String(o.product_code).toUpperCase() === String(product.product_code).toUpperCase())
+    );
+  }, [orders, product]);
   const isPapadam = useMemo(() => isPapadamProduct(product), [product]);
 
   const selectProduct = (next) => {
     setProductId(next?.id || "");
+    setOrderId("");
+    setMachineName(next?.default_machine || "");
     setManualBatch("");
     setAlphabetSuffix("");
     if (next?.default_label_layout) {
       setLayoutId(next.default_label_layout);
+    }
+  };
+
+  const selectOrder = (nextOrderId) => {
+    setOrderId(nextOrderId || "");
+    const ord = orders.find((o) => o.id === nextOrderId);
+    if (!ord) return;
+    if (ord.product_id && ord.product_id !== productId) {
+      const prod = products.find((p) => p.id === ord.product_id);
+      if (prod) {
+        setProductId(prod.id);
+        if (prod.default_label_layout) setLayoutId(prod.default_label_layout);
+      }
+    }
+    if (ord.machine) setMachineName(ord.machine);
+    if (!quantity && ord.quantity_cartons) setQuantity(String(ord.quantity_cartons));
+    if (!productionDate && ord.planned_start) {
+      const d = new Date(ord.planned_start);
+      if (!Number.isNaN(d.getTime())) {
+        const pad = (n) => String(n).padStart(2, "0");
+        setProductionDate(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`);
+      }
     }
   };
 
@@ -156,8 +206,9 @@ export default function CreateBatch() {
       : baseLayout;
 
   const pcsPerCarton = num(product?.carton_size) || num(product?.pcs_per_carton) || 24;
-  const cartonBarcode = String(product?.carton_barcode || product?.barcode || "").replace(/^\*+/, "").trim();
-  const productDisplayName = String(product?.display_name || product?.recipe_name || product?.product_name || "").trim();
+  // Barcode on labels must strictly use the product's Carton Barcode (never SKU barcode or batch number).
+  const cartonBarcode = cleanBarcode(product?.carton_barcode || product?.carton_skus?.[0]?.barcode || "");
+  const productDisplayName = formatProductDisplayName(product);
   const cartonDescription = String(
     product?.carton_skus?.[0]?.description || product?.product_name_original || product?.product_name || ""
   ).trim();
@@ -178,6 +229,13 @@ export default function CreateBatch() {
     if (!product) return toast({ title: "Pick a product", variant: "destructive" });
     const blocked = labelBlock(product);
     if (blocked) return toast({ title: "Product blocked", description: blocked, variant: "destructive" });
+    if (!cartonBarcode) {
+      return toast({
+        title: "Carton barcode required",
+        description: "Set the Carton Barcode for this product in Product Master before generating batch labels.",
+        variant: "destructive",
+      });
+    }
     if (!productionDate) return toast({ title: "Production date required", variant: "destructive" });
     if (isPapadam) {
       if (!batch) return toast({ title: "Batch number required", variant: "destructive" });
@@ -192,10 +250,14 @@ export default function CreateBatch() {
     setSaving(true);
     try {
       const count = Math.max(1, Math.round(num(copies) || 1));
+      const resolvedMachine = (machineName || selectedOrder?.machine || product.default_machine || "").trim();
       const payload = {
         product_id: product.id,
         product_code: product.product_code || "",
         product_name: product.product_name || "",
+        order_id: selectedOrder?.id || null,
+        order_number: selectedOrder?.order_number || null,
+        machine: resolvedMachine || null,
         batch_number: batch,
         production_date: productionDate,
         expiry_date: expiryDate,
@@ -205,10 +267,10 @@ export default function CreateBatch() {
         expiry_override_by: overrideOpen ? actingUserName(user) : "",
         quantity_cartons: num(quantity),
         pcs_per_carton: pcsPerCarton,
-        carton_barcode: cartonBarcode || batch,
+        carton_barcode: cartonBarcode,
         carton_description: cartonDescription,
         qr_payload: batchQrPayload({
-          cartonBarcode: cartonBarcode || batch,
+          cartonBarcode,
           productName: productDisplayName,
           cartonDescription,
           productCode: product.product_code || "",
@@ -230,11 +292,20 @@ export default function CreateBatch() {
         reprints: [],
       };
       const created = await base44.entities.BatchRecord.create(payload);
+      if (selectedOrder) {
+        await recordBatchOnOrder({
+          order: selectedOrder,
+          batchNumber: batch,
+          cartons: num(quantity),
+          recordId: created?.id || "",
+          user,
+        }).catch(() => {});
+      }
       await logLabelAudit({
         user,
         action: "Created",
         recordId: created?.id || "",
-        details: `Batch ${batch} for ${product.product_name} · ${count} label(s)`,
+        details: `Batch ${batch} for ${product.product_name}${selectedOrder ? ` (${selectedOrder.order_number})` : ""} · ${count} label(s)`,
       });
       setRecords((list) => [created || payload, ...list]);
       setRecordsVersion((v) => v + 1);
@@ -242,7 +313,7 @@ export default function CreateBatch() {
       const printData = {
         ...labelData,
         batchNumber: batch,
-        cartonBarcode: cartonBarcode || batch,
+        cartonBarcode,
         pcsPerCarton,
       };
       setSavedPrintView({ layout, copies: count, data: printData });
@@ -251,6 +322,7 @@ export default function CreateBatch() {
       setProductionDate("");
       setManualBatch("");
       setQuantity("");
+      setOrderId("");
       setOverrideOpen(false);
       setOverrideDate("");
       setOverrideReason("");
@@ -264,6 +336,20 @@ export default function CreateBatch() {
   const renderLockedPageImage = async () => {
     const el = document.getElementById("saved-label-card");
     if (!el) return null;
+    // Wait for QR & barcode images to finish loading before rasterizing so PDF/Print never outputs blank codes
+    const imgs = Array.from(el.querySelectorAll("img"));
+    await Promise.all(
+      imgs.map(
+        (img) =>
+          img.complete && img.naturalWidth > 0
+            ? Promise.resolve()
+            : new Promise((resolve) => {
+                const timer = setTimeout(resolve, 4000);
+                img.addEventListener("load", () => { clearTimeout(timer); resolve(); }, { once: true });
+                img.addEventListener("error", () => { clearTimeout(timer); resolve(); }, { once: true });
+              })
+      )
+    );
     const { default: html2canvas } = await import("html2canvas");
     const labelCanvas = await html2canvas(el, {
       scale: 4,
@@ -405,7 +491,15 @@ export default function CreateBatch() {
                 <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3 grid grid-cols-2 gap-2 text-xs">
                   <div className="flex items-center gap-1.5 text-[#64748B]">
                     <Barcode className="w-3.5 h-3.5 shrink-0" />
-                    <span className="font-mono font-semibold text-[#0F294A] truncate">{cartonBarcode || "—"}</span>
+                    {cartonBarcode ? (
+                      <span className="font-mono font-semibold text-[#0F294A] truncate" title="Carton Barcode">
+                        {cartonBarcode}
+                      </span>
+                    ) : (
+                      <span className="font-semibold text-rose-600 truncate">
+                        Carton barcode missing
+                      </span>
+                    )}
                   </div>
                   <div className="flex items-center gap-1.5 text-[#64748B]">
                     <Box className="w-3.5 h-3.5 shrink-0" />
@@ -419,6 +513,12 @@ export default function CreateBatch() {
                   <div className="text-[#64748B]">
                     Prefix: <span className="font-mono font-semibold text-[#0F294A]">{isPapadam ? "Manual" : batchPrefix || "—"}</span>
                   </div>
+                  {!cartonBarcode && (
+                    <div className="col-span-2 text-[11px] text-rose-600 flex items-center gap-1 pt-0.5">
+                      <AlertTriangle className="w-3 h-3 shrink-0" />
+                      Set Carton Barcode in Product Master before generating labels.
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -504,6 +604,33 @@ export default function CreateBatch() {
                 </div>
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-[#0F294A]">Production Order (Optional)</label>
+                  <SearchableSelect
+                    value={orderId}
+                    onValueChange={selectOrder}
+                    options={matchingOrders.map((o) => ({
+                      value: o.id,
+                      label: `${o.order_number} · ${o.product_code || o.product_name}`,
+                      sublabel: [o.machine, o.status, o.quantity_cartons ? `${o.quantity_cartons} ctns` : ""].filter(Boolean).join(" · "),
+                    }))}
+                    placeholder="Link to order..."
+                    searchPlaceholder="Search order..."
+                    clearable
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-[#0F294A]">Machine / Line</label>
+                  <Input
+                    value={machineName}
+                    onChange={(e) => setMachineName(e.target.value)}
+                    placeholder={product?.default_machine || "e.g. CK2"}
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-[#0F294A]">Quantity (Cartons)</label>
                 <Input
@@ -562,19 +689,25 @@ export default function CreateBatch() {
                         className="w-16 h-16 shrink-0"
                       />
                     </div>
-                    {(cartonBarcode || batchNumber) && (
+                    {cartonBarcode ? (
                       <div className="pt-1 border-t border-slate-100 text-center">
                         <img
-                          src={barcodeImageUrl(cartonBarcode || batchNumber)}
+                          src={barcodeImageUrl(cartonBarcode)}
                           alt="Carton Barcode Preview"
                           crossOrigin="anonymous"
                           className="w-full h-9 object-contain"
                         />
                         <p className="text-[10px] font-mono tracking-wider mt-0.5" style={{ color: "#334155" }}>
-                          {cartonBarcode || batchNumber}
+                          {cartonBarcode}
                         </p>
                       </div>
-                    )}
+                    ) : product ? (
+                      <div className="pt-1 border-t border-slate-100 text-center">
+                        <p className="text-[10px] font-medium" style={{ color: "#b91c1c" }}>
+                          Carton barcode not set in Product Master
+                        </p>
+                      </div>
+                    ) : null}
                   </div>
                 </div>
               </div>
@@ -651,7 +784,9 @@ export default function CreateBatch() {
         </TabsContent>
 
         <TabsContent value="records" className="mt-0 focus-visible:outline-none">
-          <BatchRecords embedded key={recordsVersion} />
+          <Suspense fallback={<div className="p-8 text-center text-sm text-[#64748B]">Loading batch records...</div>}>
+            <BatchRecords embedded key={recordsVersion} onChanged={reload} />
+          </Suspense>
         </TabsContent>
       </Tabs>
 

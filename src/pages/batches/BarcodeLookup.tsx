@@ -1,5 +1,7 @@
 import React, { useState, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { supabase } from '@/api/supabaseClient';
+import { useAuth } from '@/lib/AuthContext';
 import { useHardwareScanner } from '@/hooks/useHardwareScanner';
 import { playScanBeep } from '@/lib/scanFeedback';
 import { matchParsedQrToProduct, parseQRPayload } from '@/lib/qrParser';
@@ -13,6 +15,7 @@ import { Search, Package, History } from 'lucide-react';
 import { fmtDay } from '@/lib/labels';
 
 export default function BarcodeLookup() {
+  const { user } = useAuth();
   const [barcode, setBarcode] = useState('');
   const [product, setProduct] = useState<any | null>(null);
   const [batches, setBatches] = useState<any[]>([]);
@@ -33,9 +36,12 @@ export default function BarcodeLookup() {
       const prodList = allProds || [];
 
       let prod: any = null;
-      if (clean.includes('|') || clean.startsWith('{')) {
+      let scannedBatchNo = '';
+      let directBatchHit: any = null;
+      if (clean.includes('|') || clean.startsWith('{') || clean.includes('batch=')) {
         const parsed = parseQRPayload(clean);
         if (parsed.ok) {
+          scannedBatchNo = String(parsed.data.batch_number || '').trim().toUpperCase();
           prod = matchParsedQrToProduct(parsed.data, prodList);
         }
       }
@@ -46,32 +52,39 @@ export default function BarcodeLookup() {
         prod = prodList.find((p) => {
           const b1 = String(p.carton_barcode || '').replace(/^\*+/, '').toUpperCase();
           const b2 = String(p.barcode || '').replace(/^\*+/, '').toUpperCase();
+          const b3 = String(p.carton_skus?.[0]?.barcode || '').replace(/^\*+/, '').toUpperCase();
           const c = String(p.product_code || '').toUpperCase();
           const n = String(p.product_name || '').toUpperCase();
+          const dn = String(p.display_name || '').toUpperCase();
           return (
             b1 === norm ||
             b2 === norm ||
-            (noZero && (b1.replace(/^0+/, '') === noZero || b2.replace(/^0+/, '') === noZero)) ||
+            b3 === norm ||
+            (noZero && (b1.replace(/^0+/, '') === noZero || b2.replace(/^0+/, '') === noZero || b3.replace(/^0+/, '') === noZero)) ||
             c === norm ||
-            n === norm
+            n === norm ||
+            (dn && dn === norm)
           );
         });
 
         // Fallback: allow searching directly by batch number
-        if (!prod) {
+        const batchNeedle = scannedBatchNo || norm;
+        if (!prod && batchNeedle) {
           const { data: batchHit, error: batchHitErr } = await supabase
             .from('batch_records')
             .select('*')
-            .ilike('batch_number', norm)
-            .eq('deleted', false)
+            .ilike('batch_number', batchNeedle)
+            .neq('deleted', true)
             .limit(1)
             .maybeSingle();
           if (batchHitErr) throw new Error(batchHitErr.message);
           if (batchHit) {
+            directBatchHit = batchHit;
+            scannedBatchNo = String(batchHit.batch_number || '').toUpperCase();
             prod =
               prodList.find((p) => p.id === batchHit.product_id || String(p.product_code || '').toUpperCase() === String(batchHit.product_code || '').toUpperCase()) ||
               {
-                id: batchHit.product_id || batchHit.id,
+                id: batchHit.product_id || null,
                 product_code: batchHit.product_code,
                 product_name: batchHit.product_name,
                 carton_barcode: batchHit.carton_barcode,
@@ -92,23 +105,35 @@ export default function BarcodeLookup() {
       playScanBeep(true);
       setProduct(prod);
 
-      const { data: batchRows, error: batchErr } = await supabase
-        .from('batch_records')
-        .select('*')
-        .eq('product_id', prod.id)
-        .eq('deleted', false)
-        .order('production_date', { ascending: false })
-        .limit(50);
-      if (batchErr) throw new Error(batchErr.message);
+      let batchRows: any[] = [];
+      if (prod.id) {
+        const { data, error: batchErr } = await supabase
+          .from('batch_records')
+          .select('*')
+          .eq('product_id', prod.id)
+          .neq('deleted', true)
+          .order('production_date', { ascending: false })
+          .limit(50);
+        if (batchErr) throw new Error(batchErr.message);
+        batchRows = data || [];
+      } else if (directBatchHit) {
+        batchRows = [directBatchHit];
+      }
 
-      setBatches(batchRows || []);
+      setBatches(batchRows);
 
-      if (batchRows && batchRows.length > 0) {
+      const targetBatch =
+        (scannedBatchNo && batchRows.find((b) => String(b.batch_number || '').toUpperCase() === scannedBatchNo)) ||
+        directBatchHit ||
+        batchRows[0] ||
+        null;
+      if (targetBatch) {
         const { error: logErr } = await supabase.from('batch_logs').insert({
-          batch_id: batchRows[0].id,
-          batch_number: batchRows[0].batch_number,
+          batch_id: targetBatch.id,
+          batch_number: targetBatch.batch_number,
           product_name: prod.product_name,
           action: 'viewed',
+          user_email: user?.email || null,
           details: `Carton barcode lookup (${clean})`,
         });
         if (logErr) console.warn('[BarcodeLookup] Failed to record view log:', logErr.message);
@@ -203,11 +228,17 @@ export default function BarcodeLookup() {
               <tbody className="divide-y">
                 {batches.map((b) => (
                   <tr key={b.id}>
-                    <td className="p-3 font-mono font-semibold">{b.batch_number}</td>
+                    <td className="p-3 font-mono font-semibold">
+                      <Link to={`/traceability?batch=${encodeURIComponent(b.batch_number)}`} className="text-[#1D4ED8] hover:underline">
+                        {b.batch_number}
+                      </Link>
+                    </td>
                     <td className="p-3">{b.production_date ? fmtDay(b.production_date) : '-'}</td>
                     <td className="p-3">{b.expiry_date ? fmtDay(b.expiry_date) : '-'}</td>
                     <td className="p-3 text-right">{b.quantity_cartons ?? '-'}</td>
-                    <td className="p-3 text-center"><Badge variant="outline">{b.status || 'active'}</Badge></td>
+                    <td className="p-3 text-center">
+                      <Badge variant="outline" className="capitalize">{b.status || 'Active'}</Badge>
+                    </td>
                   </tr>
                 ))}
               </tbody>

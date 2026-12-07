@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { Suspense, lazy, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
@@ -16,10 +16,10 @@ import StockUseDialog from "@/components/packaging/StockUseDialog";
 import StockCheckDialog from "@/components/packaging/StockCheckDialog";
 import ItemDetailDialog from "@/components/packaging/ItemDetailDialog";
 import PackagingSettingsDialog from "@/components/packaging/PackagingSettingsDialog";
-import PackagingMovements from "@/pages/inventory/PackagingMovements";
-import PackagingApprovals from "@/pages/inventory/PackagingApprovals";
+const PackagingMovements = lazy(() => import("@/pages/inventory/PackagingMovements"));
+const PackagingApprovals = lazy(() => import("@/pages/inventory/PackagingApprovals"));
 import { actingUserName } from "@/lib/permissions";
-import { downloadCsv } from "@/lib/warehouse";
+import { downloadCsv, eventStamp, todayStr } from "@/lib/warehouse";
 import { loadUnitOptions } from "@/lib/masterOptions";
 import {
   DEFAULT_UNITS,
@@ -34,11 +34,13 @@ import {
 
 const ITEM_CSV_COLUMNS = [
   { label: "Item Code", key: "item_code" },
+  { label: "Description", key: "description" },
   { label: "Category", key: "category" },
   { label: "Quantity", key: "quantity" },
   { label: "Unit", key: "unit" },
   { label: "Minimum Level", key: "min_level" },
   { label: "Qty per Unit", key: "qty_per_unit" },
+  { label: "Order Status", key: "order_status" },
 ];
 
 export default function PackagingStock() {
@@ -50,6 +52,7 @@ export default function PackagingStock() {
 
   const [items, setItems] = useState([]);
   const [pendingIds, setPendingIds] = useState(() => new Set());
+  const [pendingCount, setPendingCount] = useState(0);
   const [settings, setSettings] = useState({ id: "", categories: [], threshold: 0 });
   const [units, setUnits] = useState(DEFAULT_UNITS);
   const [loading, setLoading] = useState(true);
@@ -77,6 +80,7 @@ export default function PackagingStock() {
       const pendingList = Array.isArray(pendingRows) ? pendingRows : pendingRows?.items || [];
       setItems(allItems.filter((i) => i.active !== false && !i.deleted));
       setPendingIds(new Set(pendingList.map((a) => a.item_id).filter(Boolean)));
+      setPendingCount(pendingList.length);
       setSettings(loadedSettings);
     } catch (e) {
       toast({ title: "Could not load stock", description: e?.message || "Please try again.", variant: "destructive" });
@@ -103,7 +107,7 @@ export default function PackagingStock() {
     try {
       await base44.entities.AuditLog.create({
         event_time: new Date().toISOString(),
-        event_stamp: new Date().toISOString().slice(0, 19).replace("T", " "),
+        event_stamp: eventStamp(),
         user_name: actingUserName(user),
         module: "Material Stock",
         action,
@@ -119,8 +123,11 @@ export default function PackagingStock() {
     if (!deleting) return;
     setBusy(true);
     try {
-      const history = await base44.entities.PackagingMovement.filter({ item_id: deleting.id }, { limit: 1 });
-      if ((history.items || []).length) {
+      const [history, approvals] = await Promise.all([
+        base44.entities.PackagingMovement.filter({ item_id: deleting.id }, { limit: 1 }),
+        base44.entities.PackagingApproval.filter({ item_id: deleting.id }, { limit: 1 }),
+      ]);
+      if ((history.items || []).length || (approvals.items || []).length) {
         await base44.entities.PackagingItem.update(deleting.id, { active: false });
         toast({ title: "Item removed", description: `${deleting.description || deleting.item_code} deactivated.` });
         await audit("Updated", deleting.id, `Deactivated ${deleting.item_code}`);
@@ -181,13 +188,13 @@ export default function PackagingStock() {
                 onClick={() => setSettingsOpen(true)}
                 className="h-9 border-[#E2E8F0] bg-white text-[#0F294A] hover:bg-[#F1F5F9] text-xs"
               >
-                <Tag className="w-3.5 h-3.5 mr-1" /> Categories
+                <Tag className="w-3.5 h-3.5 mr-1" /> Settings
               </Button>
             )}
             <Button
               size="sm"
               variant="outline"
-              onClick={() => downloadCsv(`material-stock-${new Date().toISOString().slice(0, 10)}.csv`, ITEM_CSV_COLUMNS, visible)}
+              onClick={() => downloadCsv(`material-stock-${todayStr()}.csv`, ITEM_CSV_COLUMNS, visible)}
               className="h-9 border-[#E2E8F0] bg-white text-[#0F294A] hover:bg-[#F1F5F9] text-xs"
             >
               <Download className="w-3.5 h-3.5 mr-1" /> Export
@@ -214,7 +221,7 @@ export default function PackagingStock() {
             value="approvals"
             className="rounded-full px-4 py-1.5 text-sm text-[#64748B] hover:text-[#0F294A] data-[state=active]:bg-[#0F294A] data-[state=active]:text-white data-[state=active]:font-semibold"
           >
-            <ShieldCheck className="w-3.5 h-3.5 mr-1.5" /> Approvals{pendingIds.size > 0 ? ` (${pendingIds.size})` : ""}
+            <ShieldCheck className="w-3.5 h-3.5 mr-1.5" /> Approvals{pendingCount > 0 ? ` (${pendingCount})` : ""}
           </TabsTrigger>
         </TabsList>
 
@@ -316,6 +323,7 @@ export default function PackagingStock() {
                   key={item.id}
                   item={item}
                   status={itemStatus(item, pendingIds.has(item.id))}
+                  canOperate={isPackagingStaff(user)}
                   canEdit={isPackagingStaff(user)}
                   canDelete={canApproveStock(user) || isPackagingStaff(user)}
                   onIn={() => setInItem(item)}
@@ -331,17 +339,22 @@ export default function PackagingStock() {
         </TabsContent>
 
         <TabsContent value="movements" className="mt-0 focus-visible:outline-none">
-          <PackagingMovements embedded />
+          <Suspense fallback={<div className="p-8 text-center text-sm text-[#64748B]">Loading movements...</div>}>
+            <PackagingMovements embedded />
+          </Suspense>
         </TabsContent>
 
         <TabsContent value="approvals" className="mt-0 focus-visible:outline-none">
-          <PackagingApprovals embedded onChanged={() => load(true)} />
+          <Suspense fallback={<div className="p-8 text-center text-sm text-[#64748B]">Loading approvals...</div>}>
+            <PackagingApprovals embedded onChanged={() => load(true)} />
+          </Suspense>
         </TabsContent>
       </Tabs>
 
       <ItemDialog
         open={itemDialog.open}
         item={itemDialog.item}
+        user={user}
         categories={allCategories}
         units={units}
         onClose={() => setItemDialog({ open: false, item: null })}
@@ -357,21 +370,42 @@ export default function PackagingStock() {
           load(true);
         }}
       />
-      <StockInDialog open={!!inItem} item={inItem} items={items} user={user} onClose={() => setInItem(null)} onSaved={() => load()} />
+      <StockInDialog
+        open={!!inItem}
+        item={inItem}
+        items={items}
+        user={user}
+        onClose={() => setInItem(null)}
+        onSaved={() => {
+          toast({ title: "Stock received", description: "Stock-in movement recorded." });
+          load(true);
+        }}
+      />
       <StockUseDialog
         open={!!useItem}
         item={useItem}
         user={user}
         threshold={settings.threshold || 0}
         onClose={() => setUseItem(null)}
-        onSaved={() => load()}
+        onSaved={(result) => {
+          toast({
+            title: result?.approval ? "Sent for approval" : "Stock issued",
+            description: result?.approval
+              ? "Issue exceeds approval threshold and is awaiting supervisor sign-off."
+              : "Stock-out movement recorded.",
+          });
+          load(true);
+        }}
       />
       <StockCheckDialog
         open={!!checkItem}
         item={checkItem}
         user={user}
         onClose={() => setCheckItem(null)}
-        onSaved={() => load()}
+        onSaved={() => {
+          toast({ title: "Adjustment requested", description: "Stock count submitted for supervisor approval." });
+          load(true);
+        }}
       />
       <ItemDetailDialog open={!!detailItem} item={detailItem} onClose={() => setDetailItem(null)} />
       <PackagingSettingsDialog

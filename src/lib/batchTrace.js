@@ -95,9 +95,19 @@ export const ingredientLotsForBatch = ({ record, movements = [], receipts = [] }
   const byCode = new Map();
   rawMoves.forEach((m) => {
     const code = upper(m.item_code);
-    if (!code || byCode.has(code)) return;
-    const lots = (receipts || [])
-      .filter((r) => upper(r.item_code) === code)
+    if (!code) return;
+    if (byCode.has(code)) {
+      byCode.get(code).perBatch += num(m.quantity);
+      return;
+    }
+    const movLot = upper(m.batch_number);
+    const matchingReceipts = (receipts || []).filter(
+      (r) => upper(r.item_code) === code && (!movLot || upper(r.batch_number) === movLot)
+    );
+    const sourceReceipts = matchingReceipts.length
+      ? matchingReceipts
+      : (receipts || []).filter((r) => upper(r.item_code) === code);
+    const lots = sourceReceipts
       .map((r) => ({
         lot: r.batch_number || "—",
         supplier: r.supplier || "",
@@ -122,13 +132,15 @@ export const ingredientLotsForBatch = ({ record, movements = [], receipts = [] }
 
 export const packagingIssuedForBatch = ({ record, movements = [] }) => {
   const orderNo = upper(record?.order_number);
+  const batchNo = upper(record?.batch_number);
   const machine = upper(record?.machine);
   const date = String(record?.production_date || "").slice(0, 10);
 
   const lines = (movements || []).filter((m) => {
     const kind = (m.type || "").toLowerCase();
     const isIssue = kind === "use" || (m.source || "").toLowerCase() === "goods issued";
-    if (!isIssue) return false;
+    if (!isIssue || upper(m.category) === "RAW MATERIAL") return false;
+    if (batchNo && upper(m.batch_number) === batchNo) return true;
     if (orderNo && upper(m.production_order) === orderNo) return true;
     const mDate = String(m.movement_date || "").slice(0, 10);
     return !!machine && upper(m.production_line) === machine && mDate === date;
@@ -162,14 +174,21 @@ export const packagingIssuedForBatch = ({ record, movements = [] }) => {
 export const batchesUsingLot = ({ lot, records = [], movements = [] }) => {
   const target = upper(lot);
   if (!target) return [];
-  const orderNumbers = new Set(
-    (movements || []).filter((m) => upper(m.batch_number) === target).map((m) => upper(m.production_order)).filter(Boolean)
+  const matchingMoves = (movements || []).filter((m) => upper(m.batch_number) === target);
+  const orderNumbers = new Set(matchingMoves.map((m) => upper(m.production_order)).filter(Boolean));
+  const lineDates = new Set(
+    matchingMoves
+      .filter((m) => m.production_line && m.movement_date)
+      .map((m) => `${upper(m.production_line)}|${String(m.movement_date).slice(0, 10)}`)
   );
 
   return (records || [])
     .map((record) => {
       const reasons = [];
+      if (upper(record.batch_number) === target) reasons.push("Direct batch match");
       if (orderNumbers.size && orderNumbers.has(upper(record.order_number))) reasons.push("Material / packaging issued to this order");
+      const ldKey = record.machine && record.production_date ? `${upper(record.machine)}|${String(record.production_date).slice(0, 10)}` : "";
+      if (ldKey && lineDates.has(ldKey)) reasons.push("Issued to same machine/date");
       return reasons.length ? { record, via: reasons.join(" · ") } : null;
     })
     .filter(Boolean)

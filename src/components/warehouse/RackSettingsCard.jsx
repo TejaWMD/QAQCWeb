@@ -28,11 +28,14 @@ export default function RackSettingsCard() {
   useEffect(() => { load(); }, []);
 
   const add = async () => {
-    if (!code.trim()) return setError("Rack code is required.");
+    const cleanCode = code.trim();
+    if (!cleanCode) return setError("Rack code is required.");
+    const exists = racks.some((r) => String(r.rack_code || "").trim().toLowerCase() === cleanCode.toLowerCase());
+    if (exists) return setError(`Rack "${cleanCode}" already exists.`);
     setBusy(true);
     setError("");
     try {
-      await base44.entities.WarehouseRack.create({ rack_code: code.trim(), zone: zone.trim(), status: "Active" });
+      await base44.entities.WarehouseRack.create({ rack_code: cleanCode, zone: zone.trim(), status: "Active" });
       setCode("");
       setZone("");
       await load();
@@ -84,7 +87,7 @@ export default function RackSettingsCard() {
       </div>
       {error && <p className="text-xs text-rose-600">{error}</p>}
 
-      <div className="divide-y divide-[#1e2740] rounded-lg border border-[#E2E8F0]">
+      <div className="divide-y divide-[#E2E8F0] rounded-lg border border-[#E2E8F0]">
         {racks.length === 0 && <p className="px-3 py-6 text-center text-sm text-[#64748B]">No racks yet.</p>}
         {racks.map((rack) => (
           <div key={rack.id} className="flex items-center gap-2 px-3 py-2">

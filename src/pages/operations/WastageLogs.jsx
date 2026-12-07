@@ -12,7 +12,7 @@ const wasteColumns = wasteComponents.map((c) => ({ key: `${c.key}_waste`, label:
 // whereas standalone/imported WastageLog rows may store componentSum inside total_waste.
 const compWaste = (log) => wasteColumns.reduce((s, c) => s + (Number(log[c.key]) || 0), 0);
 const opOnlyWaste = (log) => {
-  if (log._fromShift) return Number(log.total_waste) || 0;
+  if (log._fromShift || log.session_id || log.operation_log_id) return Number(log.total_waste) || 0;
   const comp = compWaste(log);
   const tot = Number(log.total_waste) || 0;
   return tot > comp ? tot - comp : 0;
@@ -27,8 +27,8 @@ export default function WastageLogs() {
     if (!silent) setLoading(true);
     try {
       const [shiftRes, wastageRes] = await Promise.all([
-        base44.entities.ShiftLog.filter({}, { sort: "-shift_date", limit: 200 }),
-        base44.entities.WastageLog.filter({}, { sort: "-date", limit: 200 }),
+        base44.entities.ShiftLog.filter({}, { sort: "-shift_date", limit: 1000 }),
+        base44.entities.WastageLog.filter({}, { sort: "-date", limit: 1000 }),
       ]);
       const shiftItems = shiftRes.items || shiftRes || [];
       const wasteItems = wastageRes.items || wastageRes || [];
@@ -182,13 +182,14 @@ export default function WastageLogs() {
                     {wasteColumns.map((c) => (
                       <th key={c.key} className="px-3 py-3 font-medium text-right">{c.label}</th>
                     ))}
+                    <th className="px-3 py-3 font-medium text-right">Rejected (Op)</th>
                     <th className="px-3 py-3 font-medium text-right">Total</th>
                   </tr>
                 </thead>
                 {dateGroups.map((group) => (
                   <tbody key={group.date} className="divide-y divide-slate-100">
                     <tr className="bg-slate-100 border-y-2 border-slate-200">
-                      <td colSpan={wasteColumns.length + 5} className="px-0 py-0">
+                      <td colSpan={wasteColumns.length + 6} className="px-0 py-0">
                         <div className="flex items-center gap-3 px-4 py-2.5 border-l-4 border-sky-500">
                           <span className="font-bold text-slate-800 text-sm">{formatDateHeader(group.date)}</span>
                           <span className="text-xs text-slate-400">({group.items.length} {group.items.length === 1 ? "entry" : "entries"})</span>
@@ -197,6 +198,7 @@ export default function WastageLogs() {
                     </tr>
                     {group.items.map((log) => {
                       const rowTotal = rowWaste(log);
+                      const opRej = opOnlyWaste(log);
                       return (
                         <tr key={log.id} className="hover:bg-slate-50">
                           <td className="px-3 py-3 text-slate-600">{log.production_line?.split(" - ")[0] || "—"}</td>
@@ -206,6 +208,7 @@ export default function WastageLogs() {
                           {wasteColumns.map((c) => (
                             <td key={c.key} className="px-3 py-3 text-right text-slate-700">{log[c.key] ? Number(log[c.key]).toLocaleString() : "—"}</td>
                           ))}
+                          <td className="px-3 py-3 text-right text-amber-700">{opRej > 0 ? opRej.toLocaleString() : "—"}</td>
                           <td className="px-3 py-3 text-right font-semibold text-red-500">{rowTotal > 0 ? rowTotal.toLocaleString() : "—"}</td>
                         </tr>
                       );

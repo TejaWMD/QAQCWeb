@@ -1,3 +1,10 @@
+import {
+  INDONESIAN_OT_CUTOFF_MIN,
+  STANDARD_OT_CUTOFF_MIN,
+  calculateNationalityOt,
+  otHoursAfterCutoff,
+} from "@/lib/employeeList";
+
 // "HH:MM" out of either a plain time ("08:00") or a datetime/ISO value in local time
 // so it always matches the local Start/End times shown in Operation & Overtime tables.
 export function timeOfDay(value) {
@@ -37,22 +44,36 @@ export function calculateOTMetrics(data) {
   const sStart = data.ot_start || data.start_time;
   const sEnd = data.ot_end || data.end_time;
   if (sStart && sEnd) {
-    const sH = parseTimeToHours(sStart);
-    const eH = parseTimeToHours(sEnd);
-    if (sH !== null && eH !== null) {
-      shiftHours = eH >= sH ? eH - sH : (24 - sH) + eH;
-      if (shiftHours < 0 || isNaN(shiftHours)) shiftHours = 0;
+    const startDt = new Date(sStart);
+    const endDt = new Date(sEnd);
+    const bothIso = !isNaN(startDt.getTime()) && !isNaN(endDt.getTime());
+    if (bothIso) {
+      shiftHours = (endDt.getTime() - startDt.getTime()) / 3600000;
+      if (shiftHours < 0 && shiftHours > -24) shiftHours += 24;
+    } else {
+      const sH = parseTimeToHours(timeOfDay(sStart));
+      const eH = parseTimeToHours(timeOfDay(sEnd));
+      if (sH !== null && eH !== null) {
+        shiftHours = eH >= sH ? eH - sH : (24 - sH) + eH;
+      }
     }
+    if (shiftHours < 0 || !Number.isFinite(shiftHours)) shiftHours = 0;
   }
   const shiftManHours = shiftHours * staffCount;
 
-  // Overtime — hours worked after 17:00, including midnight crossover.
-  const duration = otHoursAfterFive(
-    timeOfDay(data.ot_start || data.start_time),
-    timeOfDay(data.ot_end || data.end_time)
-  );
-  const manHours = duration * staffCount;
-  const expenditure = manHours * hourlyRate;
+  // Overtime — Indonesian staff: after 20:00 (8am–8pm); Non-Indonesian: after 17:00.
+  const startHHMM = timeOfDay(data.ot_start || data.start_time);
+  const endHHMM = timeOfDay(data.ot_end || data.end_time);
+  const natOt = calculateNationalityOt({
+    start: startHHMM,
+    end: endHHMM,
+    staffNames: data.staff_names || data.staff_name,
+    staffCount,
+    hourlyRate,
+  });
+  const duration = natOt.effectiveOtHoursPerStaff;
+  const manHours = natOt.totalOtManHours;
+  const expenditure = natOt.otSpend;
   const totalOutput = goodOutput + rejected;
   const yieldPct = totalOutput > 0 ? (goodOutput / totalOutput) * 100 : 0;
   const variance = goodOutput - planned;
@@ -76,22 +97,11 @@ export function calculateOTMetrics(data) {
   };
 }
 
-// Overtime on a shift runs past 17:00, forward across midnight. Both arguments are
-// "HH:MM" times.
+// Overtime on a shift runs past 17:00 (Non-Indonesian) or 20:00 (Indonesian), forward across midnight.
 export function otHoursAfterFive(start, end) {
-  if (!start || !end) return 0;
-  const [sh, sm] = String(start).split(":").map(Number);
-  const [eh, em] = String(end).split(":").map(Number);
-  if (![sh, sm, eh, em].every((n) => Number.isFinite(n))) return 0;
-  const sMin = sh * 60 + sm;
-  const eMin = eh * 60 + em;
-  // Identical start and end means zero duration, not a 24h overnight shift.
-  if (eMin === sMin) return 0;
-  // Crosses midnight (e.g. 20:00 to 04:00)
-  if (eMin < sMin) {
-    const beforeMidnight = Math.max(0, 1440 - Math.max(sMin, 17 * 60));
-    return (beforeMidnight + eMin) / 60;
-  }
-  if (eMin <= 17 * 60) return 0;
-  return (eMin - Math.max(sMin, 17 * 60)) / 60;
+  return otHoursAfterCutoff(start, end, STANDARD_OT_CUTOFF_MIN);
+}
+
+export function otHoursAfterEight(start, end) {
+  return otHoursAfterCutoff(start, end, INDONESIAN_OT_CUTOFF_MIN);
 }

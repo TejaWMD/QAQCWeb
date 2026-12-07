@@ -15,13 +15,11 @@ import {
 } from "@/components/ui/dialog";
 import { Save } from "lucide-react";
 import { base44 } from "@/api/base44Client";
-import { otHoursAfterFive } from "@/lib/otCalculations";
+import { DEFAULT_EMPLOYEES, calculateNationalityOt, loadEmployees } from "@/lib/employeeList";
 import { productionLines, productNames, wasteComponents } from "@/lib/shiftLogConstants";
 import {
   loadBatchOptions,
-  loadMachineOptions,
   loadProductOptions,
-  loadUserOptions,
 } from "@/lib/masterOptions";
 
 const TASK_CHECKLIST = [
@@ -37,21 +35,18 @@ const toNamesArray = (record) => {
   return [""];
 };
 
-// Overtime runs past 17:00, across midnight if the shift ends there.
-const calcOtHours = (start, end) => otHoursAfterFive(start, end);
-
 export default function IncompleteRecordEditModal({ record, open, onClose, onSaved }) {
   const [form, setForm] = useState(null);
   const [staffNames, setStaffNames] = useState([""]);
   const [saving, setSaving] = useState(false);
-  const [opts, setOpts] = useState({ lines: [], products: [], batches: [], users: [] });
+  const [opts, setOpts] = useState({ products: [], batches: [], employees: DEFAULT_EMPLOYEES });
 
   useEffect(() => {
-    if (!open || opts.lines.length) return;
-    Promise.all([loadMachineOptions(), loadProductOptions(), loadBatchOptions(), loadUserOptions()])
-      .then(([lines, products, batches, users]) => setOpts({ lines, products, batches, users }))
+    if (!open || opts.products.length) return;
+    Promise.all([loadProductOptions(), loadBatchOptions(), loadEmployees().catch(() => DEFAULT_EMPLOYEES)])
+      .then(([products, batches, employees]) => setOpts({ products, batches, employees }))
       .catch(() => {});
-  }, [open, opts.lines.length]);
+  }, [open, opts.products.length]);
 
   useEffect(() => {
     if (!record) return;
@@ -86,9 +81,17 @@ export default function IncompleteRecordEditModal({ record, open, onClose, onSav
 
   const handleSave = async () => {
     const cleaned = staffNames.map((n) => n.trim()).filter(Boolean);
-    // Overtime is recomputed from the edited times; wastage details carry
-    // over from the stored record because this modal does not edit them.
-    const otHours = calcOtHours(form.start_time, form.end_time);
+    // Overtime is recomputed from the edited times using employee nationality rules;
+    // wastage details carry over from the stored record because this modal does not edit them.
+    const natOt = calculateNationalityOt({
+      start: form.start_time,
+      end: form.end_time,
+      staffNames: cleaned,
+      staffCount: Number(form.staff_count) || cleaned.length || 0,
+      employees: opts.employees,
+      hourlyRate: Number(form.hourly_ot_rate) || 12,
+    });
+    const otHours = natOt.effectiveOtHoursPerStaff;
     const payload = {
       ...form,
       session_id: record.session_id || undefined,
@@ -147,9 +150,10 @@ export default function IncompleteRecordEditModal({ record, open, onClose, onSav
             <SearchableSelect
               value={form.production_line}
               onValueChange={(v) => set("production_line", v)}
-              options={opts.lines.length ? opts.lines : productionLines}
+              options={productionLines}
               placeholder="Select line"
               searchPlaceholder="Search line..."
+              allowCustom
             />
           </Field>
           <Field label="Product" required>
@@ -210,7 +214,9 @@ export default function IncompleteRecordEditModal({ record, open, onClose, onSav
                   <SearchableSelect
                     value={name}
                     onValueChange={(v) => setStaffNames((a) => a.map((n, idx) => idx === i ? v : n))}
-                    options={opts.users}
+                    options={(opts.employees || [])
+                      .filter((e) => e.active !== false && e.name)
+                      .map((e) => ({ value: e.name, label: e.name, sublabel: e.nationality === "I" ? "Indonesian (OT > 8 PM)" : "Non-Indonesian (OT > 5 PM)" }))}
                     placeholder={`Select staff ${i + 1}`}
                     searchPlaceholder="Search staff..."
                     allowCustom

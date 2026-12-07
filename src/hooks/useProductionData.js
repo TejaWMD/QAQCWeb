@@ -5,7 +5,7 @@ import { loadOrders, loadProductionSettings, loadReceipts } from "@/lib/producti
 
 // Everything the production pages need in one load: orders plus the Product
 // Master, Machines, packaging stock and warehouse receipts they link to.
-export default function useProductionData() {
+export default function useProductionData({ includeDeleted = false } = {}) {
   const [data, setData] = useState({
     orders: [],
     products: [],
@@ -19,22 +19,23 @@ export default function useProductionData() {
   const reload = useCallback(async () => {
     try {
       const [orders, products, rawMachines, packagingItems, receipts, settings] = await Promise.all([
-        loadOrders(),
+        loadOrders({ includeDeleted }),
         loadProducts(),
         loadMachines(),
         loadPackagingItems(),
         loadReceipts(),
         loadProductionSettings(),
       ]);
-      // Merge Machine (Tank) values from Master Data Sheet (products) and orders into machines list
+      // Merge Machine (Tank) values from Master Data Sheet (products) and live orders into machines list (case-insensitive)
       const machineMap = new Map();
       (rawMachines || []).forEach((m) => {
-        if (m?.name) machineMap.set(String(m.name).trim(), m);
+        if (m?.name) machineMap.set(String(m.name).trim().toLowerCase(), m);
       });
       (products || []).forEach((p) => {
         const tankName = String(p?.default_machine || p?.machine_tank || p?.machine || "").trim();
-        if (tankName && !machineMap.has(tankName)) {
-          machineMap.set(tankName, {
+        const key = tankName.toLowerCase();
+        if (tankName && !machineMap.has(key)) {
+          machineMap.set(key, {
             id: `tank-${tankName}`,
             name: tankName,
             location: p?.line_type || "Plant 1",
@@ -43,10 +44,11 @@ export default function useProductionData() {
           });
         }
       });
-      (orders || []).forEach((o) => {
+      (orders || []).filter((o) => !o.deleted).forEach((o) => {
         const tankName = String(o?.machine || "").trim();
-        if (tankName && !machineMap.has(tankName)) {
-          machineMap.set(tankName, {
+        const key = tankName.toLowerCase();
+        if (tankName && !machineMap.has(key)) {
+          machineMap.set(key, {
             id: `tank-${tankName}`,
             name: tankName,
             location: "Plant 1",
@@ -62,7 +64,7 @@ export default function useProductionData() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [includeDeleted]);
 
   useEffect(() => {
     reload();

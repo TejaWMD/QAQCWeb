@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { actingUserName } from "@/lib/permissions";
+import { eventStamp, todayStr } from "@/lib/warehouse";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,14 +34,9 @@ import {
   normalizeOwnerTeams,
 } from "@/lib/requestConstants";
 
-const eventStamp = () => {
-  const d = new Date();
-  return `${d.toISOString().slice(0, 10)} ${d.toTimeString().slice(0, 8)}`;
-};
-
 const keysOf = (type) => TYPE_FIELDS[type].map((f) => f.key);
 const ALL_CONDITIONAL_KEYS = new Set(Object.values(APPROVAL_CONDITIONAL_FIELDS).flat());
-const todayDateStr = () => new Date().toISOString().slice(0, 10);
+const todayDateStr = () => todayStr();
 
 // The fields shown for the selected type; hidden fields are neither required
 // nor saved.
@@ -176,7 +172,7 @@ export default function RequestFormDialog({ open, onOpenChange, user, config = D
       setEvidenceFiles([]);
       setError("");
     }
-  }, [open, defaults, initialRecord]);
+  }, [open, initialRecord?.id]);
 
   const visibleKeys = visibleKeysFor(type, values);
   const requiredKeys = config.required?.[type] || DEFAULT_REQUIRED[type];
@@ -214,13 +210,14 @@ export default function RequestFormDialog({ open, onOpenChange, user, config = D
     }));
   };
 
-  // Auto-calculate the downtime duration from the start and end times.
+  // Auto-calculate the downtime duration from the start and end times (handles overnight).
   useEffect(() => {
     if (type !== DOWNTIME_TYPE) return;
     const m = /^(\d{1,2}):(\d{2})$/.exec(values.start_time || "");
     const n = /^(\d{1,2}):(\d{2})$/.exec(values.end_time || "");
     if (m && n) {
-      const mins = +n[1] * 60 + +n[2] - (+m[1] * 60 + +m[2]);
+      let mins = +n[1] * 60 + +n[2] - (+m[1] * 60 + +m[2]);
+      if (mins < 0) mins += 24 * 60;
       if (mins > 0) setValues((v) => (v.duration_min === mins ? v : { ...v, duration_min: mins }));
     }
   }, [type, values.start_time, values.end_time]);
@@ -289,7 +286,7 @@ export default function RequestFormDialog({ open, onOpenChange, user, config = D
       if (
         type === APPROVAL_TYPE &&
         values.approval_type === PURCHASE_TYPE &&
-        (values.purchase_amount || 0) > (config.purchase_md_limit || 500) &&
+        Number(values.purchase_amount || 0) > (config.purchase_md_limit ?? 500) &&
         !owners.includes("Admin")
       ) {
         owners.push("Admin");

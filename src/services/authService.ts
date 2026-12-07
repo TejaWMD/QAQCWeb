@@ -174,13 +174,26 @@ function consumeSsoTokenFromUrl(): SsoPayload | null {
 
   if (!rawToken) return null;
 
-  // Strip sso_token and _v from URL bar cleanly
+  // Strip sso_token and _v from URL bar cleanly (both search and hash query params)
   if (fromSearch) {
     try {
       searchParams.delete('sso_token');
       searchParams.delete('_v');
       const remaining = searchParams.toString();
       const cleanUrl = `${window.location.pathname}${remaining ? `?${remaining}` : ''}${window.location.hash}`;
+      window.history.replaceState({}, '', cleanUrl);
+    } catch {
+      // ignore history errors
+    }
+  } else if (window.location.hash.includes('sso_token=')) {
+    try {
+      const [hashPath, hashQuery = ''] = window.location.hash.split('?');
+      const hashParams = new URLSearchParams(hashQuery);
+      hashParams.delete('sso_token');
+      hashParams.delete('_v');
+      const remaining = hashParams.toString();
+      const cleanHash = `${hashPath}${remaining ? `?${remaining}` : ''}`;
+      const cleanUrl = `${window.location.pathname}${window.location.search}${cleanHash}`;
       window.history.replaceState({}, '', cleanUrl);
     } catch {
       // ignore history errors
@@ -228,7 +241,7 @@ export async function authenticateFromPortalSso(): Promise<PortalAuthResult> {
       .from('users')
       .select('*')
       .ilike('email', cleanEmail)
-      .eq('deleted', false)
+      .neq('deleted', true)
       .maybeSingle();
 
     if (error || !row) {
@@ -274,7 +287,7 @@ export async function authenticateFromPortalSso(): Promise<PortalAuthResult> {
     .from('users')
     .select('*')
     .eq('id', storedId)
-    .eq('deleted', false)
+    .neq('deleted', true)
     .maybeSingle();
 
   if (error || !row) {
@@ -307,7 +320,7 @@ export async function listAllUsers(): Promise<UserProfile[]> {
   const { data, error } = await supabase
     .from('users')
     .select('*')
-    .eq('deleted', false)
+    .neq('deleted', true)
     .order('created_at', { ascending: true });
 
   if (error) throw new Error(error.message);

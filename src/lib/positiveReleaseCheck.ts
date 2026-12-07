@@ -30,7 +30,9 @@ function daysBetweenIso(a: string, b: string): number | null {
 
 function addMonthsIso(iso: string, months: number): string {
   const [y, m, d] = iso.split('-').map(Number);
-  const dt = new Date(Date.UTC(y, m - 1 + months, d));
+  const targetFirst = new Date(Date.UTC(y, m - 1 + months, 1));
+  const lastDay = new Date(Date.UTC(targetFirst.getUTCFullYear(), targetFirst.getUTCMonth() + 1, 0)).getUTCDate();
+  const dt = new Date(Date.UTC(targetFirst.getUTCFullYear(), targetFirst.getUTCMonth(), Math.min(d, lastDay)));
   return dt.toISOString().slice(0, 10);
 }
 
@@ -226,8 +228,8 @@ export function verifyQrAgainstDatasheet(
   }
 
   // 5. Expiry Date vs Production Date + Shelf Life check
-  const prodDate = parsed.manufacturing_date || '';
-  const expDate = parsed.expiry_date || '';
+  const prodDate = parsed.manufacturing_date || (matchedBatch?.production_date ? String(matchedBatch.production_date).slice(0, 10) : '');
+  const expDate = parsed.expiry_date || (matchedBatch?.expiry_date ? String(matchedBatch.expiry_date).slice(0, 10) : '');
   if (prodDate && expDate && (dsShelfMonths > 0 || dsShelfDays > 0)) {
     const expectedByCalMonths = dsShelfMonths > 0 ? addMonthsIso(prodDate, dsShelfMonths) : '';
     const expectedBy30Days = dsShelfDays > 0 ? addDaysIso(prodDate, dsShelfDays) : '';

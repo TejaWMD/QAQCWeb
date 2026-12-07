@@ -5,7 +5,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
 import { RotateCcw, ShieldAlert } from "lucide-react";
 import useProductionData from "@/hooks/useProductionData";
-import { isAdminUser } from "@/lib/permissions";
+import { isEffectiveAdmin } from "@/lib/permissions";
 import { canRestoreOrders, fmtDateTime, fmtQty, logProductionAudit } from "@/lib/production";
 import { subtleButton, panelClass } from "@/components/planning/styles";
 
@@ -13,7 +13,7 @@ import { subtleButton, panelClass } from "@/components/planning/styles";
 export default function RecentlyDeletedOrders() {
   const { user } = useAuth();
   const { toast } = useToast();
-  const { orders, loading, reload } = useProductionData();
+  const { orders, loading, reload } = useProductionData({ includeDeleted: true });
   const [busyId, setBusyId] = useState("");
 
   const deleted = orders
@@ -23,7 +23,7 @@ export default function RecentlyDeletedOrders() {
   const restore = async (order) => {
     setBusyId(order.id);
     try {
-      await base44.entities.ProductionOrder.update(order.id, { deleted: false, deleted_by: "", deleted_date: "" });
+      await base44.entities.ProductionOrder.update(order.id, { deleted: false, deleted_by: "", deleted_date: null });
       await logProductionAudit({ user, action: "Restored", recordId: order.id, details: `${order.order_number} restored from Recently Deleted` });
       toast({ title: "Order restored", description: `${order.order_number} · ${order.product_name}` });
       await reload();
@@ -34,7 +34,7 @@ export default function RecentlyDeletedOrders() {
     }
   };
 
-  if (!isAdminUser(user)) {
+  if (!isEffectiveAdmin(user)) {
     return (
       <div className="min-h-screen bg-[#F6F8FC] p-4 md:p-6">
         <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 flex items-center gap-2">

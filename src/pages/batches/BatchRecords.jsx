@@ -21,7 +21,10 @@ import {
   loadBatchRecords,
   logLabelAudit,
   qrImageUrl,
+  sanitizeCartonBarcode,
 } from "@/lib/labels";
+import { loadProducts } from "@/lib/planning";
+import { cleanBarcode } from "@/lib/productMaster";
 import { fmtQty } from "@/lib/production";
 import { actingUserName } from "@/lib/permissions";
 import { downloadCsv, todayStr } from "@/lib/warehouse";
@@ -37,10 +40,11 @@ function statusOfBatch(record) {
   return "Active";
 }
 
-export default function BatchRecords({ embedded = false }) {
+export default function BatchRecords({ embedded = false, onChanged } = {}) {
   const { user } = useAuth();
   const { toast } = useToast();
   const [records, setRecords] = useState([]);
+  const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [term, setTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -54,14 +58,34 @@ export default function BatchRecords({ embedded = false }) {
 
   const reload = useCallback(async () => {
     try {
-      const rows = await loadBatchRecords();
+      const [rows, prods] = await Promise.all([loadBatchRecords(), loadProducts().catch(() => [])]);
       setRecords(rows);
+      setProducts(Array.isArray(prods) ? prods : []);
     } catch (e) {
       toast({ title: "Could not load batch records", description: e?.message || "Please try again.", variant: "destructive" });
     } finally {
       setLoading(false);
     }
   }, [toast]);
+
+  // Always resolve the real Carton Barcode (never fall back to batch_number).
+  const cartonBarcodeForRecord = useCallback(
+    (record) => {
+      if (!record) return "";
+      const direct = sanitizeCartonBarcode(record.carton_barcode, record.batch_number);
+      if (direct) return direct;
+      const prod =
+        products.find((p) => p.id && p.id === record.product_id) ||
+        products.find(
+          (p) =>
+            p.product_code &&
+            record.product_code &&
+            String(p.product_code).trim().toUpperCase() === String(record.product_code).trim().toUpperCase()
+        );
+      return cleanBarcode(prod?.carton_barcode || prod?.carton_skus?.[0]?.barcode || "");
+    },
+    [products]
+  );
 
   useEffect(() => {
     reload();
@@ -98,7 +122,7 @@ export default function BatchRecords({ embedded = false }) {
   const handleDelete = async (record) => {
     if (!window.confirm(`Delete batch record "${record.batch_number}" (${record.product_name})?`)) return;
     try {
-      await base44.entities.BatchRecord.delete(record.id);
+      await base44.entities.BatchRecord.update(record.id, { deleted: true });
       await logLabelAudit({
         user,
         action: "Deleted",
@@ -106,6 +130,7 @@ export default function BatchRecords({ embedded = false }) {
         details: `Deleted batch ${record.batch_number} (${record.product_name})`,
       });
       setRecords((prev) => prev.filter((r) => r.id !== record.id));
+      onChanged?.();
       toast({ title: "Batch deleted", description: `${record.batch_number} removed.` });
     } catch (e) {
       toast({ title: "Could not delete batch", description: e?.message || "Please try again.", variant: "destructive" });
@@ -126,11 +151,21 @@ export default function BatchRecords({ embedded = false }) {
     if (!editTarget) return;
     setBusy(true);
     try {
+      const resolvedBarcode = cartonBarcodeForRecord(editTarget);
+      const nextQr = batchQrPayload({
+        cartonBarcode: resolvedBarcode,
+        productName: editTarget.product_name || "",
+        cartonDescription: editTarget.carton_description || editTarget.product_name || "",
+        productCode: editTarget.product_code || "",
+        batchNumber: editTarget.batch_number || "",
+        expiryDate: editForm.expiry_date || "",
+      });
       const patch = {
         quantity_cartons: Number(editForm.quantity_cartons) || 0,
         production_date: editForm.production_date,
         expiry_date: editForm.expiry_date,
         status: editForm.status,
+        qr_payload: nextQr,
       };
       const updated = await base44.entities.BatchRecord.update(editTarget.id, patch);
       await logLabelAudit({
@@ -140,6 +175,7 @@ export default function BatchRecords({ embedded = false }) {
         details: `Updated batch ${editTarget.batch_number} (${editTarget.product_name})`,
       });
       setRecords((prev) => prev.map((r) => (r.id === editTarget.id ? { ...r, ...patch, ...(updated || {}) } : r)));
+      onChanged?.();
       setEditTarget(null);
       toast({ title: "Batch updated", description: `${editTarget.batch_number} saved.` });
     } catch (e) {
@@ -151,19 +187,34 @@ export default function BatchRecords({ embedded = false }) {
 
   const reprint = async (copies) => {
     if (!reprintTarget) return;
+    const resolvedBarcode = cartonBarcodeForRecord(reprintTarget);
+    if (!resolvedBarcode) {
+      toast({
+        title: "Carton barcode required",
+        description: "Set the Carton Barcode for this product in Product Master before printing labels.",
+        variant: "destructive",
+      });
+      return;
+    }
     setBusy(true);
     try {
       const entry = { user_name: actingUserName(user), user_id: user?.id || "", date: new Date().toISOString(), copies };
       const reprints = [...(reprintTarget.reprints || []), entry];
       const nextPrintCount = (Number(reprintTarget.print_count) || 0) + copies;
-      await base44.entities.BatchRecord.update(reprintTarget.id, { reprints, print_count: nextPrintCount });
+      const updatePatch = { reprints, print_count: nextPrintCount };
+      if (sanitizeCartonBarcode(reprintTarget.carton_barcode, reprintTarget.batch_number) !== resolvedBarcode) {
+        updatePatch.carton_barcode = resolvedBarcode;
+      }
+      await base44.entities.BatchRecord.update(reprintTarget.id, updatePatch);
       await logLabelAudit({
         user,
         action: "Reprinted",
         recordId: reprintTarget.id,
         details: `Batch ${reprintTarget.batch_number} reprinted for ${reprintTarget.product_name} · ${copies} label(s)`,
       });
-      setRecords((list) => list.map((r) => (r.id === reprintTarget.id ? { ...r, reprints, print_count: nextPrintCount } : r)));
+      setRecords((list) =>
+        list.map((r) => (r.id === reprintTarget.id ? { ...r, ...updatePatch } : r))
+      );
       const layout = layoutOfRecord(reprintTarget);
       setPrintDraft({
         qrEcc: layout.qr_ecc || reprintTarget.qr_ecc || "M",
@@ -175,7 +226,7 @@ export default function BatchRecords({ embedded = false }) {
           batchNumber: reprintTarget.batch_number,
           productionDate: reprintTarget.production_date,
           expiryDate: reprintTarget.expiry_date,
-          cartonBarcode: reprintTarget.carton_barcode || reprintTarget.batch_number,
+          cartonBarcode: resolvedBarcode,
           pcsPerCarton: reprintTarget.pcs_per_carton || 24,
         },
       });
@@ -405,7 +456,9 @@ export default function BatchRecords({ embedded = false }) {
           <DialogHeader>
             <DialogTitle className="text-[#0F294A]">Batch {viewTarget?.batch_number}</DialogTitle>
           </DialogHeader>
-          {viewTarget && (
+          {viewTarget && (() => {
+            const viewCartonBarcode = cartonBarcodeForRecord(viewTarget);
+            return (
             <div className="space-y-4">
               <div
                 data-logo-badge="true"
@@ -429,7 +482,7 @@ export default function BatchRecords({ embedded = false }) {
                         cartonDescription: viewTarget.carton_description || viewTarget.product_name,
                         batchNumber: viewTarget.batch_number,
                         expiryDate: viewTarget.expiry_date,
-                        cartonBarcode: viewTarget.carton_barcode,
+                        cartonBarcode: viewCartonBarcode,
                       }),
                       viewTarget.qr_ecc || "M"
                     )}
@@ -438,12 +491,20 @@ export default function BatchRecords({ embedded = false }) {
                   />
                 </div>
                 <div className="pt-1 text-center">
-                  <img
-                    src={barcodeImageUrl(viewTarget.carton_barcode || viewTarget.batch_number)}
-                    alt="Barcode"
-                    className="w-full h-10 object-contain"
-                  />
-                  <p className="text-[11px] font-mono">{viewTarget.carton_barcode || viewTarget.batch_number}</p>
+                  {viewCartonBarcode ? (
+                    <>
+                      <img
+                        src={barcodeImageUrl(viewCartonBarcode)}
+                        alt={`Carton Barcode ${viewCartonBarcode}`}
+                        className="w-full h-10 object-contain"
+                      />
+                      <p className="text-[11px] font-mono">{viewCartonBarcode}</p>
+                    </>
+                  ) : (
+                    <p className="text-[11px] text-rose-600 font-medium">
+                      Carton barcode not set in Product Master
+                    </p>
+                  )}
                 </div>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3 text-xs pt-1">
@@ -466,7 +527,8 @@ export default function BatchRecords({ embedded = false }) {
                 </Button>
               </div>
             </div>
-          )}
+            );
+          })()}
         </DialogContent>
       </Dialog>
 

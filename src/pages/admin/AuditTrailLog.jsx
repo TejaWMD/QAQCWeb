@@ -9,15 +9,30 @@ import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@
 import { Download, Lock } from "lucide-react";
 import { MODULES } from "@/lib/permissions";
 import { loadUserOptions } from "@/lib/masterOptions";
+import { todayStr } from "@/lib/warehouse";
 
 const ACTION_TONES = {
   Created: "text-[#1D4ED8]",
   Updated: "text-[#334155]",
   Deleted: "text-rose-600",
   Verified: "text-emerald-700",
+  Restored: "text-teal-700",
+  Imported: "text-indigo-700",
 };
 
-const ACTIONS = ["all", "Created", "Updated", "Deleted", "Verified"];
+const DEFAULT_ACTIONS = ["Created", "Updated", "Deleted", "Verified", "Restored", "Imported"];
+
+function auditDateKey(l) {
+  if (l?.event_time) {
+    const d = new Date(l.event_time);
+    if (!Number.isNaN(d.getTime())) return todayStr(d);
+  }
+  const s = String(l?.event_stamp || "").trim();
+  const dmy = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+  if (dmy) return `${dmy[3]}-${dmy[2]}-${dmy[1]}`;
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  return "";
+}
 
 // Audit Trail Log: read-only, automatically written by every module. Nobody can
 // edit or delete entries. Includes date/module/user/action filters and CSV export.
@@ -33,7 +48,7 @@ export default function AuditTrailLog() {
     loadUserOptions().then((opts) => { if (active) setUserOpts(opts); }).catch(() => {});
     const load = async () => {
       try {
-        const data = await base44.entities.AuditLog.list("-created_date", 500);
+        const data = await base44.entities.AuditLog.list("-created_date", 1000);
         if (active) setLogs(data);
       } catch (err) {
         if (active) toast.error(err?.message || "Failed to load audit trail logs.");
@@ -58,9 +73,9 @@ export default function AuditTrailLog() {
 
   const filtered = useMemo(() => {
     return logs.filter((l) => {
-      const stamp = (l.event_stamp || l.event_time || "").slice(0, 10);
-      if (filters.from && stamp < filters.from) return false;
-      if (filters.to && stamp > filters.to) return false;
+      const stamp = auditDateKey(l);
+      if (filters.from && (!stamp || stamp < filters.from)) return false;
+      if (filters.to && (!stamp || stamp > filters.to)) return false;
       if (filters.module && !(l.module || "").toLowerCase().includes(filters.module.toLowerCase())) return false;
       if (filters.user && !(l.user_name || "").toLowerCase().includes(filters.user.toLowerCase())) return false;
       if (filters.action !== "all" && l.action !== filters.action) return false;
@@ -71,18 +86,23 @@ export default function AuditTrailLog() {
   const exportCsv = () => {
     const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const header = ["Timestamp", "User", "Module", "Action", "Record ID", "Details", "Old Value", "New Value"];
-    const rows = filtered.map((l) => [l.event_stamp, l.user_name, l.module, l.action, l.record_id, l.details, l.old_value, l.new_value]);
-    const csv = [header, ...rows].map((r) => r.map(esc).join(",")).join("\n");
-    const blob = new Blob([csv], { type: "text/csv" });
+    const rows = filtered.map((l) => [l.event_stamp || l.event_time, l.user_name, l.module, l.action, l.record_id, l.details, l.old_value, l.new_value]);
+    const csv = "\uFEFF" + [header, ...rows].map((r) => r.map(esc).join(",")).join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `audit-trail-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `audit-trail-${todayStr()}.csv`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const set = (key, value) => setFilters((f) => ({ ...f, [key]: value }));
+
+  const actionOptions = useMemo(() => {
+    const fromLogs = logs.map((l) => l.action).filter(Boolean);
+    return ["all", ...new Set([...DEFAULT_ACTIONS, ...fromLogs])];
+  }, [logs]);
 
   const moduleOptions = useMemo(() => {
     const fromLogs = logs.map((l) => l.module).filter(Boolean);
@@ -150,7 +170,7 @@ export default function AuditTrailLog() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {ACTIONS.map((a) => (
+              {actionOptions.map((a) => (
                 <SelectItem key={a} value={a}>{a === "all" ? "All Actions" : a}</SelectItem>
               ))}
             </SelectContent>

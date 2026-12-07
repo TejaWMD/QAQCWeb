@@ -27,7 +27,10 @@ export default function ProductionSchedule() {
   const locations = [...new Set(machines.map((m) => m.location || "Plant 1"))];
   const visibleMachines = machines.filter((m) => location === "all" || (m.location || "Plant 1") === location);
   const dayOrders = ordersOnDate(liveOrders(orders), date);
+  const visibleMachineNames = new Set(visibleMachines.map((m) => String(m.name || "").trim().toLowerCase()));
+  const visibleDayOrders = dayOrders.filter((o) => visibleMachineNames.has(String(o.machine || "").trim().toLowerCase()));
   const detail = liveOrders(orders).find((o) => o.id === detailId) || null;
+  const allowPlan = canPlanOrders(user);
 
   return (
     <div className="min-h-screen bg-[#F6F8FC] p-4 md:p-6 space-y-4">
@@ -78,12 +81,13 @@ export default function ProductionSchedule() {
           machines={visibleMachines}
           orders={dayOrders}
           dateStr={date}
+          canMove={allowPlan}
           onOpen={(order) => setDetailId(order.id)}
-          onMoveRequest={(order, target) => setMove({ order, target })}
+          onMoveRequest={(order, target) => { if (allowPlan) setMove({ order, target }); }}
         />
       )}
 
-      <p className="text-xs text-[#64748B]">{dayOrders.length} order(s) scheduled on {fmtDay(date)}</p>
+      <p className="text-xs text-[#64748B]">{visibleDayOrders.length} order(s) scheduled on {fmtDay(date)}</p>
 
       <GenerateOrderDialog
         open={generateOpen}
@@ -102,6 +106,8 @@ export default function ProductionSchedule() {
         target={move?.target || null}
         machines={machines}
         orders={liveOrders(orders)}
+        products={products}
+        settings={settings}
         user={user}
         onClose={() => setMove(null)}
         onSaved={() => { setMove(null); reload(); }}
@@ -111,6 +117,8 @@ export default function ProductionSchedule() {
         <OrderDetailDialog
           order={detail}
           products={products}
+          orders={orders}
+          settings={settings}
           packagingItems={packagingItems}
           receipts={receipts}
           user={user}

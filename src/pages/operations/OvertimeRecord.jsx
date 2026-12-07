@@ -3,7 +3,13 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 import { base44 } from "@/api/base44Client";
 import { Timer, DollarSign, Users } from "lucide-react";
-import { otHoursAfterFive, timeOfDay } from "@/lib/otCalculations";
+import { timeOfDay } from "@/lib/otCalculations";
+import {
+  DEFAULT_EMPLOYEES,
+  calculateNationalityOt,
+  loadEmployees,
+  otWindowStartForCutoff,
+} from "@/lib/employeeList";
 import { isOvertimeSyncRunning, otWindowStart, syncOvertimeFromOperationLogs } from "@/services/shiftLogService";
 import OTSpendTrendChart from "@/components/otlog/OTSpendTrendChart";
 import OTSpendByLineChart from "@/components/overtime/OTSpendByLineChart";
@@ -23,14 +29,24 @@ export default function OvertimeRecord() {
     if (!silent) setLoading(true);
     try {
       const query = batchFilter ? { record_batch: batchFilter } : {};
-      const [otRes, opRes] = await Promise.all([
-        base44.entities.OTLog.filter(query, { sort: "-created_date", limit: 300 }),
-        base44.entities.OperationLog.filter(query, { sort: "-created_date", limit: 300 }),
+      const [otRes, opRes, employees] = await Promise.all([
+        base44.entities.OTLog.filter(query, { sort: "-created_date", limit: 2000 }),
+        base44.entities.OperationLog.filter(query, { sort: "-created_date", limit: 1000 }),
+        loadEmployees().catch(() => DEFAULT_EMPLOYEES),
       ]);
-      const otRows = otRes.items || otRes || [];
+      const rawOtRows = otRes.items || otRes || [];
       const opRows = opRes.items || opRes || [];
-      const seenSessions = new Set(otRows.map((l) => l.session_id).filter(Boolean));
-      const seenOpIds = new Set(otRows.map((l) => l.operation_log_id).filter(Boolean));
+      // Deduplicate OTLog rows sharing the same session_id or operation_log_id so legacy duplicates never inflate KPIs
+      const seenSessions = new Set();
+      const seenOpIds = new Set();
+      const otRows = [];
+      for (const l of rawOtRows) {
+        if (l.session_id && seenSessions.has(l.session_id)) continue;
+        if (l.operation_log_id && seenOpIds.has(l.operation_log_id)) continue;
+        if (l.session_id) seenSessions.add(l.session_id);
+        if (l.operation_log_id) seenOpIds.add(l.operation_log_id);
+        otRows.push(l);
+      }
 
       const combined = [
         ...otRows,
@@ -40,15 +56,35 @@ export default function OvertimeRecord() {
       const mapped = combined.map((l) => {
         const rawStart = l.start_time ? timeOfDay(l.start_time) : timeOfDay(l.ot_start) || "";
         const end = l.end_time ? timeOfDay(l.end_time) : timeOfDay(l.ot_end) || "";
-        const winStart = otWindowStart(rawStart) || rawStart;
-        const calcOt = Number(otHoursAfterFive(winStart, end).toFixed(2));
+        const hourlyRate = Number(l.hourly_ot_rate) || 12;
+        const natOt = calculateNationalityOt({
+          start: rawStart,
+          end,
+          staffNames: l.staff_names || l.staff_name,
+          staffCount: Number(l.staff_count) || 0,
+          employees,
+          hourlyRate,
+        });
+        const winStart = otWindowStartForCutoff(rawStart, natOt.cutoffMinutes) || otWindowStart(rawStart) || rawStart;
+        const storedOt = Number(l.ot_duration_hours || 0);
+        const calcOt = natOt.effectiveOtHoursPerStaff;
+        const effectiveOt = rawStart && end ? calcOt : storedOt;
+        const effectiveStaff = natOt.effectiveStaffCount || Number(l.staff_count) || 0;
+        const totalManHours = rawStart && end ? natOt.totalOtManHours : effectiveOt * effectiveStaff;
+        const totalSpend = rawStart && end ? natOt.otSpend : totalManHours * hourlyRate;
         return {
           ...l,
           shift_date: l.ot_date,
           start_time: winStart,
           end_time: end,
           break_duration: 0,
-          ot_duration_hours: calcOt > 0 ? calcOt : Number(l.ot_duration_hours || 0),
+          staff_count: effectiveStaff,
+          hourly_ot_rate: hourlyRate,
+          ot_duration_hours: effectiveOt,
+          _manHours: totalManHours,
+          _spend: totalSpend,
+          _indoCount: natOt.indoCount,
+          _nonIndoCount: natOt.nonIndoCount,
         };
       });
       setLogs(mapped.filter((l) => l.ot_duration_hours > 0));
@@ -65,6 +101,9 @@ export default function OvertimeRecord() {
     });
   }, []);
 
+  const loadLogsRef = useRef(loadLogs);
+  loadLogsRef.current = loadLogs;
+
   useEffect(() => { loadLogs(); }, [loadLogs]);
 
   useEffect(() => {
@@ -72,7 +111,7 @@ export default function OvertimeRecord() {
       if (isOvertimeSyncRunning()) return;
       if (reloadTimerRef.current) clearTimeout(reloadTimerRef.current);
       reloadTimerRef.current = setTimeout(() => {
-        loadLogs(true);
+        loadLogsRef.current(true);
       }, 450);
     };
     const unsubscribes = [
@@ -84,7 +123,7 @@ export default function OvertimeRecord() {
       if (reloadTimerRef.current) clearTimeout(reloadTimerRef.current);
       unsubscribes.forEach((unsubscribe) => { if (typeof unsubscribe === "function") unsubscribe(); });
     };
-  }, [loadLogs]);
+  }, []);
 
   const { totalOTHours, totalOTSpend, totalSessions, dailySummary, maxDaySpend, lineSummary } = useMemo(() => {
     let otHrsSum = 0;
@@ -94,8 +133,8 @@ export default function OvertimeRecord() {
 
     logs.forEach((l) => {
       const otHrs = l.ot_duration_hours || 0;
-      const manHrs = otHrs * (l.staff_count || 0);
-      const spend = manHrs * (l.hourly_ot_rate || 0);
+      const manHrs = l._manHours ?? otHrs * (l.staff_count || 0);
+      const spend = l._spend ?? manHrs * (l.hourly_ot_rate || 12);
       otHrsSum += manHrs;
       otSpendSum += spend;
 
@@ -321,8 +360,8 @@ export default function OvertimeRecord() {
                 <tbody className="divide-y divide-slate-100">
                   {selectedDay.items.map((l) => {
                     const otHrs = l.ot_duration_hours || 0;
-                    const otManHrs = otHrs * (l.staff_count || 0);
-                    const otSpend = otManHrs * (l.hourly_ot_rate || 0);
+                    const otManHrs = l._manHours ?? otHrs * (l.staff_count || 0);
+                    const otSpend = l._spend ?? otManHrs * (l.hourly_ot_rate || 12);
                     const names = Array.isArray(l.staff_names) && l.staff_names.length ? l.staff_names.join(", ") : l.staff_name || "—";
                     return (
                       <tr key={l.id} className="hover:bg-slate-50">

@@ -1,17 +1,21 @@
-import React, { useState } from "react";
+import React, { Suspense, lazy, useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Upload } from "lucide-react";
-import Home from "@/pages/operations/Home";
-import OperationLogs from "@/pages/operations/OperationLogs";
-import OvertimeRecord from "@/pages/operations/OvertimeRecord";
-import WastageLogs from "@/pages/operations/WastageLogs";
-import BaselineCapacity from "@/pages/operations/BaselineCapacity";
-import ShiftLogDraft from "@/pages/operations/ShiftLogDraft";
 import CsvImportPanel from "@/components/import/CsvImportPanel";
 import { IMPORT_ENTITY_CONFIGS } from "@/lib/importEntityConfigs";
+import { useAuth } from "@/lib/AuthContext";
+import { canAccess } from "@/lib/permissions";
+
+const Home = lazy(() => import("@/pages/operations/Home"));
+const OperationLogs = lazy(() => import("@/pages/operations/OperationLogs"));
+const OvertimeRecord = lazy(() => import("@/pages/operations/OvertimeRecord"));
+const WastageLogs = lazy(() => import("@/pages/operations/WastageLogs"));
+const BaselineCapacity = lazy(() => import("@/pages/operations/BaselineCapacity"));
+const ShiftLogDraft = lazy(() => import("@/pages/operations/ShiftLogDraft"));
+const EmployeeListManager = lazy(() => import("@/components/shiftlog/EmployeeListManager"));
 
 const TABS = [
   { value: "overview", label: "Overview", Component: Home },
@@ -20,11 +24,14 @@ const TABS = [
   { value: "wastage_records", label: "Wastage Record", Component: WastageLogs },
   { value: "baseline_capacity", label: "Baseline Capacity", Component: BaselineCapacity },
   { value: "log_entry", label: "Log Entry", Component: ShiftLogDraft },
+  { value: "employee_list", label: "Employee List", Component: EmployeeListManager },
 ];
 
 const STORAGE_KEY = "production_line_logs_active_tab";
 
 export default function ProductionLineLogs() {
+  const { user } = useAuth();
+  const canImportCsv = canAccess(user, "data_import");
   const [tab, setTab] = useState(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -61,24 +68,29 @@ export default function ProductionLineLogs() {
             ))}
           </TabsList>
 
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setImportOpen(true)}
-            className="bg-white border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9] font-medium"
-          >
-            <Upload className="w-4 h-4 mr-1.5" /> Import CSV Data
-          </Button>
+          {canImportCsv && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setImportOpen(true)}
+              className="bg-white border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9] font-medium"
+            >
+              <Upload className="w-4 h-4 mr-1.5" /> Import CSV Data
+            </Button>
+          )}
         </div>
 
         {TABS.map((t) => (
           <TabsContent key={t.value} value={t.value} className="mt-0 focus-visible:outline-none">
-            <t.Component onSavedTab={onTabChange} />
+            <Suspense fallback={<div className="p-8 text-center text-sm text-[#64748B]">Loading...</div>}>
+              <t.Component onSavedTab={onTabChange} />
+            </Suspense>
           </TabsContent>
         ))}
       </Tabs>
 
       {/* Import CSV Data Modal with Destination Selector */}
+      {canImportCsv && (
       <Dialog open={importOpen} onOpenChange={setImportOpen}>
         <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] max-w-2xl max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
@@ -108,6 +120,7 @@ export default function ProductionLineLogs() {
           </div>
         </DialogContent>
       </Dialog>
+      )}
     </div>
   );
 }

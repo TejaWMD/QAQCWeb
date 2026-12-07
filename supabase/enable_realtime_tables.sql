@@ -5,6 +5,7 @@ DECLARE
 BEGIN
   FOREACH tbl IN ARRAY ARRAY[
     'downtimes',
+    'quality_defects',
     'requests',
     'form_configs',
     'capas',
@@ -12,11 +13,22 @@ BEGIN
     'audit_logs',
     'products',
     'packaging_items',
+    'packaging_approvals',
     'production_orders',
     'shift_logs',
     'operation_logs',
     'otlogs',
-    'wastage_logs'
+    'wastage_logs',
+    'wms_stock_items',
+    'warehouse_racks',
+    'finished_goods_inventory',
+    'sales_planning',
+    'batch_records',
+    'rework_records',
+    'packaging_movements',
+    'product_holds',
+    'purchase_requests',
+    'purchase_orders'
   ] LOOP
     IF to_regclass('public.' || tbl) IS NOT NULL THEN
       EXECUTE format('ALTER TABLE public.%I REPLICA IDENTITY FULL', tbl);

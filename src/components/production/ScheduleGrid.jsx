@@ -60,7 +60,7 @@ const Hours = () => (
 
 // Day timeline: one column per machine, 00:00–24:00 down the side. Blocks drag
 // to another time or machine; the actual run shows as a green strip.
-export default function ScheduleGrid({ machines = [], orders = [], dateStr, onOpen, onMoveRequest }) {
+export default function ScheduleGrid({ machines = [], orders = [], dateStr, canMove = true, onOpen, onMoveRequest }) {
   const draggedRef = useRef(false);
   const [hoverMachine, setHoverMachine] = useState("");
 
@@ -70,9 +70,10 @@ export default function ScheduleGrid({ machines = [], orders = [], dateStr, onOp
   const onDrop = (e, machine) => {
     e.preventDefault();
     setHoverMachine("");
+    if (!canMove) return;
     const id = e.dataTransfer.getData("text/plain");
     const order = orders.find((o) => o.id === id);
-    if (!order) return;
+    if (!order || ["Completed", "Cancelled"].includes(order.status)) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const rawMinutes = (e.clientY - rect.top) / PX_PER_MIN;
     const snapped = Math.min(1440 - SLOT_MINUTES, Math.max(0, Math.round(rawMinutes / SLOT_MINUTES) * SLOT_MINUTES));
@@ -145,17 +146,24 @@ export default function ScheduleGrid({ machines = [], orders = [], dateStr, onOp
                   const widthPct = 100 / lanes;
                   const top = startMin * PX_PER_MIN;
                   const height = Math.max(26, (endMin - startMin) * PX_PER_MIN - 2);
-                  const actualTop = order.actual_start ? minuteOfDay(order.actual_start) * PX_PER_MIN : null;
-                  const actualHeight = order.actual_start && order.actual_end
-                    ? Math.max(4, (minuteOfDay(order.actual_end) - minuteOfDay(order.actual_start)) * PX_PER_MIN)
-                    : 6;
+                  const canDragOrder = canMove && !["Completed", "Cancelled"].includes(order.status);
+                  const actStartDay = order.actual_start ? localDateStr(order.actual_start) : "";
+                  const actEndDay = order.actual_end ? localDateStr(order.actual_end) : actStartDay;
+                  const showActual = !!order.actual_start && actStartDay <= dateStr && (!order.actual_end || actEndDay >= dateStr);
+                  const clampedActStart = actStartDay < dateStr ? 0 : minuteOfDay(order.actual_start);
+                  const clampedActEnd = order.actual_end
+                    ? (actEndDay > dateStr ? 1440 : minuteOfDay(order.actual_end))
+                    : Math.min(1440, clampedActStart + 15);
+                  const actualTop = showActual ? clampedActStart * PX_PER_MIN : null;
+                  const actualHeight = showActual ? Math.max(4, (clampedActEnd - clampedActStart) * PX_PER_MIN) : 6;
                   const label = `${order.product_code || ""} · ${order.product_name} · ${fmtTime(order.planned_start)}–${fmtTime(order.planned_end)} · ${order.batches || 1} batch(es) · ${(order.batch_codes || []).join(", ")} · ${fmtQty(order.quantity_cartons)} ctns`;
                   return (
                     <React.Fragment key={order.id}>
                       <div
-                        draggable
+                        draggable={canDragOrder}
                         title={label}
                         onDragStart={(e) => {
+                          if (!canDragOrder) { e.preventDefault(); return; }
                           e.dataTransfer.setData("text/plain", order.id);
                           e.dataTransfer.effectAllowed = "move";
                           draggedRef.current = true;

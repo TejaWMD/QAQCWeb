@@ -47,6 +47,28 @@ export function parseQRPayload(rawInput: string): { ok: true; data: ParsedQR } |
   const cleaned = cleanScannerInput(rawInput);
   if (!cleaned) return { ok: false, error: 'Empty QR input' };
 
+  // Traceability URL QR (e.g. https://.../traceability?batch=CCG131126R)
+  if (/^https?:\/\//i.test(cleaned) || cleaned.includes('batch=')) {
+    const m = cleaned.match(/[?&#]batch=([^&#\s]+)/i);
+    if (m?.[1]) {
+      const batch = decodeURIComponent(m[1]).trim().toUpperCase();
+      if (batch) {
+        return {
+          ok: true,
+          data: {
+            item_name: '',
+            batch_number: batch,
+            expiry_date: '',
+            item_code: '',
+            description: '',
+            textTokens: [],
+            format: 'smart',
+          },
+        };
+      }
+    }
+  }
+
   // JSON format
   if (cleaned.startsWith('{') && cleaned.endsWith('}')) {
     try {
@@ -54,8 +76,9 @@ export function parseQRPayload(rawInput: string): { ok: true; data: ParsedQR } |
       const exp = normalizeDate(String(obj.expiry_date || obj.exp || ''));
       if (!obj.batch_number && !obj.batch) return { ok: false, error: 'Missing batch_number in JSON QR' };
       const item_name = String(obj.item_name || obj.product_name || obj.product || '');
-      const item_code = String(obj.item_code || obj.sku || '');
-      const description = String(obj.description || '');
+      const item_code = String(obj.item_code || obj.product_code || obj.sku || '');
+      const description = String(obj.description || obj.carton_description || '');
+      const mfgRaw = obj.manufacturing_date || obj.production_date || '';
       return {
         ok: true,
         data: {
@@ -64,8 +87,8 @@ export function parseQRPayload(rawInput: string): { ok: true; data: ParsedQR } |
           expiry_date: exp,
           item_code,
           description,
-          gtin: obj.gtin ? String(obj.gtin) : undefined,
-          manufacturing_date: obj.manufacturing_date ? normalizeDate(String(obj.manufacturing_date)) : undefined,
+          gtin: obj.gtin || obj.carton_barcode || obj.barcode ? String(obj.gtin || obj.carton_barcode || obj.barcode) : undefined,
+          manufacturing_date: mfgRaw ? normalizeDate(String(mfgRaw)) || undefined : undefined,
           qr_quantity: obj.quantity ? Number(obj.quantity) : undefined,
           textTokens: [item_code, item_name, description].filter(Boolean),
           format: 'json',
@@ -76,13 +99,7 @@ export function parseQRPayload(rawInput: string): { ok: true; data: ParsedQR } |
     }
   }
 
-  // Pipe-delimited: smart token recognition (handles Old QR, New QR, and any field order)
-  // Rules:
-  // - A date (2027-10-16 or 16/10/2027): Expiry date. If two dates, later is expiry and earlier is production date.
-  // - 3 letters + 6 digits + 1..3 letters (RNC161026B, RRT030826A): Batch number
-  // - Only 8 to 14 digits (9555721709271): Barcode
-  // - Short number such as 3: Ignored
-  // - Any text: Matched against product records
+  // Pipe-delimited: smart token recognition (handles Old QR, New QR, batchQrPayload, and any field order)
   if (cleaned.includes('|')) {
     const parts = cleaned.split('|').map((p) => p.trim()).filter(Boolean);
     const dates: string[] = [];
@@ -90,13 +107,20 @@ export function parseQRPayload(rawInput: string): { ok: true; data: ParsedQR } |
     let barcode = '';
     const textTokens: string[] = [];
 
+    // Standard batch number patterns:
+    // - 2..6 letters + 6 or 8 digits + optional 1..3 letters (e.g. CCG131126R, RNC161026B, SLM25112026A)
+    // - Product-code prefixed 8-digit date + letter (e.g. 99SKLW1000MLX1225112026A)
+    const isBatchToken = (tok: string) =>
+      /^[A-Za-z]{2,6}\d{6,8}[A-Za-z]{1,3}$/.test(tok) ||
+      /^[A-Za-z0-9]{4,20}(?:0[1-9]|[12]\d|3[01])(?:0[1-9]|1[0-2])(?:20\d{2}|\d{2})[A-Za-z]{1,2}$/.test(tok);
+
     for (const part of parts) {
       const asDate = normalizeDate(part);
       if (asDate) {
         dates.push(asDate);
         continue;
       }
-      if (!batchNumber && /^[A-Za-z]{3}\d{6}[A-Za-z]{1,3}$/.test(part)) {
+      if (!batchNumber && isBatchToken(part)) {
         batchNumber = part.toUpperCase();
         continue;
       }
@@ -112,6 +136,16 @@ export function parseQRPayload(rawInput: string): { ok: true; data: ParsedQR } |
       textTokens.push(part);
     }
 
+    // Fallback for batchQrPayload layout `[barcode, name, desc, code, batch, exp]` when batch is custom (e.g. Papadam)
+    if (!batchNumber && parts.length >= 5 && normalizeDate(parts[parts.length - 1])) {
+      const candidate = parts[parts.length - 2];
+      if (candidate && !/\s/.test(candidate) && candidate !== barcode) {
+        batchNumber = candidate.toUpperCase();
+        const idx = textTokens.indexOf(candidate);
+        if (idx >= 0) textTokens.splice(idx, 1);
+      }
+    }
+
     dates.sort(); // ISO dates sort chronologically
     const manufacturing_date = dates.length >= 2 ? dates[0] : undefined;
     const expiry_date = dates.length >= 1 ? dates[dates.length - 1] : '';
@@ -120,13 +154,13 @@ export function parseQRPayload(rawInput: string): { ok: true; data: ParsedQR } |
       const codeToken = textTokens.find((t) => !/\s/.test(t)) || '';
       const nameTokens = textTokens.filter((t) => t !== codeToken);
       const item_name = nameTokens[0] || textTokens[0] || '';
-      const item_code = codeToken || textTokens[1] || barcode || '';
+      const item_code = codeToken || barcode || '';
       const description = nameTokens[1] || nameTokens[0] || item_name;
       return {
         ok: true,
         data: {
           gtin: barcode || undefined,
-          batch_number: batchNumber || (parts[1] || ''),
+          batch_number: batchNumber,
           item_name,
           item_code,
           sku: item_code,

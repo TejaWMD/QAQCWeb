@@ -1,18 +1,24 @@
 import { base44 } from "@/api/base44Client";
 import { logSystemAction } from "@/lib/historyLog";
+import { todayStr } from "@/lib/warehouse";
 
 // Auto-creates a CAPA draft for a failed HACCP critical limit or an active
 // product hold. Skips creation when a draft already exists for the same
 // source record, so raising it repeatedly never duplicates.
 export const createCapaDraft = async (user, { title, source_module, production_line, shift_date, description, source_record_id }) => {
   try {
-    const existing = await base44.entities.CAPA.filter({ source_record_id }, { limit: 1 });
-    if (existing.items?.length) return existing.items[0];
-    const today = new Date().toISOString().slice(0, 10);
+    if (source_record_id) {
+      const existing = await base44.entities.CAPA.filter(
+        { source_record_id, deleted: { $ne: true } },
+        { limit: 1 }
+      );
+      if (existing.items?.length) return existing.items[0];
+    }
+    const today = todayStr();
     const created = await base44.entities.CAPA.create({
       title,
       source_module,
-      source_record_id,
+      source_record_id: source_record_id || "",
       production_line: production_line || "",
       shift_date: shift_date || today,
       description: description || "",

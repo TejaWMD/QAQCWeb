@@ -12,7 +12,7 @@ export const MODULES = [
   { key: "production_schedule", label: "Production Schedule", path: "/production-schedule", description: "Day timeline per machine with drag-and-drop planning" },
   { key: "create_batch", label: "Label Generator", path: "/create-batch", description: "Generate batch labels and view batch records" },
   { key: "batch_scan", label: "Carton Barcode Lookup", path: "/batch-scan", description: "Scan EAN-13 carton barcode to view product & batch history" },
-  { key: "yield_loss", label: "Yield & Loss", path: "/yield-loss", description: "Batch yield, packaging waste, giveaway and rework" },
+  { key: "yield_loss", label: "Rework Items Data", path: "/yield-loss", description: "Residual product loss (planned vs actual cartons by batch number) and rework items data" },
   { key: "recently_deleted", label: "Recently Deleted", path: "/recently-deleted", description: "Deleted production orders, restorable by Admin", adminOnly: true },
   { key: "shift_log", label: "Daily Packaging Entry", path: "/shift-log-draft", description: "Daily packaging line record entry" },
   { key: "operation_record", label: "Operation Record", path: "/operation-logs", description: "Operation output & process improvement records" },
@@ -44,12 +44,13 @@ export const ASSIGNABLE_MODULE_KEYS = MODULES.filter((m) => !m.adminOnly).map((m
 const MANAGER_PRESET_KEYS = ASSIGNABLE_MODULE_KEYS.filter((key) => key !== "qaqc_queries");
 
 export const isAdminUser = (user) => user?.role === "admin" || user?.role === "super_admin";
+export const isEffectiveAdmin = (user) => isAdminUser(user) && !user?.view_as_role;
 
 // FactoryOps roles. A role grants a fixed preset of modules; members without a
 // role keep whatever modules were assigned to them individually.
 export const APP_ROLES = [
   { key: "operator", label: "Operator / Line Leader", preset: ["shift_log", "downtime", "production_orders", "production_schedule", "create_batch", "yield_loss"] },
-  { key: "supervisor", label: "Supervisor", preset: ["qa_haccp", "task_matrix", "positive_release", "shift_log", "downtime", "product_master", "production_orders", "production_schedule", "create_batch", "yield_loss"] },
+  { key: "supervisor", label: "Supervisor", preset: ["qa_haccp", "task_matrix", "positive_release", "production_line_logs", "shift_log", "downtime", "product_master", "production_orders", "production_schedule", "create_batch", "yield_loss"] },
   { key: "qa_officer", label: "QA Officer", preset: ["qa_haccp", "positive_release", "task_matrix", "capa_tracker", "product_master", "yield_loss"] },
   { key: "warehouse_staff", label: "Warehouse Staff", preset: ["wms_warehouse", "packaging_stock"] },
   { key: "warehouse_supervisor", label: "Warehouse Supervisor", preset: ["wms_warehouse", "positive_release", "packaging_stock"] },
@@ -139,7 +140,10 @@ export const canAccess = (user, key) => {
   return [key, ...(MODULE_ALIASES[key] || [])].some((k) => effective.includes(k));
 };
 
-export const moduleForPath = (pathname) => MODULES.find((m) => m.path === pathname)?.key || null;
+export const moduleForPath = (pathname) => {
+  if (pathname === "/rework-items-data") return "yield_loss";
+  return MODULES.find((m) => m.path === pathname)?.key || null;
+};
 
 export const ownsRecord = (user, record) => {
   if (!user || !record) return false;

@@ -47,19 +47,28 @@ export default function ProductMaster() {
   const [busyId, setBusyId] = useState("");
 
   const load = async () => {
-    const [productRows, machineRows, itemRows, settingsDoc, importRows] = await Promise.all([
-      productService.getAllProducts().catch(() => []),
-      loadMachines(),
-      loadPackagingItems(),
-      loadProductSettings(),
-      base44.entities.ProductImport.list("-imported_at", 100).catch(() => []),
-    ]);
-    setProducts(Array.isArray(productRows) ? productRows : []);
-    setMachines(machineRows);
-    setPackagingItems(itemRows);
-    setSettings(settingsDoc);
-    setImports(Array.isArray(importRows) ? importRows : []);
-    setLoading(false);
+    try {
+      const [productRows, machineRows, itemRows, settingsDoc, importRows] = await Promise.all([
+        productService.getAllProducts(),
+        loadMachines(),
+        loadPackagingItems(),
+        loadProductSettings(),
+        base44.entities.ProductImport.list("-imported_at", 100),
+      ]);
+      setProducts(Array.isArray(productRows) ? productRows : []);
+      setMachines(machineRows);
+      setPackagingItems(itemRows);
+      setSettings(settingsDoc);
+      setImports(Array.isArray(importRows) ? importRows : []);
+    } catch (e) {
+      toast({
+        title: "Could not load Product Master",
+        description: e?.message || "Please refresh and try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {

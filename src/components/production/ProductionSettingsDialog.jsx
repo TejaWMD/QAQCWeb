@@ -32,11 +32,19 @@ export default function ProductionSettingsDialog({ open, onClose, settings, user
     setSaving(false);
   }, [open, settings]);
 
-  const preview = buildBatchCodes({
+  const normalPreview = buildBatchCodes({
     code: "RCE",
+    plannedStart: new Date().toISOString(),
+    count: 5,
+    pattern: pattern || BATCH_PATTERN_DEFAULT,
+  }).join(", ");
+
+  const exceptionPreview = buildBatchCodes({
+    code: "RCP",
     plannedStart: new Date().toISOString(),
     count: 3,
     pattern: pattern || BATCH_PATTERN_DEFAULT,
+    forceUniquePerBatch: true,
   }).join(", ");
 
   const save = async () => {
@@ -65,7 +73,12 @@ export default function ProductionSettingsDialog({ open, onClose, settings, user
           <div className="space-y-1">
             <label className={labelClass}>Batch number pattern</label>
             <Input value={pattern} onChange={(e) => setPattern(e.target.value)} className={inputClass} placeholder={BATCH_PATTERN_DEFAULT} />
-            <p className="text-[11px] text-[#64748B]">Example for today: <span className="text-[#1D4ED8]">{preview}</span></p>
+            <p className="text-[11px] text-[#64748B]">
+              Normal products (all batches on same day share suffix A): <span className="text-[#1D4ED8] font-mono">{normalPreview}</span>
+            </p>
+            <p className="text-[11px] text-[#64748B]">
+              Rasto Carbonara / Mushroom / Traditional (200g, 220g, 350g) per-batch: <span className="text-[#1D4ED8] font-mono">{exceptionPreview}</span>
+            </p>
           </div>
 
           <div className="rounded-lg border border-[#E2E8F0] bg-white p-2">

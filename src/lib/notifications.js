@@ -71,7 +71,7 @@ async function resolvePushRecipients({
       let query = supabase
         .from("users")
         .select("id, name, email")
-        .eq("deleted", false)
+        .neq("deleted", true)
         .limit(1);
       if (requesterId) {
         query = query.eq("id", requesterId);
@@ -88,6 +88,7 @@ async function resolvePushRecipients({
   }
 
   // 2. Resolve the requester from MainApp's users table
+  let requesterExplicitlyBlocked = false;
   if (mainAppSupabase) {
     try {
       let matchedUser = null;
@@ -108,19 +109,25 @@ async function resolvePushRecipients({
         matchedUser = Array.isArray(data) ? data[0] : null;
       }
 
-      addMainAppUserIfEligible(matchedUser);
+      if (matchedUser && !hasQaqcAppAccess(matchedUser)) {
+        requesterExplicitlyBlocked = true;
+      } else {
+        addMainAppUserIfEligible(matchedUser);
+      }
     } catch (err) {
       console.warn("Could not resolve MainApp requester for push notification:", err);
     }
   }
 
-  // Also include QAQCWeb requesterId / email directly if not the actor
-  const cleanRequesterId = String(requesterId || "").trim();
-  if (cleanRequesterId && !actorIds.has(cleanRequesterId) && !(actorEmail && targetEmail === actorEmail)) {
-    recipientIds.add(cleanRequesterId);
-  }
-  if (targetEmail && targetEmail !== actorEmail) {
-    recipientEmails.add(targetEmail);
+  // Also include QAQCWeb requesterId / email directly if not the actor and not revoked in MainApp
+  if (!requesterExplicitlyBlocked) {
+    const cleanRequesterId = String(requesterId || "").trim();
+    if (cleanRequesterId && !actorIds.has(cleanRequesterId) && !(actorEmail && targetEmail === actorEmail)) {
+      recipientIds.add(cleanRequesterId);
+    }
+    if (targetEmail && targetEmail !== actorEmail) {
+      recipientEmails.add(targetEmail);
+    }
   }
 
   // 3. Resolve all Admins from MainApp's users table so every admin is notified
@@ -146,7 +153,7 @@ async function resolvePushRecipients({
       .from("users")
       .select("id, name, email, role")
       .in("role", ["admin", "super_admin"])
-      .eq("deleted", false);
+      .neq("deleted", true);
     if (Array.isArray(qaqcAdmins)) {
       const candidateAdmins = qaqcAdmins.filter((adminRow) => !isActorUser(adminRow));
       const emailsToLookup = [];
@@ -280,7 +287,7 @@ function writeLocal(items) {
 
 export async function loadAllNotifications() {
   try {
-    const page = await base44.entities.FormConfig.filter({ key: STORAGE_KEY }, { limit: 1 });
+    const page = await base44.entities.FormConfig.filter({ key: STORAGE_KEY }, { limit: 1, throwOnError: true });
     const doc = (page.items || [])[0];
     const items = doc?.required?.items;
     if (Array.isArray(items)) {
@@ -297,7 +304,7 @@ async function saveAllNotifications(items) {
   const trimmed = (Array.isArray(items) ? items : []).slice(0, MAX_NOTIFICATIONS);
   writeLocal(trimmed);
   const recordPatch = { required: { items: trimmed } };
-  const page = await base44.entities.FormConfig.filter({ key: STORAGE_KEY }, { limit: 1 });
+  const page = await base44.entities.FormConfig.filter({ key: STORAGE_KEY }, { limit: 1, throwOnError: true });
   const existing = (page.items || [])[0];
   if (existing?.id) {
     await base44.entities.FormConfig.update(existing.id, recordPatch);

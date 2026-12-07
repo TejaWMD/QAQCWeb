@@ -6,6 +6,8 @@ import { useEffect, useRef } from 'react';
 export function useHardwareScanner(onScan: (value: string) => void, enabled = true) {
   const bufferRef = useRef('');
   const lastTimeRef = useRef(0);
+  const onScanRef = useRef(onScan);
+  onScanRef.current = onScan;
 
   useEffect(() => {
     if (!enabled) return;
@@ -27,7 +29,7 @@ export function useHardwareScanner(onScan: (value: string) => void, enabled = tr
         const scanned = bufferRef.current.trim();
         bufferRef.current = '';
         if (scanned.length >= 4) {
-          onScan(scanned);
+          onScanRef.current(scanned);
         }
         return;
       }
@@ -39,5 +41,5 @@ export function useHardwareScanner(onScan: (value: string) => void, enabled = tr
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onScan, enabled]);
+  }, [enabled]);
 }

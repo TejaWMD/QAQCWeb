@@ -34,14 +34,15 @@ export default function InlineCell({ value, display, type = "text", onSave, canE
           type={type}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
+          onBlur={commit}
           onKeyDown={(e) => {
             if (e.key === "Enter") commit();
             if (e.key === "Escape") { setDraft(value ?? ""); setEditing(false); }
           }}
           className={`${inputClass} h-7 text-xs`}
         />
-        <button type="button" onClick={commit} className="text-emerald-700 hover:text-[#0F294A]"><Check className="w-3.5 h-3.5" /></button>
-        <button type="button" onClick={() => { setDraft(value ?? ""); setEditing(false); }} className="text-[#64748B] hover:text-[#0F294A]"><X className="w-3.5 h-3.5" /></button>
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={commit} className="text-emerald-700 hover:text-[#0F294A]"><Check className="w-3.5 h-3.5" /></button>
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { setDraft(value ?? ""); setEditing(false); }} className="text-[#64748B] hover:text-[#0F294A]"><X className="w-3.5 h-3.5" /></button>
       </div>
     );
   }

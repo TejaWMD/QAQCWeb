@@ -19,7 +19,7 @@ export async function loadUserOptions() {
     supabase
       .from("users")
       .select("id, name, email, role_label, dept, status")
-      .eq("deleted", false)
+      .neq("deleted", true)
       .order("name", { ascending: true })
   );
   return rows
@@ -67,6 +67,7 @@ export async function loadSupplierOptions() {
     supabase
       .from("suppliers")
       .select("id, name, category, contact_person, status")
+      .neq("deleted", true)
       .order("name", { ascending: true })
   );
   return rows
@@ -83,6 +84,7 @@ export async function loadPurchaseOrderOptions() {
     supabase
       .from("purchase_orders")
       .select("id, po_number, supplier_name, status")
+      .neq("deleted", true)
       .order("created_at", { ascending: false })
       .limit(300)
   );
@@ -100,7 +102,7 @@ export async function loadProductionOrderOptions() {
     supabase
       .from("production_orders")
       .select("id, order_number, product_code, product_name, machine, batch_codes, status, planned_start")
-      .eq("deleted", false)
+      .neq("deleted", true)
       .order("planned_start", { ascending: false })
       .limit(300)
   );
@@ -119,7 +121,7 @@ export async function loadBatchOptions() {
     supabase
       .from("batch_records")
       .select("id, batch_number, product_id, product_code, product_name, machine, production_date")
-      .eq("deleted", false)
+      .neq("deleted", true)
       .order("production_date", { ascending: false })
       .limit(500)
   );
@@ -127,25 +129,28 @@ export async function loadBatchOptions() {
     .filter((b) => b.batch_number)
     .map((b) => ({
       ...b,
+      production_date: b.production_date ? String(b.production_date).slice(0, 10) : "",
       value: b.batch_number,
       label: b.batch_number,
-      sublabel: [b.product_code || b.product_name, b.production_date].filter(Boolean).join(" · "),
+      sublabel: [b.product_code || b.product_name, b.production_date ? String(b.production_date).slice(0, 10) : ""].filter(Boolean).join(" · "),
     }));
 }
 
 export async function loadMaterialAndPackagingOptions() {
   const [pkg, wh] = await Promise.all([
     productService.getPackagingItems(),
-    safeRows(supabase.from("warehouse_items").select("id, item_code, description, unit, category").order("item_code")),
+    safeRows(supabase.from("warehouse_items").select("id, item_code, description, unit, category").neq("deleted", true).order("item_code")),
   ]);
   const out = [];
   for (const p of pkg || []) {
     const label = p.description ? `${p.item_code} — ${p.description}` : p.item_code;
     out.push({
       id: p.id,
+      item_code: p.item_code,
+      description: p.description || p.item_code,
       source: "packaging",
       unit: p.unit || "PCS",
-      value: p.description || p.item_code,
+      value: p.item_code ? `${p.item_code} — ${p.description || ""}`.replace(/\s—\s$/, "") : (p.description || p.id),
       label,
       sublabel: [p.category, p.unit].filter(Boolean).join(" · "),
     });
@@ -154,9 +159,11 @@ export async function loadMaterialAndPackagingOptions() {
     const label = w.description ? `${w.item_code} — ${w.description}` : w.item_code;
     out.push({
       id: w.id,
+      item_code: w.item_code,
+      description: w.description || w.item_code,
       source: "warehouse",
       unit: w.unit || "kg",
-      value: w.description || w.item_code,
+      value: w.item_code ? `${w.item_code} — ${w.description || ""}`.replace(/\s—\s$/, "") : (w.description || w.id),
       label,
       sublabel: [w.category, w.unit].filter(Boolean).join(" · "),
     });
@@ -204,6 +211,7 @@ export async function loadProductHoldOptions() {
     supabase
       .from("product_holds")
       .select("id, batch_number, product_name, hold_reason, status")
+      .neq("deleted", true)
       .order("created_at", { ascending: false })
       .limit(200)
   );
@@ -216,8 +224,8 @@ export async function loadProductHoldOptions() {
 
 export async function loadLineTypeOptions() {
   const [prodRows, baseRows] = await Promise.all([
-    safeRows(supabase.from("products").select("line_type").eq("deleted", false)),
-    safeRows(supabase.from("baseline_capacitys").select("packing_line_code")),
+    safeRows(supabase.from("products").select("line_type").neq("deleted", true)),
+    safeRows(supabase.from("baseline_capacitys").select("packing_line_code").neq("deleted", true)),
   ]);
   const vals = new Set();
   for (const r of prodRows) if (r.line_type) vals.add(String(r.line_type).trim());

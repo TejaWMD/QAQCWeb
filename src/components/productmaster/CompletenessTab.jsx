@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { productService } from "@/services/productService";
 import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,7 +27,7 @@ export default function CompletenessTab({ products = [], brands = [], user, onRe
     try {
       const form = { ...productToForm(product), [field]: value };
       const payload = productPayload(form);
-      await base44.entities.Product.update(product.id, payload);
+      await productService.updateProduct(product.id, payload);
       await auditFieldChanges({ user, recordId: product.product_code, before: product, after: payload });
       toast({ title: "Saved", description: `${product.product_code} updated` });
       await onReload?.();
@@ -73,6 +73,7 @@ export default function CompletenessTab({ products = [], brands = [], user, onRe
             <SelectContent>
               <SelectItem value="all">All statuses</SelectItem>
               <SelectItem value="Active">Active</SelectItem>
+              <SelectItem value="Pending">Pending</SelectItem>
               <SelectItem value="Inactive">Inactive</SelectItem>
             </SelectContent>
           </Select>

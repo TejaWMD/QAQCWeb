@@ -25,7 +25,7 @@ export const DEFAULT_QC_STATE = {
 export async function loadQaSection(key, fallback) {
   const storageKey = `${STORAGE_PREFIX}${key}`;
   try {
-    const page = await base44.entities.FormConfig.filter({ key: storageKey }, { limit: 1 });
+    const page = await base44.entities.FormConfig.filter({ key: storageKey }, { limit: 1, throwOnError: true });
     const doc = (page.items || [])[0];
     const remotePayload =
       doc?.payload !== undefined && doc?.payload !== null
@@ -61,7 +61,7 @@ export async function saveQaSection(key, payload) {
   // Persist inside the existing JSONB column `required.qa_payload`
   // so Supabase saves cleanly without triggering missing-column retries.
   const recordPatch = { required: { qa_payload: payload } };
-  const page = await base44.entities.FormConfig.filter({ key: storageKey }, { limit: 1 });
+  const page = await base44.entities.FormConfig.filter({ key: storageKey }, { limit: 1, throwOnError: true });
   const existing = (page.items || [])[0];
   if (existing?.id) {
     await base44.entities.FormConfig.update(existing.id, recordPatch);

@@ -4,7 +4,9 @@ import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { listAllUsers } from "@/services/authService";
 import { useAuth } from "@/lib/AuthContext";
-import { actingUserName, appRoleOf } from "@/lib/permissions";
+import { actingUserName, appRoleOf, canChangeRecord } from "@/lib/permissions";
+import { deleteEntityWithCleanup } from "@/lib/deleteIntegrity";
+import { eventStamp, todayStr } from "@/lib/warehouse";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -62,11 +64,6 @@ const CATEGORY_META = {
 const SOURCE_PILL = {
   Routine: "bg-slate-700/40 text-slate-300 border border-slate-600/40",
   "From production": "bg-cyan-500/15 text-cyan-300 border border-cyan-500/30",
-};
-
-const eventStamp = () => {
-  const d = new Date();
-  return `${d.toISOString().slice(0, 10)} ${d.toTimeString().slice(0, 8)}`;
 };
 
 function normalizeCategory(rawStatus) {
@@ -127,7 +124,8 @@ export default function TaskMatrix({ embedded = false } = {}) {
   const [memberFilter, setMemberFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState(() => {
     const st = String(searchParams.get("status") || "").toLowerCase();
-    if (st === "overdue" || st === "pending") return "Pending";
+    if (st === "overdue") return "Overdue";
+    if (st === "pending") return "Pending";
     return "all";
   });
   const [selectedTask, setSelectedTask] = useState(null);
@@ -141,7 +139,7 @@ export default function TaskMatrix({ embedded = false } = {}) {
     owner: myDisplayName,
     module: "Routine",
     production_line: "",
-    shift_date: new Date().toISOString().slice(0, 10),
+    shift_date: todayStr(),
     due_date: "",
     priority: "Medium",
     status: "Pending",
@@ -236,6 +234,14 @@ export default function TaskMatrix({ embedded = false } = {}) {
 
   const visibleTasks = useMemo(() => {
     if (categoryFilter === "all") return scopedTasks;
+    if (categoryFilter === "Overdue") {
+      const today = todayStr();
+      return scopedTasks.filter(
+        (t) =>
+          t.status === "Overdue" ||
+          (!["Completed", "Verified"].includes(t.status) && !!t.due_date && String(t.due_date).slice(0, 10) < today)
+      );
+    }
     return scopedTasks.filter((t) => normalizeCategory(t.status) === categoryFilter);
   }, [scopedTasks, categoryFilter]);
 
@@ -281,7 +287,7 @@ export default function TaskMatrix({ embedded = false } = {}) {
       owner: defaultOwner,
       module: "Routine",
       production_line: "",
-      shift_date: new Date().toISOString().slice(0, 10),
+      shift_date: todayStr(),
       due_date: "",
       priority: "Medium",
       status: "Pending",
@@ -290,6 +296,10 @@ export default function TaskMatrix({ embedded = false } = {}) {
   };
 
   const openEditModal = (t) => {
+    if (!canChangeRecord(user, t)) {
+      toast.error("You don't have permission to edit this task.");
+      return;
+    }
     setEditingId(t.id);
     setForm({
       title: t.title || "",
@@ -297,7 +307,7 @@ export default function TaskMatrix({ embedded = false } = {}) {
       owner: t.owner || myDisplayName,
       module: SOURCES.includes(t.module) ? t.module : "Routine",
       production_line: t.production_line || "Today",
-      shift_date: String(t.shift_date || new Date().toISOString()).slice(0, 10),
+      shift_date: t.shift_date ? String(t.shift_date).slice(0, 10) : todayStr(),
       due_date: t.due_date ? String(t.due_date).slice(0, 10) : "",
       priority: t.priority || "Medium",
       status: normalizeCategory(t.status),
@@ -320,7 +330,7 @@ export default function TaskMatrix({ embedded = false } = {}) {
         owner: assignedOwner,
         module: form.module,
         production_line: form.production_line.trim() || "Today",
-        shift_date: form.shift_date || new Date().toISOString().slice(0, 10),
+        shift_date: form.shift_date || todayStr(),
         due_date: form.due_date || null,
         priority: form.priority || "Medium",
         status: normalizeCategory(form.status),
@@ -328,6 +338,21 @@ export default function TaskMatrix({ embedded = false } = {}) {
       };
       if (editingId) {
         await base44.entities.Task.update(editingId, payload);
+        try {
+          await base44.entities.AuditLog.create({
+            event_time: new Date().toISOString(),
+            event_stamp: eventStamp(),
+            user_name: actingUserName(user),
+            module: "Supervisor Task Matrix",
+            action: "Updated",
+            record_id: editingId,
+            details: `Task "${payload.title}" updated (${payload.status})`,
+            old_value: "",
+            new_value: payload.status,
+          });
+        } catch {
+          // Non-blocking audit log
+        }
         toast.success("To-do updated.");
       } else {
         const created = await base44.entities.Task.create(payload);
@@ -359,9 +384,28 @@ export default function TaskMatrix({ embedded = false } = {}) {
   };
 
   const handleDeleteTask = async (task) => {
+    if (!canChangeRecord(user, task)) {
+      toast.error("You don't have permission to delete this task.");
+      return;
+    }
     if (!window.confirm(`Delete to-do "${task.title}"?`)) return;
     try {
-      await base44.entities.Task.delete(task.id);
+      await deleteEntityWithCleanup("Task", task.id);
+      try {
+        await base44.entities.AuditLog.create({
+          event_time: new Date().toISOString(),
+          event_stamp: eventStamp(),
+          user_name: actingUserName(user),
+          module: "Supervisor Task Matrix",
+          action: "Deleted",
+          record_id: task.id,
+          details: `Task "${task.title}" deleted`,
+          old_value: task.status || "",
+          new_value: "",
+        });
+      } catch {
+        // Non-blocking audit log
+      }
       toast.success("To-do deleted.");
       await load(true);
     } catch (err) {
@@ -653,7 +697,16 @@ export default function TaskMatrix({ embedded = false } = {}) {
                 </Select>
               </div>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="space-y-1.5">
+                <label className="text-xs text-slate-400">Due Date</label>
+                <Input
+                  type="date"
+                  value={form.due_date || ""}
+                  onChange={(e) => setForm({ ...form, due_date: e.target.value })}
+                  className="bg-[#0b1120] border-[#293548] text-white"
+                />
+              </div>
               <div className="space-y-1.5">
                 <label className="text-xs text-slate-400">Due (Time / Label)</label>
                 <Input

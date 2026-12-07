@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { useToast } from "@/components/ui/use-toast";
@@ -9,20 +10,20 @@ import { panelClass, primaryButton, labelClass } from "@/components/planning/sty
 import { actingUserName } from "@/lib/permissions";
 import { loadProducts } from "@/lib/planning";
 import { loadBatchRecords, fmtDay } from "@/lib/labels";
-import { canApproveRework, canEnterYieldLoss, fmtKg, loadBatchYields, loadReworks, logYieldAudit } from "@/lib/yieldLoss";
+import { canApproveRework, canEnterYieldLoss, fmtKg, loadReworks, logYieldAudit } from "@/lib/yieldLoss";
 
 export default function ReworkTab({ settings }) {
   const { user } = useAuth();
   const { toast } = useToast();
-  const [data, setData] = useState({ reworks: [], records: [], products: [], yields: [] });
+  const [data, setData] = useState({ reworks: [], records: [], products: [] });
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
   const [busyId, setBusyId] = useState("");
 
   const load = async () => {
     try {
-      const [reworks, records, products, yields] = await Promise.all([loadReworks(), loadBatchRecords(), loadProducts(), loadBatchYields()]);
-      setData({ reworks, records, products, yields });
+      const [reworks, records, products] = await Promise.all([loadReworks(), loadBatchRecords(), loadProducts()]);
+      setData({ reworks, records, products });
     } catch (e) {
       toast({ variant: "destructive", title: "Could not load rework records", description: e?.message || "Please try again." });
     } finally {
@@ -105,7 +106,11 @@ export default function ReworkTab({ settings }) {
                   <td className="px-3 py-2 text-[#1D4ED8] font-semibold whitespace-nowrap">{r.rework_lot_id}</td>
                   <td className="px-3 py-2 text-[#0F294A] whitespace-nowrap">{fmtDay(r.rework_date)}</td>
                   <td className="px-3 py-2 text-[#64748B]">
-                    {r.source_batch}
+                    {r.source_batch ? (
+                      <Link to={`/traceability?batch=${encodeURIComponent(r.source_batch)}`} className="font-mono text-[#1D4ED8] hover:underline">
+                        {r.source_batch}
+                      </Link>
+                    ) : "—"}
                     <span className="block text-[10px] text-[#64748B]">{r.product_name}</span>
                   </td>
                   <td className="px-3 py-2 text-right text-[#334155]">{fmtKg(r.quantity_kg)}</td>
@@ -113,7 +118,11 @@ export default function ReworkTab({ settings }) {
                   <td className="px-3 py-2 text-[#64748B]">{r.reason}</td>
                   <td className="px-3 py-2 text-[#64748B]">
                     {r.disposition}
-                    {r.reused_batch && <span className="block text-[10px] text-[#1D4ED8]">→ {r.reused_batch}{r.reused_qty_kg ? ` (${fmtKg(r.reused_qty_kg)})` : ""}</span>}
+                    {r.reused_batch && (
+                      <Link to={`/traceability?batch=${encodeURIComponent(r.reused_batch)}`} className="block text-[10px] text-[#1D4ED8] hover:underline">
+                        → {r.reused_batch}{r.reused_qty_kg ? ` (${fmtKg(r.reused_qty_kg)})` : ""}
+                      </Link>
+                    )}
                   </td>
                   <td className="px-3 py-2">
                     <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full border ${
@@ -157,7 +166,6 @@ export default function ReworkTab({ settings }) {
         settings={settings}
         records={data.records}
         products={data.products}
-        yields={data.yields}
         reworks={data.reworks}
         onSaved={load}
       />

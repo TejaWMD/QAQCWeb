@@ -1,13 +1,13 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Download } from "lucide-react";
+import { Download, RotateCcw } from "lucide-react";
 import { MOVEMENT_CSV_COLUMNS, MOVEMENT_TYPES, fmtQty, loadPackagingSettings } from "@/lib/packaging";
-import { downloadCsv } from "@/lib/warehouse";
+import { downloadCsv, todayStr } from "@/lib/warehouse";
 import { fmtDay } from "@/lib/labels";
 
 const FIELD = "bg-white border-[#E2E8F0] text-[#0F294A]";
@@ -43,27 +43,50 @@ export default function PackagingMovements({ embedded = false }) {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [refreshTick, setRefreshTick] = useState(0);
+  const lastFilterKeyRef = useRef("");
 
   useEffect(() => {
+    let mounted = true;
     (async () => {
       try {
         const [itemRows, settings] = await Promise.all([
           base44.entities.PackagingItem.list("item_code", 500),
           loadPackagingSettings(),
         ]);
+        if (!mounted) return;
         setItems(Array.isArray(itemRows) ? itemRows : []);
         setCategories(settings.categories);
         const distinct = await base44.entities.PackagingMovement.list({ distinct: "user_name" });
-        setUsers((distinct.items || []).filter(Boolean));
-      } catch {
-        setUsers([]);
+        if (mounted) setUsers((distinct.items || []).filter(Boolean));
+      } catch (err) {
+        if (mounted) {
+          setUsers([]);
+          toast.error(err?.message || "Could not load movement filter options.");
+        }
       }
     })();
+    let timer = null;
+    const unsub = base44.entities.PackagingMovement.subscribe?.(() => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        setRefreshTick((t) => t + 1);
+      }, 300);
+    });
+    return () => {
+      mounted = false;
+      if (timer) clearTimeout(timer);
+      if (typeof unsub === "function") unsub();
+    };
   }, []);
 
   useEffect(() => {
     let alive = true;
-    setLoading(true);
+    const filterKey = JSON.stringify(filters);
+    const filterChanged = lastFilterKeyRef.current !== filterKey;
+    lastFilterKeyRef.current = filterKey;
+    if (filterChanged) setLoading(true);
     const timer = setTimeout(async () => {
       try {
         const page = await base44.entities.PackagingMovement.filter(buildQuery(filters), { sort: "-created_date", limit: 100 });
@@ -72,13 +95,13 @@ export default function PackagingMovements({ embedded = false }) {
         setCursor(page.next_cursor || null);
         setHasMore(!!page.has_more);
       } catch (e) {
-        if (alive) toast.error(e?.message || "Could not load stock movements.");
+        if (alive && filterChanged) toast.error(e?.message || "Could not load stock movements.");
       } finally {
         if (alive) setLoading(false);
       }
     }, 250);
     return () => { alive = false; clearTimeout(timer); };
-  }, [filters]);
+  }, [filters, refreshTick]);
 
   const loadMore = async () => {
     if (!cursor) return;
@@ -99,7 +122,7 @@ export default function PackagingMovements({ embedded = false }) {
     setExporting(true);
     try {
       const page = await base44.entities.PackagingMovement.filter(buildQuery(filters), { sort: "-created_date", limit: 1000 });
-      downloadCsv(`stock-movements-${new Date().toISOString().slice(0, 10)}.csv`, MOVEMENT_CSV_COLUMNS, page.items || []);
+      downloadCsv(`stock-movements-${todayStr()}.csv`, MOVEMENT_CSV_COLUMNS, page.items || []);
     } catch (e) {
       toast.error(e?.message || "Could not export stock movements.");
     } finally {
@@ -108,6 +131,7 @@ export default function PackagingMovements({ embedded = false }) {
   };
 
   const set = (key, value) => setFilters((f) => ({ ...f, [key]: value }));
+  const hasFilters = Object.entries(filters).some(([k, v]) => v !== EMPTY[k]);
 
   return (
     <div className={embedded ? "space-y-4" : "min-h-screen bg-[#F6F8FC] p-4 md:p-6 space-y-4"}>
@@ -117,14 +141,21 @@ export default function PackagingMovements({ embedded = false }) {
         ) : (
           <p className="text-xs text-[#64748B]">{loading ? "Loading…" : `${rows.length} movements`}</p>
         )}
-        <Button onClick={exportCsv} disabled={exporting} size="sm" variant="outline" className="border-[#E2E8F0] bg-white text-[#0F294A] hover:bg-[#F1F5F9]">
-          <Download className="w-3.5 h-3.5 mr-1.5" /> {exporting ? "Exporting..." : "Export CSV"}
-        </Button>
+        <div className="flex items-center gap-2">
+          {hasFilters && (
+            <Button onClick={() => setFilters(EMPTY)} size="sm" variant="ghost" className="text-[#64748B] hover:text-[#0F294A]">
+              <RotateCcw className="w-3.5 h-3.5 mr-1" /> Clear
+            </Button>
+          )}
+          <Button onClick={exportCsv} disabled={exporting} size="sm" variant="outline" className="border-[#E2E8F0] bg-white text-[#0F294A] hover:bg-[#F1F5F9]">
+            <Download className="w-3.5 h-3.5 mr-1.5" /> {exporting ? "Exporting..." : "Export CSV"}
+          </Button>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-2">
-        <Input type="date" value={filters.from} onChange={(e) => set("from", e.target.value)} className={FIELD} />
-        <Input type="date" value={filters.to} onChange={(e) => set("to", e.target.value)} className={FIELD} />
+        <Input type="date" aria-label="From date" title="From date" value={filters.from} onChange={(e) => set("from", e.target.value)} className={FIELD} />
+        <Input type="date" aria-label="To date" title="To date" value={filters.to} onChange={(e) => set("to", e.target.value)} className={FIELD} />
         <Select value={filters.item} onValueChange={(v) => set("item", v)}>
           <SelectTrigger className={FIELD}><SelectValue /></SelectTrigger>
           <SelectContent>

@@ -11,21 +11,11 @@ export async function deleteEntityWithCleanup(entity, id) {
   if (!entity || !id) return;
 
   if (entity === "CAPA") {
-    const linkedChecks = await base44.entities.FillCheck.filter({ capa_id: id }, { limit: 500 });
-    await Promise.all(
-      (linkedChecks.items || []).map((check) =>
-        base44.entities.FillCheck.update(check.id, { capa_id: "" })
-      )
-    );
+    await base44.entities.FillCheck.updateMany({ capa_id: id }, { capa_id: "" });
   }
 
-  if (["HACCPCheck", "ProductHold", "FillCheck", "QualityDefect"].includes(entity)) {
-    const linkedCapas = await base44.entities.CAPA.filter({ source_record_id: id }, { limit: 100 });
-    await Promise.all(
-      (linkedCapas.items || []).map((capa) =>
-        base44.entities.CAPA.update(capa.id, { source_record_id: "" })
-      )
-    );
+  if (["HACCPCheck", "ProductHold", "FillCheck", "QualityDefect", "Downtime", "Request"].includes(entity)) {
+    await base44.entities.CAPA.updateMany({ source_record_id: id }, { source_record_id: null });
   }
 
   await base44.entities[entity].delete(id);
@@ -39,13 +29,14 @@ export async function deleteWarehouseRackSafely(rack) {
   if (!rack?.id) return { action: "none" };
   const code = rack.rack_code;
 
-  const [whCount, pkgCount, wmsCount] = await Promise.all([
-    code ? base44.entities.GoodsReceipt.count({ rack_location: code }).catch(() => 0) : 0,
-    code ? base44.entities.PackagingItem.count({ default_rack: code }).catch(() => 0) : 0,
-    code ? base44.entities.WmsStockItem.count({ rack: code }).catch(() => 0) : 0,
+  const [whCount, pkgCount, pkgMovCount, wmsCount] = await Promise.all([
+    code ? base44.entities.GoodsReceipt.count({ rack_location: code, deleted: { $ne: true } }).catch(() => 0) : 0,
+    code ? base44.entities.PackagingItem.count({ default_rack: code, deleted: { $ne: true } }).catch(() => 0) : 0,
+    code ? base44.entities.PackagingMovement.count({ rack_location: code, deleted: { $ne: true } }).catch(() => 0) : 0,
+    code ? base44.entities.WmsStockItem.count({ rack: code, deleted: { $ne: true }, status: { $ne: "shipped" } }).catch(() => 0) : 0,
   ]);
 
-  const refCount = (whCount || 0) + (pkgCount || 0) + (wmsCount || 0);
+  const refCount = (whCount || 0) + (pkgCount || 0) + (pkgMovCount || 0) + (wmsCount || 0);
   if (refCount > 0) {
     await base44.entities.WarehouseRack.update(rack.id, { status: "Inactive" });
     return { action: "deactivated", refCount };
@@ -101,10 +92,11 @@ export async function archiveMachineSafely(machineId, machineName) {
 
   const now = new Date().toISOString();
   if (machineName) {
-    await supabase
+    const { error: prodErr } = await supabase
       .from("products")
       .update({ default_machine: "", updated_at: now })
       .eq("default_machine", machineName);
+    if (prodErr) throw new Error(prodErr.message);
   }
 
   const { error } = await supabase

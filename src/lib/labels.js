@@ -4,7 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { actingUserName, isAdminUser } from "@/lib/permissions";
 import { eventStamp } from "@/lib/warehouse";
 import { num } from "@/lib/planning";
-import { checkBarcode } from "@/lib/productMaster";
+import { checkBarcode, cleanBarcode } from "@/lib/productMaster";
 
 export const LABEL_SETTINGS_KEY = "labels";
 export const ECC_LEVELS = ["L", "M", "Q", "H"];
@@ -54,6 +54,9 @@ export const saveLabelSettings = async ({ settings, user }) => {
     updated_by: actingUserName(user),
   };
   if (settings.id) return base44.entities.LabelSettings.update(settings.id, payload);
+  const existingPage = await base44.entities.LabelSettings.filter({ key: LABEL_SETTINGS_KEY }, { limit: 1, throwOnError: true });
+  const existingId = (existingPage.items || [])[0]?.id;
+  if (existingId) return base44.entities.LabelSettings.update(existingId, payload);
   return base44.entities.LabelSettings.create(payload);
 };
 
@@ -131,6 +134,15 @@ export const fmtDay = (dateStr) => {
 export const traceUrlFor = (batchNumber) =>
   `${window.location.origin}${window.location.pathname}#/traceability?batch=${encodeURIComponent(batchNumber || "")}`;
 
+// Ensures the barcode value is strictly a Carton Barcode and never a batch number.
+export const sanitizeCartonBarcode = (rawCartonBarcode, batchNumber = "") => {
+  const cleaned = cleanBarcode(rawCartonBarcode);
+  if (!cleaned) return "";
+  const batch = String(batchNumber || "").trim().toUpperCase();
+  if (batch && cleaned.toUpperCase() === batch) return "";
+  return cleaned;
+};
+
 export const batchQrPayload = ({
   cartonBarcode,
   productName,
@@ -139,11 +151,11 @@ export const batchQrPayload = ({
   batchNumber,
   expiryDate,
 } = {}) => {
-  const barcode = String(cartonBarcode || "").replace(/^\*+/, "").trim();
+  const batch = String(batchNumber || "").trim().toUpperCase();
+  const barcode = sanitizeCartonBarcode(cartonBarcode, batch);
   const name = String(productName || "").trim();
   const desc = String(cartonDescription || productName || "").trim();
   const code = String(productCode || "").trim();
-  const batch = String(batchNumber || "").trim().toUpperCase();
   const exp = expiryDate ? String(expiryDate).slice(0, 10) : "";
   return [barcode, name, desc, code, batch, exp].filter(Boolean).join(" | ");
 };
@@ -152,7 +164,8 @@ export const qrImageUrl = (payload, ecc = "M", sizePx = 420) =>
   `https://api.qrserver.com/v1/create-qr-code/?size=${sizePx}x${sizePx}&ecc=${ECC_LEVELS.includes(ecc) ? ecc : "M"}&margin=0&data=${encodeURIComponent(payload || "")}`;
 
 export const barcodeImageUrl = (code) => {
-  const clean = String(code || "").replace(/^\*+/, "").trim();
+  const clean = cleanBarcode(code);
+  if (!clean) return "";
   const useEan13 = clean.length === 13 && checkBarcode(clean).ok;
   const bcid = useEan13 ? "ean13" : "code128";
   return `https://bwipjs-api.metafloor.com/?bcid=${bcid}&text=${encodeURIComponent(clean)}&scale=3&height=12&includetext=false&paddingwidth=0&paddingheight=0&backgroundcolor=ffffff`;

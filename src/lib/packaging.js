@@ -1,7 +1,7 @@
 // Shared logic for the Packaging Stock module: stock maths, movement logging,
 // batch (FEFO) helpers and the approval rules for counts and large issues.
 import { base44 } from "@/api/base44Client";
-import { actingUserName, canAccess, isAdminUser } from "@/lib/permissions";
+import { actingUserName, appRoleOf, canAccess, isEffectiveAdmin } from "@/lib/permissions";
 import { eventStamp, todayStr } from "@/lib/warehouse";
 
 export const PACKAGING_SETTINGS_KEY = "packaging_stock";
@@ -22,16 +22,14 @@ export const USE_THRESHOLD_DEFAULT = 500;
 export const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 export const fmtQty = (v) => num(v).toLocaleString("en-US", { maximumFractionDigits: 2 });
 
-// Warehouse staff key stock in, out and counts; supervisors and admins approve.
+// Warehouse staff key stock in, out and counts; supervisors, managers, and admins approve.
 export const isPackagingStaff = (user) =>
-  isAdminUser(user) ||
+  isEffectiveAdmin(user) ||
   canAccess(user, "packaging_stock") ||
-  ["warehouse_staff", "warehouse_supervisor", "supervisor", "manager"].includes(user?.app_role);
+  ["warehouse_staff", "warehouse_supervisor", "supervisor", "manager"].includes(appRoleOf(user));
 export const canApproveStock = (user) =>
-  isAdminUser(user) ||
-  canAccess(user, "packaging_approvals") ||
-  canAccess(user, "packaging_stock") ||
-  user?.app_role === "warehouse_supervisor";
+  isEffectiveAdmin(user) ||
+  ["warehouse_supervisor", "manager"].includes(appRoleOf(user));
 export const canManagePackaging = canApproveStock;
 
 export const newGroupId = (prefix = "PKG") => `${prefix}-${Date.now().toString(36).toUpperCase()}`;
@@ -55,19 +53,31 @@ export const loadPackagingSettings = async () => {
   };
 };
 
-// Production orders for the "Use" form: the planned batches already captured on
-// the packaging shift logs.
+// Production orders for the "Use" form: active Production Orders + recent shift logs.
 export const loadProductionOrders = async () => {
-  const rows = await base44.entities.ShiftLog.list("-created_date", 200);
+  const [orders, shiftRows] = await Promise.all([
+    base44.entities.ProductionOrder.list("-created_date", 150).catch(() => []),
+    base44.entities.ShiftLog.list("-created_date", 100).catch(() => []),
+  ]);
   const seen = new Set();
   const options = [];
-  (Array.isArray(rows) ? rows : []).forEach((r) => {
+  (Array.isArray(orders) ? orders : [])
+    .filter((o) => !o?.deleted && o?.status !== "Cancelled")
+    .forEach((o) => {
+      const value = o.order_number || "";
+      if (!value || seen.has(value)) return;
+      seen.add(value);
+      const batch = Array.isArray(o.batch_codes) && o.batch_codes[0] ? o.batch_codes[0] : "";
+      const label = [o.order_number, o.product_name, batch].filter(Boolean).join(" · ");
+      options.push({ value, label, machine: o.machine || "", batch_number: batch });
+    });
+  (Array.isArray(shiftRows) ? shiftRows : []).forEach((r) => {
     const label = [r.product_name, r.batch_number].filter(Boolean).join(" · ");
     if (!label || seen.has(label)) return;
     seen.add(label);
-    options.push({ value: label, label });
+    options.push({ value: label, label, machine: r.production_line || "", batch_number: r.batch_number || "" });
   });
-  return options.slice(0, 100);
+  return options.slice(0, 150);
 };
 
 const logAudit = async (user, action, recordId, details) => {
@@ -120,43 +130,57 @@ const setItemQuantity = (item, quantity) =>
 export const receiveStock = async ({ item, quantity, user, extras = {} }) => {
   const qty = num(quantity);
   if (!(qty > 0)) throw new Error("Quantity must be greater than zero.");
-  const movement = await logMovement(item, "In", qty, user, extras);
-  await setItemQuantity(item, num(item.quantity) + qty);
-  await logAudit(user, "Created", item.id, `Stock in ${fmtQty(qty)} ${item.unit || ""} of ${item.item_code}`);
+  const live = (await base44.entities.PackagingItem.get(item.id)) || item;
+  const movement = await logMovement(live, "In", qty, user, extras);
+  await setItemQuantity(live, num(live.quantity) + qty);
+  await logAudit(user, "Created", live.id, `Stock in ${fmtQty(qty)} ${live.unit || ""} of ${live.item_code}`);
   return movement;
 };
 
 export const issueStock = async ({ item, quantity, user, extras = {} }) => {
   const qty = num(quantity);
   if (!(qty > 0)) throw new Error("Quantity must be greater than zero.");
-  if (qty > num(item.quantity)) {
-    throw new Error(`Only ${fmtQty(item.quantity)} ${item.unit || ""} of ${item.item_code} in stock.`);
+  const live = await base44.entities.PackagingItem.get(item.id);
+  if (!live) throw new Error(`Packaging item "${item.item_code || item.id}" no longer exists.`);
+  if (qty > num(live.quantity)) {
+    throw new Error(`Only ${fmtQty(live.quantity)} ${live.unit || ""} of ${live.item_code} in stock.`);
   }
-  const movement = await logMovement(item, "Use", qty, user, extras);
-  await setItemQuantity(item, num(item.quantity) - qty);
-  await logAudit(user, "Updated", item.id, `Stock out ${fmtQty(qty)} ${item.unit || ""} of ${item.item_code}`);
+  const movement = await logMovement(live, "Use", qty, user, extras);
+  await setItemQuantity(live, num(live.quantity) - qty);
+  await logAudit(user, "Updated", live.id, `Stock out ${fmtQty(qty)} ${live.unit || ""} of ${live.item_code}`);
   return movement;
 };
 
-const createApproval = (payload) =>
-  base44.entities.PackagingApproval.create({ ...payload, status: "Pending", requested_date: new Date().toISOString() });
+const createApproval = async (payload) => {
+  const body = { ...payload, status: "Pending", requested_date: new Date().toISOString() };
+  try {
+    return await base44.entities.PackagingApproval.create(body);
+  } catch (err) {
+    if (body.movement_date !== undefined && /movement_date/i.test(String(err?.message || ""))) {
+      const { movement_date: _drop, ...fallback } = body;
+      return base44.entities.PackagingApproval.create(fallback);
+    }
+    throw err;
+  }
+};
 
 export const requestStockUse = async ({ item, quantity, user, extras = {}, threshold = 0 }) => {
   const qty = num(quantity);
   if (!(qty > 0)) throw new Error("Quantity must be greater than zero.");
-  if (qty > num(item.quantity)) {
-    throw new Error(`Only ${fmtQty(item.quantity)} ${item.unit || ""} of ${item.item_code} in stock.`);
+  const live = (await base44.entities.PackagingItem.get(item.id)) || item;
+  if (qty > num(live.quantity)) {
+    throw new Error(`Only ${fmtQty(live.quantity)} ${live.unit || ""} of ${live.item_code} in stock.`);
   }
   const approval = await createApproval({
     approval_type: "Stock Use",
-    item_id: item.id,
-    item_code: item.item_code || "",
-    item_name: item.description || item.item_code || "",
-    unit: item.unit || "",
-    system_qty: num(item.quantity),
+    item_id: live.id,
+    item_code: live.item_code || "",
+    item_name: live.description || live.item_code || "",
+    unit: live.unit || "",
+    system_qty: num(live.quantity),
     requested_qty: qty,
     difference: 0,
-    reason: extras.reason || `Issue above the ${fmtQty(threshold)} ${item.unit || ""} approval threshold`,
+    reason: extras.reason || `Issue above the ${fmtQty(threshold)} ${live.unit || ""} approval threshold`,
     batch_number: extras.batch_number || "",
     rack_location: extras.rack_location || "",
     production_order: extras.production_order || "",
@@ -166,7 +190,7 @@ export const requestStockUse = async ({ item, quantity, user, extras = {}, thres
     requested_by: actingUserName(user),
     requested_by_id: user?.id || "",
   });
-  await logAudit(user, "Created", item.id, `Stock out of ${fmtQty(qty)} ${item.unit || ""} of ${item.item_code} sent for approval`);
+  await logAudit(user, "Created", live.id, `Stock out of ${fmtQty(qty)} ${live.unit || ""} of ${live.item_code} sent for approval`);
   return approval;
 };
 
@@ -175,28 +199,31 @@ export const requestStockUse = async ({ item, quantity, user, extras = {}, thres
 export const submitStockUse = async ({ item, quantity, user, extras = {}, threshold = 0 }) => {
   const qty = num(quantity);
   if (!(qty > 0)) throw new Error("Quantity must be greater than zero.");
-  if (qty > num(item.quantity)) {
-    throw new Error(`Only ${fmtQty(item.quantity)} ${item.unit || ""} of ${item.item_code} in stock.`);
+  const live = await base44.entities.PackagingItem.get(item.id);
+  if (!live) throw new Error(`Packaging item "${item.item_code || item.id}" no longer exists.`);
+  if (qty > num(live.quantity)) {
+    throw new Error(`Only ${fmtQty(live.quantity)} ${live.unit || ""} of ${live.item_code} in stock.`);
   }
   if (threshold > 0 && qty > threshold) {
-    const approval = await requestStockUse({ item, quantity: qty, user, extras, threshold });
+    const approval = await requestStockUse({ item: live, quantity: qty, user, extras, threshold });
     return { approval };
   }
-  await issueStock({ item, quantity: qty, user, extras });
+  await issueStock({ item: live, quantity: qty, user, extras });
   return {};
 };
 
 export const requestAdjustment = async ({ item, counted, user, reason, extras = {} }) => {
-  const difference = num(counted) - num(item.quantity);
+  const live = (await base44.entities.PackagingItem.get(item.id)) || item;
+  const difference = num(counted) - num(live.quantity);
   if (difference === 0) throw new Error("The counted quantity matches the system quantity.");
   if (!String(reason || "").trim()) throw new Error("A reason is required for a stock adjustment.");
   return createApproval({
     approval_type: "Stock Adjustment",
-    item_id: item.id,
-    item_code: item.item_code || "",
-    item_name: item.description || item.item_code || "",
-    unit: item.unit || "",
-    system_qty: num(item.quantity),
+    item_id: live.id,
+    item_code: live.item_code || "",
+    item_name: live.description || live.item_code || "",
+    unit: live.unit || "",
+    system_qty: num(live.quantity),
     requested_qty: num(counted),
     difference,
     reason: String(reason).trim(),
@@ -210,9 +237,29 @@ export const requestAdjustment = async ({ item, counted, user, reason, extras = 
 
 // Approving applies the correction (or deducts the approved issue) and logs it.
 export const decideApproval = async ({ approval, decision, comment, user }) => {
-  if (decision === "Approved" && approval.requested_by_id && user?.id && approval.requested_by_id === user.id && !isAdminUser(user)) {
+  if (!canApproveStock(user)) {
+    throw new Error("Only a Warehouse Supervisor, Manager, or Admin can decide stock approvals.");
+  }
+  if (decision === "Approved" && approval.requested_by_id && user?.id && approval.requested_by_id === user.id && !isEffectiveAdmin(user)) {
     throw new Error("You cannot approve your own stock request.");
   }
+  const liveApproval = await base44.entities.PackagingApproval.get(approval.id);
+  if (!liveApproval) throw new Error("Approval request no longer exists.");
+  if (liveApproval.status !== "Pending") {
+    throw new Error(`This request was already ${String(liveApproval.status || "decided").toLowerCase()}.`);
+  }
+
+  let liveItem = null;
+  if (decision === "Approved") {
+    liveItem = await base44.entities.PackagingItem.get(liveApproval.item_id);
+    if (!liveItem) {
+      throw new Error(`Packaging item "${liveApproval.item_code || liveApproval.item_id}" no longer exists.`);
+    }
+    if (liveApproval.approval_type !== "Stock Adjustment" && num(liveApproval.requested_qty) > num(liveItem.quantity)) {
+      throw new Error(`Only ${fmtQty(liveItem.quantity)} ${liveItem.unit || ""} of ${liveItem.item_code} in stock.`);
+    }
+  }
+
   const decided = {
     status: decision,
     decided_by: actingUserName(user),
@@ -220,41 +267,49 @@ export const decideApproval = async ({ approval, decision, comment, user }) => {
     decided_date: new Date().toISOString(),
     decision_comment: String(comment || "").trim(),
   };
-  await base44.entities.PackagingApproval.update(approval.id, decided);
+  await base44.entities.PackagingApproval.update(liveApproval.id, decided);
   if (decision === "Approved") {
-    const item = await base44.entities.PackagingItem.get(approval.item_id);
-    if (!item) {
-      throw new Error(`Packaging item "${approval.item_code || approval.item_id}" no longer exists.`);
+    try {
+      if (liveApproval.approval_type === "Stock Adjustment") {
+        const counted = num(liveApproval.requested_qty);
+        await logMovement(liveItem, "Adjustment", counted - num(liveItem.quantity), user, {
+          movement_date: liveApproval.movement_date || todayStr(),
+          batch_number: liveApproval.batch_number,
+          rack_location: liveApproval.rack_location,
+          remarks: liveApproval.reason,
+          source: "Stock count",
+          approval_id: liveApproval.id,
+        });
+        await setItemQuantity(liveItem, counted);
+      } else {
+        await issueStock({
+          item: liveItem,
+          quantity: liveApproval.requested_qty,
+          user,
+          extras: {
+            movement_date: liveApproval.movement_date || todayStr(),
+            batch_number: liveApproval.batch_number,
+            rack_location: liveApproval.rack_location,
+            production_order: liveApproval.production_order,
+            production_line: liveApproval.production_line,
+            remarks: liveApproval.remarks,
+            source: "Approved issue",
+            approval_id: liveApproval.id,
+          },
+        });
+      }
+      await logAudit(user, "Updated", liveApproval.item_id, `Approved stock ${liveApproval.approval_type.toLowerCase()} for ${liveApproval.item_code}`);
+    } catch (err) {
+      // Roll back approval status if stock mutation failed so request isn't lost
+      await base44.entities.PackagingApproval.update(liveApproval.id, {
+        status: "Pending",
+        decided_by: "",
+        decided_by_id: "",
+        decided_date: null,
+        decision_comment: "",
+      }).catch(() => {});
+      throw err;
     }
-    if (approval.approval_type === "Stock Adjustment") {
-      const counted = num(approval.requested_qty);
-      await logMovement(item, "Adjustment", counted - num(item.quantity), user, {
-        movement_date: approval.movement_date || todayStr(),
-        batch_number: approval.batch_number,
-        rack_location: approval.rack_location,
-        remarks: approval.reason,
-        source: "Stock count",
-        approval_id: approval.id,
-      });
-      await setItemQuantity(item, counted);
-    } else {
-      await issueStock({
-        item,
-        quantity: approval.requested_qty,
-        user,
-        extras: {
-          movement_date: approval.movement_date || todayStr(),
-          batch_number: approval.batch_number,
-          rack_location: approval.rack_location,
-          production_order: approval.production_order,
-          production_line: approval.production_line,
-          remarks: approval.remarks,
-          source: "Approved issue",
-          approval_id: approval.id,
-        },
-      });
-    }
-    await logAudit(user, "Updated", approval.item_id, `Approved stock ${approval.approval_type.toLowerCase()} for ${approval.item_code}`);
   }
 };
 

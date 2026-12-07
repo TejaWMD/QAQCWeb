@@ -3,10 +3,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Camera, FileText, ImagePlus, X } from "lucide-react";
 
-const ACCEPT = "image/jpeg,image/png,image/heic,.heic,.pdf";
+const ACCEPT = "image/jpeg,image/png,image/webp,image/heic,.heic,.webp,.pdf";
 const MAX_FILES = 10;
 const MAX_SIZE = 25 * 1024 * 1024;
-const ALLOWED_EXT = ["jpg", "jpeg", "png", "heic", "pdf"];
+const ALLOWED_EXT = ["jpg", "jpeg", "png", "webp", "heic", "pdf"];
 
 // Photos are compressed before upload so they transfer fast on factory Wi-Fi.
 // HEIC files cannot be re-encoded in the browser, so they upload as-is.
@@ -154,7 +154,10 @@ export default function EvidenceUploader({ files, onChange, max = MAX_FILES }) {
                 type="button"
                 size="sm"
                 variant="ghost"
-                onClick={() => onChange(files.filter((x) => x.id !== f.id))}
+                onClick={() => {
+                  if (f.preview) URL.revokeObjectURL(f.preview);
+                  onChange(files.filter((x) => x.id !== f.id));
+                }}
                 className="w-full h-6 text-rose-600 hover:bg-rose-600/10 text-[10px]"
               >
                 <X className="w-3 h-3 mr-1" /> Remove

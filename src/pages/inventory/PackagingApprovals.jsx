@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { useToast } from "@/components/ui/use-toast";
@@ -21,19 +21,42 @@ export default function PackagingApprovals({ embedded = false, onChanged } = {})
   const [comments, setComments] = useState({});
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
+  const mountedRef = useRef(true);
 
-  const load = async () => {
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+
+  const load = useCallback(async (silent = false) => {
     try {
       const page = await base44.entities.PackagingApproval.filter({}, { sort: "-created_date", limit: 200 });
-      setRows(page.items || []);
+      if (mountedRef.current) setRows(page.items || []);
     } catch (e) {
-      toast({ title: "Could not load approvals", description: e?.message || "Please try again.", variant: "destructive" });
+      if (mountedRef.current && !silent) {
+        toast({ title: "Could not load approvals", description: e?.message || "Please try again.", variant: "destructive" });
+      }
     } finally {
-      setLoading(false);
+      if (mountedRef.current) setLoading(false);
     }
-  };
+  }, [toast]);
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+    let timer = null;
+    const debouncedLoad = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        load(true);
+      }, 300);
+    };
+    const unsub = base44.entities.PackagingApproval.subscribe?.(debouncedLoad);
+    return () => {
+      if (timer) clearTimeout(timer);
+      if (typeof unsub === "function") unsub();
+    };
+  }, [load]);
 
   const decide = async (approval, decision) => {
     const comment = comments[approval.id] || "";

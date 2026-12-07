@@ -168,10 +168,10 @@ export const productService = {
     }
 
     // Check barcode uniqueness
-    const cleanBarcodes = barcodes.filter(Boolean).map(barcodeKey);
+    const cleanBarcodes = barcodes.map(barcodeKey).filter(Boolean);
     if (cleanBarcodes.length > 0) {
       const barcodeClash = existing.find((p) => {
-        const pCodes = [p.barcode, p.carton_barcode].filter(Boolean).map(barcodeKey);
+        const pCodes = [p.barcode, p.carton_barcode].map(barcodeKey).filter(Boolean);
         return pCodes.some((code) => cleanBarcodes.includes(code));
       });
       if (barcodeClash) {
@@ -197,7 +197,7 @@ export const productService = {
       carton_barcode: input.carton_barcode ? cleanBarcode(input.carton_barcode) : '',
       customer: upper(input.customer) || 'GENERAL',
       status: input.status || 'Active',
-      active: (input.status || 'Active') !== 'Inactive',
+      active: (input.status || 'Active') === 'Active',
       deleted: false,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
@@ -239,11 +239,11 @@ export const productService = {
     if (payload.default_machine) {
       this.ensureMachine(payload.default_machine).catch(() => {});
     }
-    if (payload.brand) {
-      this.ensureBrand(payload.brand).catch(() => {});
-    }
-    if (payload.customer) {
-      this.ensureCustomer(payload.customer).catch(() => {});
+    if (payload.brand || payload.customer) {
+      this.ensureMasterLists({
+        brands: payload.brand ? [payload.brand] : [],
+        customers: payload.customer ? [payload.customer] : [],
+      }).catch(() => {});
     }
 
     return normalizeProductRow(insertedData);
@@ -254,15 +254,9 @@ export const productService = {
     const DERIVED_TRIGGERS = [
       'carton_size',
       'net_weight_kg',
-      'target_net_weight_g',
-      'net_filling_kg',
       'batch_output_kg',
-      'cartons_per_batch',
-      'standard_batch_cartons',
       'shelf_life_months',
-      'shelf_life_days',
       'cooking_time_hr',
-      'cooking_time_min',
     ];
     const touchesDerived = DERIVED_TRIGGERS.some((k) => k in input);
     let derived: Record<string, any> = {};
@@ -283,7 +277,7 @@ export const productService = {
     if (input.customer !== undefined) payload.customer = upper(input.customer) || 'GENERAL';
     if (input.status !== undefined) {
       payload.status = input.status;
-      payload.active = input.status !== 'Inactive';
+      payload.active = input.status === 'Active';
     }
 
     let updatedData: any = null;
@@ -323,11 +317,11 @@ export const productService = {
     if (payload.default_machine) {
       this.ensureMachine(payload.default_machine).catch(() => {});
     }
-    if (payload.brand) {
-      this.ensureBrand(payload.brand).catch(() => {});
-    }
-    if (payload.customer) {
-      this.ensureCustomer(payload.customer).catch(() => {});
+    if (payload.brand || payload.customer) {
+      this.ensureMasterLists({
+        brands: payload.brand ? [payload.brand] : [],
+        customers: payload.customer ? [payload.customer] : [],
+      }).catch(() => {});
     }
 
     return normalizeProductRow(updatedData);
@@ -431,8 +425,10 @@ export const productService = {
         carton_barcode: p.carton_barcode ? cleanBarcode(p.carton_barcode) : '',
         customer: upper(p.customer) || 'GENERAL',
         status: p.status || 'Active',
-        active: (p.status || 'Active') !== 'Inactive',
+        active: (p.status || 'Active') === 'Active',
         deleted: false,
+        deleted_date: null,
+        deleted_by: null,
         updated_at: now,
       }, !existingId);
 
@@ -512,20 +508,16 @@ export const productService = {
     uniqueMachines.forEach((m) => this.ensureMachine(m).catch(() => {}));
 
     const uniqueBrands = [...new Set(dedupedInputs.map((p) => p.brand).filter(Boolean))] as string[];
-    if (uniqueBrands.length > 0) {
-      this.ensureBrands(uniqueBrands).catch(() => {});
-    }
-
     const uniqueCustomers = [...new Set(dedupedInputs.map((p) => p.customer).filter(Boolean))] as string[];
-    if (uniqueCustomers.length > 0) {
-      this.ensureCustomers(uniqueCustomers).catch(() => {});
+    if (uniqueBrands.length > 0 || uniqueCustomers.length > 0) {
+      this.ensureMasterLists({ brands: uniqueBrands, customers: uniqueCustomers }).catch(() => {});
     }
 
     return { count: totalSaved };
   },
 
   // Product Settings (Brands, Channels, Import Mappings)
-  async getProductSettings(): Promise<ProductSettings> {
+  async getProductSettings(opts: { throwOnError?: boolean } = {}): Promise<ProductSettings> {
     const { data, error } = await supabase
       .from('product_settings')
       .select('*')
@@ -536,6 +528,9 @@ export const productService = {
 
     if (error) {
       console.warn('Error fetching product settings:', error.message);
+      if (opts.throwOnError) {
+        throw new Error(`Failed to load product settings before saving: ${error.message}`);
+      }
     }
 
     if (!data) {
@@ -564,7 +559,7 @@ export const productService = {
         .map((item) => {
           if (typeof item === 'string') return { name: item, status: 'Active', active: true };
           if (!item?.name) return null;
-          const isActive = item.active !== false && item.status !== 'Inactive';
+          const isActive = item.status ? item.status !== 'Inactive' : item.active !== false;
           return {
             ...item,
             name: String(item.name).trim(),
@@ -587,7 +582,7 @@ export const productService = {
   },
 
   async saveProductSettings(settings: Partial<ProductSettings>): Promise<void> {
-    const current = await this.getProductSettings();
+    const current = await this.getProductSettings({ throwOnError: true });
     const mappingValue =
       settings.mapping !== undefined ? settings.mapping : current.mapping;
     const payload = {
@@ -814,7 +809,12 @@ export const productService = {
   async ensureMachine(name: string): Promise<void> {
     const trimmed = cleanText(name);
     if (!trimmed) return;
-    const { data, error: fetchErr } = await supabase.from('machines').select('id').eq('name', trimmed).limit(1);
+    const { data, error: fetchErr } = await supabase
+      .from('machines')
+      .select('id')
+      .ilike('name', trimmed)
+      .neq('deleted', true)
+      .limit(1);
     if (fetchErr) throw new Error(fetchErr.message);
     if (!data || data.length === 0) {
       const { error: insertErr } = await supabase.from('machines').insert({
@@ -825,6 +825,31 @@ export const productService = {
         updated_at: new Date().toISOString(),
       });
       if (insertErr) throw new Error(insertErr.message);
+    }
+  },
+
+  async ensureMasterLists(opts: { brands?: string[]; customers?: string[] }): Promise<void> {
+    const cleanedBrands = (opts.brands || []).map(cleanText).filter(Boolean);
+    const cleanedCustomers = (opts.customers || []).map(cleanText).filter(Boolean);
+    if (!cleanedBrands.length && !cleanedCustomers.length) return;
+    const settings = await this.getProductSettings();
+    const nextBrands = [...(settings.brands || [])];
+    const nextChannels = [...(settings.channels || [])];
+    let changed = false;
+    for (const name of cleanedBrands) {
+      if (!nextBrands.some((b) => upper(b.name) === upper(name))) {
+        nextBrands.push({ name, active: true, status: 'Active' } as any);
+        changed = true;
+      }
+    }
+    for (const name of cleanedCustomers) {
+      if (!nextChannels.some((c) => upper(c.name) === upper(name))) {
+        nextChannels.push({ name: name.toUpperCase(), active: true, status: 'Active' } as any);
+        changed = true;
+      }
+    }
+    if (changed) {
+      await this.saveProductSettings({ brands: nextBrands, channels: nextChannels });
     }
   },
 

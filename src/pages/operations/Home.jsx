@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { productionLines, lineCode, wasteComponents } from "@/lib/shiftLogConstants";
 import { calculateOTMetrics } from "@/lib/otCalculations";
+import { loadEmployees } from "@/lib/employeeList";
 import { isOvertimeSyncRunning } from "@/services/shiftLogService";
 import { TrendingUp, Package, Trash2, Clock, CheckCircle2, AlertCircle } from "lucide-react";
 import MetricCard from "@/components/dashboard/MetricCard";
@@ -28,24 +29,45 @@ export default function Home() {
   const loadLogs = async (silent = false) => {
     if (!silent) setLoading(true);
     try {
-      const [shiftData, opData] = await Promise.all([
-        base44.entities.ShiftLog.list("-created_date", 150),
-        base44.entities.OperationLog.list("-ot_date", 150),
+      const [shiftData, opData, wastageData] = await Promise.all([
+        base44.entities.ShiftLog.list("-created_date", 1000),
+        base44.entities.OperationLog.list("-ot_date", 1000),
+        base44.entities.WastageLog.list("-date", 1000),
+        loadEmployees().catch(() => null),
       ]);
       const shifts = Array.isArray(shiftData) ? shiftData : shiftData?.items || [];
       const ops = Array.isArray(opData) ? opData : opData?.items || [];
+      const wastes = Array.isArray(wastageData) ? wastageData : wastageData?.items || [];
+
+      const wasteBySession = new Map();
+      const wasteByOpId = new Map();
+      for (const w of wastes) {
+        if (w.session_id && !wasteBySession.has(w.session_id)) wasteBySession.set(w.session_id, w);
+        if (w.operation_log_id && !wasteByOpId.has(w.operation_log_id)) wasteByOpId.set(w.operation_log_id, w);
+      }
+
       const seenSessions = new Set(shifts.map((s) => s.session_id).filter(Boolean));
       const extraOps = ops
         .filter((o) => !o.session_id || !seenSessions.has(o.session_id))
         .map((o) => {
           const m = calculateOTMetrics(o);
+          const linkedWaste = (o.session_id && wasteBySession.get(o.session_id)) || wasteByOpId.get(o.id) || null;
+          const compFields = {};
+          if (linkedWaste) {
+            for (const c of wasteComponents) {
+              compFields[`${c.key}_waste`] = Number(linkedWaste[`${c.key}_waste`]) || 0;
+            }
+          }
           return {
             ...o,
+            ...compFields,
             shift_date: String(o.ot_date || "").slice(0, 10),
             planned_qty: Number(o.planned_ot_qty) || 0,
             actual_output: Number(o.actual_good_output) || 0,
             rejected_qty: Number(o.rejected_wasted_qty) || 0,
             ot_duration_hours: m.ot_duration_hours,
+            _ot_man_hours: m.ot_man_hours,
+            _ot_spend: m.expenditure_ot_man_hr,
             status: "complete",
           };
         });
@@ -94,12 +116,17 @@ export default function Home() {
       acc.bottles += l.bottle_waste || 0;
       acc.labels += l.label_waste || 0;
       acc.cartons += l.carton_box_waste || 0;
-      acc.allWaste += wasteComponents.reduce((sum, c) => sum + (Number(l[`${c.key}_waste`]) || 0), 0);
-      acc.otHours += (l.ot_duration_hours || 0) * (l.staff_count || 0);
-      acc.otSpend += (l.ot_duration_hours || 0) * (l.staff_count || 0) * (l.hourly_ot_rate || 0);
+      const compSum = wasteComponents.reduce((sum, c) => sum + (Number(l[`${c.key}_waste`]) || 0), 0);
+      const rejQty = Number(l.rejected_qty) || 0;
+      acc.allWaste += compSum + rejQty;
+      acc.otherWaste += Math.max(0, compSum - ((l.cap_waste || 0) + (l.bottle_waste || 0) + (l.label_waste || 0) + (l.carton_box_waste || 0))) + rejQty;
+      const manHrs = l._ot_man_hours ?? (l.ot_duration_hours || 0) * (l.staff_count || 0);
+      const spend = l._ot_spend ?? manHrs * (l.hourly_ot_rate || 12);
+      acc.otHours += manHrs;
+      acc.otSpend += spend;
       return acc;
     },
-    { planned: 0, actual: 0, caps: 0, bottles: 0, labels: 0, cartons: 0, allWaste: 0, otHours: 0, otSpend: 0 }
+    { planned: 0, actual: 0, caps: 0, bottles: 0, labels: 0, cartons: 0, otherWaste: 0, allWaste: 0, otHours: 0, otSpend: 0 }
   );
 
   const avgAchieve = metrics.planned > 0 ? metrics.actual / metrics.planned * 100 : 0;
@@ -107,14 +134,20 @@ export default function Home() {
   const lossValue = (totalWaste * 0.16).toFixed(2);
 
   const lines = [...new Set(logs.map((l) => l.production_line).filter(Boolean))];
-  const chartLines = [...new Set(filtered.map((l) => l.production_line).filter(Boolean))];
-  const lineData = chartLines.map((line) => {
-    const lineLogs = filtered.filter((l) => l.production_line === line);
-    const planned = lineLogs.reduce((s, l) => s + (l.planned_qty || 0), 0);
-    const actual = lineLogs.reduce((s, l) => s + (l.actual_output || 0), 0);
-    const achieve = planned > 0 ? actual / planned * 100 : 0;
-    const otHours = lineLogs.reduce((s, l) => s + (l.ot_duration_hours || 0) * (l.staff_count || 0), 0);
-    return { line: String(line || "—").replace("Line ", "L").split(" - ")[0], target: 90, actual: Math.round(achieve), otHours: Number(otHours.toFixed(1)), achieve: Math.round(achieve) };
+  const availableLineChoices = [...new Set([...productionLines, ...lines])];
+  const lineKeyOf = (raw) => String(raw || "—").replace("Line ", "L").split(" - ")[0].trim() || "—";
+  const lineGroups = new Map();
+  filtered.forEach((l) => {
+    const key = lineKeyOf(l.production_line);
+    if (!lineGroups.has(key)) lineGroups.set(key, { line: key, planned: 0, actual: 0, otHours: 0 });
+    const g = lineGroups.get(key);
+    g.planned += l.planned_qty || 0;
+    g.actual += l.actual_output || 0;
+    g.otHours += l._ot_man_hours ?? (l.ot_duration_hours || 0) * (l.staff_count || 0);
+  });
+  const lineData = Array.from(lineGroups.values()).map((g) => {
+    const achieve = g.planned > 0 ? (g.actual / g.planned) * 100 : 0;
+    return { line: g.line, target: 90, actual: Math.round(achieve), otHours: Number(g.otHours.toFixed(1)), achieve: Math.round(achieve) };
   });
 
   const efficiencyData = buildEfficiencyData(filtered);
@@ -143,7 +176,7 @@ export default function Home() {
                     <SelectTrigger className="rounded-full bg-white"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">All Lines</SelectItem>
-                      {productionLines.map((l) => (
+                      {availableLineChoices.map((l) => (
                         <SelectItem key={l} value={l}>{l}</SelectItem>
                       ))}
                     </SelectContent>
@@ -197,7 +230,7 @@ export default function Home() {
 
         <>
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
-              <ScrapBreakdownChart data={{ caps: metrics.caps, bottles: metrics.bottles, labels: metrics.labels, cartons: metrics.cartons }} />
+              <ScrapBreakdownChart data={{ caps: metrics.caps, bottles: metrics.bottles, labels: metrics.labels, cartons: metrics.cartons, other: metrics.otherWaste }} />
               <LineEfficiencyChart data={efficiencyData} />
               <OTEfficiencyChart data={lineData} />
             </div>

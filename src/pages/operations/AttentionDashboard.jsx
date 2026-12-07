@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { appRoleOf, appRoleLabel } from "@/lib/permissions";
@@ -13,10 +14,11 @@ import PackagingLowStock from "@/components/packaging/PackagingLowStock";
 import TodayScheduleSummary from "@/components/dashboard/TodayScheduleSummary";
 import LossTodayTile from "@/components/yieldloss/LossTodayTile";
 import ProductDataHealth from "@/components/productmaster/ProductDataHealth";
+import { todayStr } from "@/lib/warehouse";
 
 const ENTITIES = ["Downtime", "QualityDefect", "ProductHold", "Task", "CAPA"];
 const VERIFIED = ["Verified", "Resolved", "Released", "Completed"];
-const todayISO = () => new Date().toISOString().slice(0, 10);
+const todayISO = () => todayStr();
 const fmt = (n) => (n || 0).toLocaleString("en-US");
 
 const EMPTY_DATA = {
@@ -29,7 +31,7 @@ const EMPTY_DATA = {
 
 const isVerified = (r) => VERIFIED.includes(r.status);
 const isOverdue = (r, today) => !isVerified(r) && !!r.due_date && String(r.due_date).slice(0, 10) < today;
-const isActiveHold = (r) => !["Completed", "Verified"].includes(r.status);
+const isActiveHold = (r) => !["Released", "Completed", "Verified"].includes(r.status);
 
 export default function AttentionDashboard() {
   const navigate = useNavigate();
@@ -46,17 +48,23 @@ export default function AttentionDashboard() {
       const f = filtersRef.current;
       const q = { shift_date: f.date };
       if (f.shift !== "all") q.shift_type = f.shift;
-      const opt = { limit: 200 };
-      const [down, defects, holds, tasks, capas] = await Promise.all([
-        base44.entities.Downtime.filter(q, opt).then((p) => (p?.items || []).filter((r) => !r.is_demo)).catch(() => []),
-        base44.entities.QualityDefect.filter(q, opt).then((p) => p?.items || []).catch(() => []),
-        base44.entities.ProductHold.filter({ status: { $ne: "Verified" } }, opt).then((p) => p?.items || []).catch(() => []),
-        base44.entities.Task.list("-created_date", 200).then((p) => (Array.isArray(p) ? p : p?.items || [])).catch(() => []),
-        base44.entities.CAPA.list("-created_date", 200).then((p) => (Array.isArray(p) ? p : p?.items || [])).catch(() => []),
+      const opt = { limit: 200, throwOnError: true };
+      const settled = await Promise.allSettled([
+        base44.entities.Downtime.filter(q, opt).then((p) => (p?.items || []).filter((r) => !r.is_demo)),
+        base44.entities.QualityDefect.filter(q, opt).then((p) => p?.items || []),
+        base44.entities.ProductHold.filter({ status: { $ne: "Verified" } }, opt).then((p) => p?.items || []),
+        base44.entities.Task.list({ sort: "-created_date", limit: 200, throwOnError: true }).then((p) => (Array.isArray(p) ? p : p?.items || [])),
+        base44.entities.CAPA.list({ sort: "-created_date", limit: 200, throwOnError: true }).then((p) => (Array.isArray(p) ? p : p?.items || [])),
       ]);
-      setData({ down, defects, holds, tasks, capas });
+      const failures = settled.filter((r) => r.status === "rejected");
+      if (failures.length && !silent) {
+        toast.error(`Some dashboard items failed to load (${failures.length}/${settled.length}).`);
+      }
+      const val = (i) => (settled[i].status === "fulfilled" ? settled[i].value : []);
+      setData({ down: val(0), defects: val(1), holds: val(2), tasks: val(3), capas: val(4) });
     } catch (err) {
       console.warn("Could not load attention dashboard data:", err);
+      if (!silent) toast.error(err?.message || "Could not load attention dashboard data.");
       setData(EMPTY_DATA);
     } finally {
       if (!silent) setLoading(false);

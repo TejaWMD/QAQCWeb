@@ -1,12 +1,15 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { productService } from "@/services/productService";
 import { useAuth } from "@/lib/AuthContext";
-import { actingUserName, appRoleOf, canAccess } from "@/lib/permissions";
+import { actingUserName, appRoleOf, canAccess, statusChangeGuard } from "@/lib/permissions";
 import RaiseCapaButton from "@/components/qaqc/RaiseCapaButton";
-import TaskMatrix from "@/pages/operations/TaskMatrix";
+import RecordsTable from "@/components/factoryops/RecordsTable";
+import EvidenceLink from "@/components/factoryops/EvidenceLink";
+import { createCapaDraft } from "@/lib/capaDraft";
+const TaskMatrix = lazy(() => import("@/pages/operations/TaskMatrix"));
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -93,19 +96,38 @@ const formatWeekRange = (mondayDate) => {
   return `${fmtShortDate(toIsoLocal(mondayDate))} – ${fmtShortDate(toIsoLocal(sun))}`;
 };
 
-const VALID_TABS = ["certifications", "control", "tasks"];
+const VALID_TABS = ["certifications", "control", "holds", "tasks"];
+
+const HOLD_STATUSES = ["Open", "In Progress", "Overdue", "Released", "Completed", "Verified"];
+
+const HOLD_COLUMNS = [
+  { key: "batch_number", label: "Batch #" },
+  { key: "product_name", label: "Product" },
+  { key: "production_line", label: "Line" },
+  { key: "hold_qty", label: "Hold Qty" },
+  { key: "hold_reason", label: "Reason" },
+  { key: "held_by", label: "Held By" },
+  { key: "due_date", label: "Due Date", render: (r) => fmtShortDate(r.due_date) },
+  { key: "release_approval", label: "Release Approval" },
+  {
+    key: "evidence_file_name",
+    label: "Evidence",
+    render: (r) => <EvidenceLink uri={r.evidence_file_uri} name={r.evidence_file_name} />,
+  },
+];
 
 export default function QaHaccp() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const role = appRoleOf(user);
-  // QA/QC team & admins (and non-manager staff assigned QA & HACCP) can edit & raise CAPA;
-  // MD / Manager views read-only.
+  // QA/QC team & admins (and non-manager staff assigned QA & HACCP) can edit;
+  // Manager / MD views read-only on QA/HACCP tables, while also allowed to raise CAPA (matches RaiseCapaButton).
   const canEditQa =
     role === "admin" ||
     role === "qa_officer" ||
     (role !== "manager" && role !== "sales" && canAccess(user, "qa_haccp"));
-  const canRaiseCapa = canEditQa;
+  const canRaiseCapa = canEditQa || role === "manager";
+  const holdGuard = useMemo(() => statusChangeGuard(user), [user]);
 
   const requestedTab = searchParams.get("tab");
   const [tab, setTab] = useState(() => (VALID_TABS.includes(requestedTab) ? requestedTab : "certifications"));
@@ -132,6 +154,9 @@ export default function QaHaccp() {
   const [batches, setBatches] = useState([]);
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [modalSaving, setModalSaving] = useState(false);
+  const weeklyDataRef = useRef(weeklyData);
+  weeklyDataRef.current = weeklyData;
 
   // Calendar state
   const [calMode, setCalMode] = useState("month");
@@ -168,7 +193,7 @@ export default function QaHaccp() {
       loadQaSection("dates", DEFAULT_IMPORTANT_DATES),
       loadQaSection("samples", DEFAULT_RETENTION_SAMPLES),
       loadQaSection("weekly_verification", DEFAULT_WEEKLY_VERIFICATION),
-      base44.entities.BatchRecord.list("-created_date", 100).catch(() => []),
+      base44.entities.BatchRecord.list("-production_date", 200).catch(() => []),
       productService.getActiveProducts().catch(() => []),
     ]).then(([d, dt, smp, wk, br, prodRows]) => {
       setDocs(Array.isArray(d) ? d : DEFAULT_HACCP_DOCS);
@@ -182,8 +207,8 @@ export default function QaHaccp() {
             }
           : DEFAULT_WEEKLY_VERIFICATION
       );
-      setBatches(Array.isArray(br) ? br : []);
-      setProducts(Array.isArray(prodRows) ? prodRows.filter((p) => p.active !== false && !p.hidden) : []);
+      setBatches(Array.isArray(br) ? br.filter((b) => !b.deleted) : []);
+      setProducts(Array.isArray(prodRows) ? prodRows.filter((p) => p.active !== false && p.status !== "Inactive" && !p.hidden) : []);
       setLoading(false);
     });
   }, []);
@@ -198,6 +223,24 @@ export default function QaHaccp() {
           sublabel: [p.product_code, p.brand].filter(Boolean).join(" · ") || undefined,
         })),
     [products]
+  );
+
+  const holdFields = useMemo(
+    () => [
+      { key: "batch_number", label: "Batch #", required: true, placeholder: "e.g. DSJ291026A" },
+      { key: "product_name", label: "Product", type: "select", options: productOptions, allowCustom: true, required: true },
+      { key: "product_code", label: "Product Code", placeholder: "Optional SKU code" },
+      { key: "production_line", label: "Packaging Line", type: "line" },
+      { key: "hold_qty", label: "Hold Quantity (pcs)", type: "number", placeholder: "e.g. 240" },
+      { key: "hold_reason", label: "Hold Reason", type: "textarea", required: true, placeholder: "Reason batch is placed on quarantine/hold" },
+      { key: "held_by", label: "Held By", defaultValue: actingUserName(user) || "" },
+      { key: "owner", label: "Owner", defaultValue: actingUserName(user) || "" },
+      { key: "due_date", label: "Due Date", type: "date" },
+      { key: "release_approval", label: "Release Approval / Disposition", placeholder: "QA disposition or approver name" },
+      { key: "notes", label: "Notes", type: "textarea" },
+      { key: "evidence_file", label: "Evidence", type: "file" },
+    ],
+    [productOptions, user]
   );
 
   const persistDocs = async (next) => {
@@ -237,12 +280,14 @@ export default function QaHaccp() {
     }
   };
   const persistWeeklyData = async (next) => {
-    const prev = weeklyData;
+    const prev = weeklyDataRef.current;
+    weeklyDataRef.current = next;
     setWeeklyData(next);
     try {
       await saveQaSection("weekly_verification", next);
       return true;
     } catch (err) {
+      weeklyDataRef.current = prev;
       setWeeklyData(prev);
       toast.error(err?.message || "Failed to sync weekly document verification to database.");
       return false;
@@ -277,10 +322,12 @@ export default function QaHaccp() {
 
   const toggleWeeklyVerify = async (docRow) => {
     if (!canEditQa) return;
-    const prevEntry = weekChecks[docRow.id] || {};
+    const current = weeklyDataRef.current;
+    const currentWeekChecks = current.checks?.[weekKey] || {};
+    const prevEntry = currentWeekChecks[docRow.id] || {};
     const nextVerified = !prevEntry.verified;
     const nextWeekChecks = {
-      ...weekChecks,
+      ...currentWeekChecks,
       [docRow.id]: {
         ...prevEntry,
         verified: nextVerified,
@@ -289,8 +336,8 @@ export default function QaHaccp() {
       },
     };
     const ok = await persistWeeklyData({
-      ...weeklyData,
-      checks: { ...(weeklyData.checks || {}), [weekKey]: nextWeekChecks },
+      ...current,
+      checks: { ...(current.checks || {}), [weekKey]: nextWeekChecks },
     });
     if (ok) {
       toast.success(nextVerified ? `"${docRow.document_name}" verified for this week.` : `"${docRow.document_name}" marked pending.`);
@@ -299,17 +346,19 @@ export default function QaHaccp() {
 
   const updateWeeklyRemark = async (docRow, remarkText) => {
     if (!canEditQa) return;
-    const prevEntry = weekChecks[docRow.id] || {};
+    const current = weeklyDataRef.current;
+    const currentWeekChecks = current.checks?.[weekKey] || {};
+    const prevEntry = currentWeekChecks[docRow.id] || {};
     const nextWeekChecks = {
-      ...weekChecks,
+      ...currentWeekChecks,
       [docRow.id]: {
         ...prevEntry,
         remarks: remarkText,
       },
     };
     await persistWeeklyData({
-      ...weeklyData,
-      checks: { ...(weeklyData.checks || {}), [weekKey]: nextWeekChecks },
+      ...current,
+      checks: { ...(current.checks || {}), [weekKey]: nextWeekChecks },
     });
   };
 
@@ -400,36 +449,42 @@ export default function QaHaccp() {
     try {
       const XLSX = await import("xlsx");
       const buf = await file.arrayBuffer();
-      const wb = XLSX.read(buf, { type: "array", raw: false });
+      const wb = XLSX.read(buf, { type: "array", cellDates: true });
       const ws = wb.Sheets[wb.SheetNames[0]];
       const rows = XLSX.utils.sheet_to_json(ws, { defval: "" });
       const imported = rows
         .map((r, idx) => {
-          const norm = Object.fromEntries(
-            Object.entries(r).map(([k, v]) => [String(k).trim().toLowerCase(), String(v).trim()])
-          );
-          const document_name = norm["document name"] || norm["document"] || norm["name"] || "";
+          const norm = {};
+          Object.entries(r).forEach(([k, v]) => {
+            norm[String(k).trim().toLowerCase()] = v;
+          });
+          const document_name = String(norm["document name"] || norm["document"] || norm["name"] || "").trim();
           if (!document_name) return null;
-          const rawDue = norm["due date"] || norm["due_date"] || "";
+          const rawDueVal = norm["due date"] ?? norm["due_date"] ?? "";
           let isoDue = "";
-          if (/^\d{4}-\d{2}-\d{2}/.test(rawDue)) {
-            isoDue = rawDue.slice(0, 10);
-          } else if (/^\d{1,2}[/-]\d{1,2}[/-]\d{4}$/.test(rawDue)) {
-            const [dPart, mPart, yPart] = rawDue.split(/[/-]/);
-            isoDue = `${yPart}-${mPart.padStart(2, "0")}-${dPart.padStart(2, "0")}`;
-          } else if (rawDue) {
-            const parsed = new Date(rawDue);
-            if (!Number.isNaN(parsed.getTime())) isoDue = parsed.toISOString().slice(0, 10);
+          if (rawDueVal instanceof Date && !Number.isNaN(rawDueVal.getTime())) {
+            isoDue = toIsoLocal(rawDueVal);
+          } else {
+            const rawDue = String(rawDueVal).trim();
+            if (/^\d{4}-\d{2}-\d{2}/.test(rawDue)) {
+              isoDue = rawDue.slice(0, 10);
+            } else if (/^\d{1,2}[/-]\d{1,2}[/-]\d{4}$/.test(rawDue)) {
+              const [dPart, mPart, yPart] = rawDue.split(/[/-]/);
+              isoDue = `${yPart}-${mPart.padStart(2, "0")}-${dPart.padStart(2, "0")}`;
+            } else if (rawDue) {
+              const parsed = new Date(rawDue);
+              if (!Number.isNaN(parsed.getTime())) isoDue = toIsoLocal(parsed);
+            }
           }
           const matchedStatus = DOC_STATUSES.find(
-            (st) => st.toLowerCase() === String(norm["status"] || "").toLowerCase()
+            (st) => st.toLowerCase() === String(norm["status"] || "").trim().toLowerCase()
           );
           return {
             id: `imp-${Date.now()}-${idx}`,
             document_name,
-            pic: norm["pic"] || norm["owner"] || "QA/QC Team",
-            remarks: norm["remarks"] || norm["notes"] || "",
-            due_date: isoDue || rawDue,
+            pic: String(norm["pic"] || norm["owner"] || "QA/QC Team").trim(),
+            remarks: String(norm["remarks"] || norm["notes"] || "").trim(),
+            due_date: isoDue || (typeof rawDueVal === "string" ? rawDueVal.trim() : ""),
             status: matchedStatus || "In progress",
           };
         })
@@ -452,7 +507,7 @@ export default function QaHaccp() {
   const yesterdayIso = useMemo(() => {
     const d = new Date();
     d.setDate(d.getDate() - 1);
-    return d.toISOString().slice(0, 10);
+    return toIsoLocal(d);
   }, []);
 
   const cookedGroups = useMemo(() => {
@@ -632,6 +687,15 @@ export default function QaHaccp() {
         </button>
         <button
           type="button"
+          onClick={() => handleTabChange("holds")}
+          className={`pb-2.5 text-sm font-medium border-b-2 transition-colors ${
+            tab === "holds" ? "border-cyan-400 text-cyan-300" : "border-transparent text-slate-400 hover:text-slate-200"
+          }`}
+        >
+          Product Holds
+        </button>
+        <button
+          type="button"
           onClick={() => handleTabChange("tasks")}
           className={`pb-2.5 text-sm font-medium border-b-2 transition-colors ${
             tab === "tasks" ? "border-cyan-400 text-cyan-300" : "border-transparent text-slate-400 hover:text-slate-200"
@@ -669,33 +733,41 @@ export default function QaHaccp() {
             <div className="rounded-xl bg-[#111827] border border-[#1e293b] p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setCalCursor(
-                        calMode === "week"
-                          ? new Date(calCursor.getFullYear(), calCursor.getMonth(), calCursor.getDate() - 7)
-                          : new Date(calYear, calMonth - 1, 1)
-                      )
-                    }
-                    className="p-1 rounded hover:bg-[#1e293b] text-slate-400"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  <span className="text-sm font-semibold text-white">{monthLabel}</span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setCalCursor(
-                        calMode === "week"
-                          ? new Date(calCursor.getFullYear(), calCursor.getMonth(), calCursor.getDate() + 7)
-                          : new Date(calYear, calMonth + 1, 1)
-                      )
-                    }
-                    className="p-1 rounded hover:bg-[#1e293b] text-slate-400"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
+                  {calMode !== "agenda" ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCalCursor(
+                            calMode === "week"
+                              ? new Date(calCursor.getFullYear(), calCursor.getMonth(), calCursor.getDate() - 7)
+                              : new Date(calYear, calMonth - 1, 1)
+                          )
+                        }
+                        className="p-1 rounded hover:bg-[#1e293b] text-slate-400"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                      </button>
+                      <span className="text-sm font-semibold text-white">
+                        {calMode === "week" ? formatWeekRange(getWeekStartMonday(calCursor)) : monthLabel}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCalCursor(
+                            calMode === "week"
+                              ? new Date(calCursor.getFullYear(), calCursor.getMonth(), calCursor.getDate() + 7)
+                              : new Date(calYear, calMonth + 1, 1)
+                          )
+                        }
+                        className="p-1 rounded hover:bg-[#1e293b] text-slate-400"
+                      >
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                    </>
+                  ) : (
+                    <span className="text-sm font-semibold text-white">All Scheduled Dates ({sortedDates.length})</span>
+                  )}
                 </div>
                 <div className="flex items-center gap-2 text-xs text-slate-400">
                   {["month", "week", "agenda"].map((m, idx) => (
@@ -703,7 +775,15 @@ export default function QaHaccp() {
                       {idx > 0 && <span className="text-slate-600">·</span>}
                       <button
                         type="button"
-                        onClick={() => setCalMode(m)}
+                        onClick={() => {
+                          if (m === "week") {
+                            const now = new Date();
+                            if (calCursor.getFullYear() === now.getFullYear() && calCursor.getMonth() === now.getMonth()) {
+                              setCalCursor(now);
+                            }
+                          }
+                          setCalMode(m);
+                        }}
                         className={`capitalize ${calMode === m ? "text-cyan-300 font-semibold" : "text-slate-400 hover:text-slate-200"}`}
                       >
                         {m}
@@ -1096,7 +1176,7 @@ export default function QaHaccp() {
                           {canEditQa ? (
                             <Input
                               defaultValue={remarkVal}
-                              key={`${weekKey}-${row.id}-${remarkVal}`}
+                              key={`${weekKey}-${row.id}`}
                               onBlur={(e) => {
                                 const val = e.target.value.trim();
                                 if (val !== (remarkVal || "").trim()) {
@@ -1164,7 +1244,7 @@ export default function QaHaccp() {
                 <p className="text-xs text-slate-400 md:col-span-3">No batches recorded for yesterday.</p>
               )}
               {cookedGroups.map((g) => (
-                <div key={g.code} className="rounded-lg bg-[#111827] border border-[#1e293b] p-3">
+                <div key={`${g.code}-${g.product}`} className="rounded-lg bg-[#111827] border border-[#1e293b] p-3">
                   <p className="text-xs font-semibold text-white">{g.product}</p>
                   <p className="text-[11px] text-slate-400 mt-0.5">{g.code} · {g.batchesCount} batch{g.batchesCount === 1 ? "" : "es"}</p>
                 </div>
@@ -1263,8 +1343,44 @@ export default function QaHaccp() {
         </div>
       )}
 
-      {/* TAB 3: Supervisor Tasks */}
-      {tab === "tasks" && <TaskMatrix embedded />}
+      {/* TAB 3: Product Holds */}
+      {tab === "holds" && (
+        <div className="rounded-xl bg-[#F6F8FC] text-[#0F294A] p-4">
+          <RecordsTable
+            entity="ProductHold"
+            title="Product Holds & Quarantine"
+            subtitle="Manage quarantined batches, hold reasons, and QA release approvals."
+            addLabel="Place Hold"
+            columns={HOLD_COLUMNS}
+            fields={holdFields}
+            statuses={HOLD_STATUSES}
+            guard={holdGuard}
+            markOverdue={(r, today) => Boolean(r.due_date && String(r.due_date).slice(0, 10) < today)}
+            onAfterChange={async (record) => {
+              if (record && !["Released", "Completed", "Verified"].includes(record.status)) {
+                await createCapaDraft(user, {
+                  title: `Product Hold: ${record.product_name || record.product_code || "Batch"} (${record.batch_number || "N/A"})`,
+                  source_module: "Product Hold",
+                  production_line: record.production_line || "",
+                  shift_date: record.shift_date,
+                  description: record.hold_reason || "",
+                  source_record_id: record.id,
+                });
+              }
+            }}
+            canAdd={canEditQa}
+            canEdit={canEditQa}
+            canDelete={canEditQa}
+          />
+        </div>
+      )}
+
+      {/* TAB 4: Supervisor Tasks */}
+      {tab === "tasks" && (
+        <Suspense fallback={<div className="p-8 text-center text-sm text-slate-400">Loading tasks...</div>}>
+          <TaskMatrix embedded />
+        </Suspense>
+      )}
 
       {/* Modal: Add / Edit Important Date */}
       <Dialog open={dateModalOpen} onOpenChange={setDateModalOpen}>
@@ -1307,20 +1423,27 @@ export default function QaHaccp() {
             <Button type="button" variant="outline" onClick={() => setDateModalOpen(false)} className="border-[#293548] bg-transparent text-slate-300 hover:bg-[#1e293b] hover:text-white">Cancel</Button>
             <Button
               type="button"
+              disabled={modalSaving}
               onClick={async () => {
+                if (modalSaving) return;
                 if (!newDate.title.trim() || !newDate.date) return toast.error("Title and date are required.");
-                const ok = editingDateId
-                  ? await persistDates(dates.map((d) => (d.id === editingDateId ? { ...d, ...newDate } : d)))
-                  : await persistDates([...dates, { ...newDate, id: `dt-${Date.now()}` }]);
-                if (!ok) return;
-                toast.success(editingDateId ? "Important date updated." : "Important date added.");
-                setNewDate({ title: "", category: "Document due", date: "" });
-                setEditingDateId(null);
-                setDateModalOpen(false);
+                setModalSaving(true);
+                try {
+                  const ok = editingDateId
+                    ? await persistDates(dates.map((d) => (d.id === editingDateId ? { ...d, ...newDate } : d)))
+                    : await persistDates([...dates, { ...newDate, id: `dt-${Date.now()}` }]);
+                  if (!ok) return;
+                  toast.success(editingDateId ? "Important date updated." : "Important date added.");
+                  setNewDate({ title: "", category: "Document due", date: "" });
+                  setEditingDateId(null);
+                  setDateModalOpen(false);
+                } finally {
+                  setModalSaving(false);
+                }
               }}
               className="bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 hover:bg-cyan-500/30 font-semibold"
             >
-              Save
+              {modalSaving ? "Saving..." : "Save"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1363,20 +1486,27 @@ export default function QaHaccp() {
             <Button type="button" variant="outline" onClick={() => setDocModalOpen(false)} className="border-[#293548] bg-transparent text-slate-300 hover:bg-[#1e293b] hover:text-white">Cancel</Button>
             <Button
               type="button"
+              disabled={modalSaving}
               onClick={async () => {
+                if (modalSaving) return;
                 if (!newDoc.document_name.trim()) return toast.error("Document name is required.");
-                const ok = editingDocId
-                  ? await persistDocs(docs.map((d) => (d.id === editingDocId ? { ...d, ...newDoc } : d)))
-                  : await persistDocs([{ ...newDoc, id: `doc-${Date.now()}` }, ...docs]);
-                if (!ok) return;
-                toast.success(editingDocId ? "Document updated." : "Document added.");
-                setNewDoc({ document_name: "", pic: "", remarks: "", due_date: "", status: "In progress" });
-                setEditingDocId(null);
-                setDocModalOpen(false);
+                setModalSaving(true);
+                try {
+                  const ok = editingDocId
+                    ? await persistDocs(docs.map((d) => (d.id === editingDocId ? { ...d, ...newDoc } : d)))
+                    : await persistDocs([{ ...newDoc, id: `doc-${Date.now()}` }, ...docs]);
+                  if (!ok) return;
+                  toast.success(editingDocId ? "Document updated." : "Document added.");
+                  setNewDoc({ document_name: "", pic: "", remarks: "", due_date: "", status: "In progress" });
+                  setEditingDocId(null);
+                  setDocModalOpen(false);
+                } finally {
+                  setModalSaving(false);
+                }
               }}
               className="bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 hover:bg-cyan-500/30 font-semibold"
             >
-              {editingDocId ? "Save changes" : "Add document"}
+              {modalSaving ? "Saving..." : editingDocId ? "Save changes" : "Add document"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1430,22 +1560,30 @@ export default function QaHaccp() {
             </Button>
             <Button
               type="button"
+              disabled={modalSaving}
               onClick={async () => {
+                if (modalSaving) return;
                 if (!newWeeklyDoc.document_name.trim()) return toast.error("Document name is required.");
-                const currentCustom = weeklyData.customDocs || [];
-                const nextCustom = editingWeeklyDocId
-                  ? currentCustom.map((d) => (d.id === editingWeeklyDocId ? { ...d, ...newWeeklyDoc } : d))
-                  : [{ ...newWeeklyDoc, id: `wkdoc-${Date.now()}` }, ...currentCustom];
-                const ok = await persistWeeklyData({ ...weeklyData, customDocs: nextCustom });
-                if (!ok) return;
-                toast.success(editingWeeklyDocId ? "Weekly document updated." : "Weekly document added.");
-                setNewWeeklyDoc({ document_name: "", pic: "", remarks: "" });
-                setEditingWeeklyDocId(null);
-                setWeeklyDocModalOpen(false);
+                setModalSaving(true);
+                try {
+                  const current = weeklyDataRef.current;
+                  const currentCustom = current.customDocs || [];
+                  const nextCustom = editingWeeklyDocId
+                    ? currentCustom.map((d) => (d.id === editingWeeklyDocId ? { ...d, ...newWeeklyDoc } : d))
+                    : [{ ...newWeeklyDoc, id: `wkdoc-${Date.now()}` }, ...currentCustom];
+                  const ok = await persistWeeklyData({ ...current, customDocs: nextCustom });
+                  if (!ok) return;
+                  toast.success(editingWeeklyDocId ? "Weekly document updated." : "Weekly document added.");
+                  setNewWeeklyDoc({ document_name: "", pic: "", remarks: "" });
+                  setEditingWeeklyDocId(null);
+                  setWeeklyDocModalOpen(false);
+                } finally {
+                  setModalSaving(false);
+                }
               }}
               className="bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 hover:bg-cyan-500/30 font-semibold"
             >
-              {editingWeeklyDocId ? "Save changes" : "Add document"}
+              {modalSaving ? "Saving..." : editingWeeklyDocId ? "Save changes" : "Add document"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1540,29 +1678,36 @@ export default function QaHaccp() {
             <Button type="button" variant="outline" onClick={() => setSampleModalOpen(false)} className="border-[#293548] bg-transparent text-slate-300 hover:bg-[#1e293b] hover:text-white">Cancel</Button>
             <Button
               type="button"
+              disabled={modalSaving}
               onClick={async () => {
+                if (modalSaving) return;
                 if (!newSample.product.trim()) return toast.error("Please choose a product.");
-                const record = {
-                  product: newSample.product.trim(),
-                  batch_number: newSample.batch_number.trim().toUpperCase(),
-                  number_of_sample: newSample.number_of_sample === "" ? "" : Number(newSample.number_of_sample),
-                  ph: newSample.ph === "" ? "" : String(newSample.ph).trim(),
-                  brix: newSample.brix === "" ? "" : String(newSample.brix).trim(),
-                  keep_until: newSample.keep_until,
-                  remarks: newSample.remarks.trim(),
-                };
-                const ok = editingSampleId
-                  ? await persistSamples(samples.map((s) => (s.id === editingSampleId ? { ...s, ...record } : s)))
-                  : await persistSamples([{ ...record, id: `smp-${Date.now()}` }, ...samples]);
-                if (!ok) return;
-                toast.success(editingSampleId ? "Retention sample updated." : "Retention sample added.");
-                setNewSample(EMPTY_SAMPLE);
-                setEditingSampleId(null);
-                setSampleModalOpen(false);
+                setModalSaving(true);
+                try {
+                  const record = {
+                    product: newSample.product.trim(),
+                    batch_number: newSample.batch_number.trim().toUpperCase(),
+                    number_of_sample: newSample.number_of_sample === "" ? "" : Number(newSample.number_of_sample),
+                    ph: newSample.ph === "" ? "" : String(newSample.ph).trim(),
+                    brix: newSample.brix === "" ? "" : String(newSample.brix).trim(),
+                    keep_until: newSample.keep_until,
+                    remarks: newSample.remarks.trim(),
+                  };
+                  const ok = editingSampleId
+                    ? await persistSamples(samples.map((s) => (s.id === editingSampleId ? { ...s, ...record } : s)))
+                    : await persistSamples([{ ...record, id: `smp-${Date.now()}` }, ...samples]);
+                  if (!ok) return;
+                  toast.success(editingSampleId ? "Retention sample updated." : "Retention sample added.");
+                  setNewSample(EMPTY_SAMPLE);
+                  setEditingSampleId(null);
+                  setSampleModalOpen(false);
+                } finally {
+                  setModalSaving(false);
+                }
               }}
               className="bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 hover:bg-cyan-500/30 font-semibold"
             >
-              {editingSampleId ? "Save changes" : "Add item"}
+              {modalSaving ? "Saving..." : editingSampleId ? "Save changes" : "Add item"}
             </Button>
           </DialogFooter>
         </DialogContent>

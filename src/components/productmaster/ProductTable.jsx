@@ -14,7 +14,7 @@ const STATUS_STYLE = {
   Inactive: "bg-[#3a4560]/20 text-[#64748B] border-[#3a4560]",
 };
 
-const dash = (value) => (value === 0 || value ? value : "—");
+const dash = (value) => (Number(value) > 0 ? value : "—");
 
 // The master datasheet: one row per Item Code.
 export default function ProductTable({ products = [], brands = [], customers = [], canEdit, onEdit, onToggleStatus, onDelete }) {
@@ -22,6 +22,11 @@ export default function ProductTable({ products = [], brands = [], customers = [
   const [brand, setBrand] = useState("all");
   const [customer, setCustomer] = useState("all");
   const [status, setStatus] = useState("all");
+
+  const brandNames = useMemo(
+    () => [...new Set([...brands, ...products.map((p) => p.brand).filter(Boolean)])].sort(),
+    [brands, products]
+  );
 
   const customerNames = useMemo(
     () => [...new Set([...customers, ...products.map((p) => p.customer).filter(Boolean)])].sort(),
@@ -49,7 +54,7 @@ export default function ProductTable({ products = [], brands = [], customers = [
             <SelectTrigger className={selectClass}><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All brands</SelectItem>
-              {brands.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}
+              {brandNames.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}
             </SelectContent>
           </Select>
           <Select value={customer} onValueChange={setCustomer}>
@@ -65,6 +70,7 @@ export default function ProductTable({ products = [], brands = [], customers = [
               <SelectContent>
                 <SelectItem value="all">All statuses</SelectItem>
                 <SelectItem value="Active">Active</SelectItem>
+                <SelectItem value="Pending">Pending</SelectItem>
                 <SelectItem value="Inactive">Inactive</SelectItem>
               </SelectContent>
             </Select>

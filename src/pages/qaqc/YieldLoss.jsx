@@ -1,35 +1,35 @@
 import React, { useEffect, useState } from "react";
 import { Settings2 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/AuthContext";
 import { DEFAULT_SETTINGS, canEditYieldSettings, loadYieldSettings } from "@/lib/yieldLoss";
-import YieldLossDashboard from "@/components/yieldloss/YieldLossDashboard";
-import BatchYieldTab from "@/components/yieldloss/BatchYieldTab";
 import ResidualLossTab from "@/components/yieldloss/ResidualLossTab";
-import PackagingWasteTab from "@/components/yieldloss/PackagingWasteTab";
-import GiveawayTab from "@/components/yieldloss/GiveawayTab";
 import ReworkTab from "@/components/yieldloss/ReworkTab";
 import YieldLossSettingsDialog from "@/components/yieldloss/YieldLossSettingsDialog";
 import { subtleButton } from "@/components/planning/styles";
 
 const TABS = [
-  { key: "dashboard", label: "Dashboard" },
-  { key: "yield", label: "Batch Yield" },
   { key: "residual", label: "Residual Product Loss" },
-  { key: "waste", label: "Packaging Waste" },
-  { key: "giveaway", label: "Giveaway" },
-  { key: "rework", label: "Rework" },
+  { key: "rework", label: "Rework Items" },
 ];
 
-// Yield & Loss: ingredient yield per batch, packaging waste per line, giveaway
-// (overfilling) and rework, all measured from the existing production records.
+// Rework Items Data: Residual Product Loss (product retained in tanks, pipes, and equipment)
+// auto-calculated from Production Schedule planned output (cartons) vs Daily Packaging Data
+// actual quantity produced (using the same batch number), plus rework items records.
 export default function YieldLoss() {
   const { user } = useAuth();
-  const [tab, setTab] = useState("dashboard");
+  const [tab, setTab] = useState("residual");
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
-  const load = async () => setSettings(await loadYieldSettings());
+  const load = async () => {
+    try {
+      setSettings(await loadYieldSettings());
+    } catch (e) {
+      toast.error(e?.message || "Could not load Rework Items Data settings.");
+    }
+  };
 
   useEffect(() => { load(); }, []);
 
@@ -37,9 +37,9 @@ export default function YieldLoss() {
     <div className="min-h-screen bg-[#F6F8FC] p-4 md:p-6 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-[#0F294A] text-lg font-semibold">Yield &amp; Loss</h2>
+          <h2 className="text-[#0F294A] text-lg font-semibold">Rework Items Data</h2>
           <p className="text-xs text-[#64748B] mt-0.5">
-            Yield tolerance ±{settings.yield_tolerance_pct}% · Waste threshold {settings.packaging_waste_threshold_pct}% · Max rework {settings.max_rework_pct}%
+            Residual Product Loss (product retained in tanks, pipes, and equipment): auto-calculated planned output (cartons) in Production Schedule vs actual quantity produced from Daily Packaging Data (using the same batch number).
           </p>
         </div>
         {canEditYieldSettings(user) && (
@@ -54,9 +54,9 @@ export default function YieldLoss() {
           <button
             key={t.key}
             onClick={() => setTab(t.key)}
-            className={`px-3 py-2 text-sm border-b-2 -mb-px transition-colors ${
+            className={`px-3 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
               tab === t.key
-                ? "border-[#BFD7FF] text-[#1D4ED8]"
+                ? "border-[#1D4ED8] text-[#1D4ED8]"
                 : "border-transparent text-[#64748B] hover:text-[#0F294A]"
             }`}
           >
@@ -65,11 +65,7 @@ export default function YieldLoss() {
         ))}
       </div>
 
-      {tab === "dashboard" && <YieldLossDashboard settings={settings} />}
-      {tab === "yield" && <BatchYieldTab settings={settings} />}
       {tab === "residual" && <ResidualLossTab />}
-      {tab === "waste" && <PackagingWasteTab settings={settings} />}
-      {tab === "giveaway" && <GiveawayTab settings={settings} />}
       {tab === "rework" && <ReworkTab settings={settings} />}
 
       <YieldLossSettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} settings={settings} onSaved={load} />

@@ -12,8 +12,10 @@ import {
   MODULES,
   ASSIGNABLE_MODULE_KEYS,
   isAdminUser,
+  isEffectiveAdmin,
   effectiveModuleKeys,
 } from "@/lib/permissions";
+import { logHistory } from "@/lib/historyLog";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -63,17 +65,20 @@ import {
   Building2,
   UserCheck,
   Shield,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { toast } from "sonner";
 
-const ASSIGNABLE_MODULES = MODULES.filter((m) => !m.adminOnly);
+const ASSIGNABLE_MODULES = MODULES.filter((m) => !m.adminOnly && m.key !== "attention_dashboard");
+const ASSIGNABLE_OPTIONAL_KEYS = ASSIGNABLE_MODULE_KEYS.filter((k) => k !== "attention_dashboard");
 
 const initialDraftForUser = (u) => {
   if (!u) return [];
-  if (Array.isArray(u.permissions) && u.permissions.length > 0) {
-    return u.permissions;
-  }
-  return effectiveModuleKeys(u);
+  const base = Array.isArray(u.permissions) && u.permissions.length > 0
+    ? u.permissions
+    : effectiveModuleKeys(u);
+  return base.filter((k) => k !== "attention_dashboard");
 };
 
 export default function UserManagement() {
@@ -92,6 +97,7 @@ export default function UserManagement() {
 
   // Add User modal state
   const [addOpen, setAddOpen] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [newUser, setNewUser] = useState({
     id: "",
     name: "",
@@ -195,7 +201,7 @@ export default function UserManagement() {
 
   const selectAllModules = () => {
     setFeedback(null);
-    setDraftPermissions([...ASSIGNABLE_MODULE_KEYS]);
+    setDraftPermissions([...ASSIGNABLE_OPTIONAL_KEYS]);
   };
 
   const clearAllModules = () => {
@@ -215,6 +221,14 @@ export default function UserManagement() {
       if (updated.id === currentUser?.id) {
         await checkUserAuth();
       }
+      logHistory({
+        user: currentUser,
+        module: "User Management",
+        action: "Updated",
+        entity: "User",
+        recordId: updated.id,
+        details: `Updated module access for ${updated.name} (${permissionsToSave.length} modules)`,
+      }).catch(() => {});
       const msg = `Saved module access for ${updated.name}.`;
       setFeedback({ type: "success", message: msg });
       toast.success(msg);
@@ -235,6 +249,16 @@ export default function UserManagement() {
       if (updated.id === currentUser?.id) {
         await checkUserAuth();
       }
+      logHistory({
+        user: currentUser,
+        module: "User Management",
+        action: "Updated",
+        entity: "User",
+        recordId: updated.id,
+        details: `Changed access level for ${updated.name}`,
+        oldValue: u.role,
+        newValue: nextRole,
+      }).catch(() => {});
       const msg = `${updated.name} role updated to ${nextRole}.`;
       setFeedback({ type: "success", message: msg });
       toast.success(msg);
@@ -249,14 +273,30 @@ export default function UserManagement() {
     setFeedback(null);
     try {
       const roleDef = APP_ROLES.find((r) => r.key === nextAppRole);
+      const nextPermissions = roleDef
+        ? [...new Set(["attention_dashboard", ...roleDef.preset])]
+        : undefined;
       const updated = await updateUserDetails(u.id, {
         app_role: nextAppRole === "custom" ? "" : nextAppRole,
-        ...(roleDef ? { role_label: roleDef.label } : {}),
+        ...(roleDef ? { role_label: roleDef.label, permissions: nextPermissions } : {}),
       });
       setUsers((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+      if (selectedUserId === updated.id) {
+        setDraftPermissions(initialDraftForUser(updated));
+      }
       if (updated.id === currentUser?.id) {
         await checkUserAuth();
       }
+      logHistory({
+        user: currentUser,
+        module: "User Management",
+        action: "Updated",
+        entity: "User",
+        recordId: updated.id,
+        details: `Updated factory role for ${updated.name} to ${roleDef?.label || "Custom"}`,
+        oldValue: u.app_role || "custom",
+        newValue: nextAppRole,
+      }).catch(() => {});
       const msg = `${updated.name} factory role updated to ${roleDef?.label || "Custom"}.`;
       setFeedback({ type: "success", message: msg });
       toast.success(msg);
@@ -273,6 +313,16 @@ export default function UserManagement() {
     try {
       const updated = await updateUserDetails(u.id, { status: nextStatus });
       setUsers((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+      logHistory({
+        user: currentUser,
+        module: "User Management",
+        action: "Updated",
+        entity: "User",
+        recordId: updated.id,
+        details: `Changed user status for ${updated.name}`,
+        oldValue: u.status || "active",
+        newValue: nextStatus,
+      }).catch(() => {});
       const msg = `${updated.name} is now ${nextStatus}.`;
       setFeedback({ type: "success", message: msg });
       toast.success(msg);
@@ -287,6 +337,15 @@ export default function UserManagement() {
       await softDeleteUser(u.id);
       setUsers((prev) => prev.filter((x) => x.id !== u.id));
       setSelectedUserId(null);
+      setDrawerOpen(false);
+      logHistory({
+        user: currentUser,
+        module: "User Management",
+        action: "Deleted",
+        entity: "User",
+        recordId: u.id,
+        details: `Removed user ${u.name} (${u.email})`,
+      }).catch(() => {});
       toast.success(`Removed user ${u.name}.`);
     } catch (err) {
       toast.error(err?.message || "Failed to remove user.");
@@ -317,6 +376,14 @@ export default function UserManagement() {
         avatar_initials: "",
       });
       setAddOpen(false);
+      logHistory({
+        user: currentUser,
+        module: "User Management",
+        action: "Created",
+        entity: "User",
+        recordId: created.id,
+        details: `Created user ${created.name} (${created.email})`,
+      }).catch(() => {});
       toast.success(`User "${created.name}" created in Supabase.`);
       openUserDrawer(created);
     } catch (err) {
@@ -327,7 +394,7 @@ export default function UserManagement() {
     }
   };
 
-  if (!isAdminUser(currentUser)) {
+  if (!isEffectiveAdmin(currentUser)) {
     return (
       <div className="min-h-screen bg-[#F6F8FC] p-4 md:p-6 flex items-start justify-center">
         <div className="max-w-xl w-full bg-white rounded-xl border border-[#E2E8F0] p-6">
@@ -488,6 +555,11 @@ export default function UserManagement() {
                             >
                               {u.role}
                             </Badge>
+                            {u.status === "suspended" && (
+                              <Badge className="text-[10px] bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-50">
+                                Suspended
+                              </Badge>
+                            )}
                           </div>
                           <p className="text-xs text-[#64748B] truncate mt-0.5">{u.email}</p>
                         </div>
@@ -556,15 +628,22 @@ export default function UserManagement() {
                           {[u.role_label, u.dept].filter(Boolean).join(" · ") || "—"}
                         </TableCell>
                         <TableCell>
-                          <Badge
-                            className={`text-xs capitalize ${
-                              admin
-                                ? "bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] hover:bg-[#EFF6FF]"
-                                : "bg-[#F1F5F9] text-[#334155] border border-[#E2E8F0] hover:bg-[#F1F5F9]"
-                            }`}
-                          >
-                            {u.role}
-                          </Badge>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <Badge
+                              className={`text-xs capitalize ${
+                                admin
+                                  ? "bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] hover:bg-[#EFF6FF]"
+                                  : "bg-[#F1F5F9] text-[#334155] border border-[#E2E8F0] hover:bg-[#F1F5F9]"
+                              }`}
+                            >
+                              {u.role}
+                            </Badge>
+                            {u.status === "suspended" && (
+                              <Badge className="text-xs bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-50">
+                                Suspended
+                              </Badge>
+                            )}
+                          </div>
                         </TableCell>
                         <TableCell className="text-sm font-medium text-[#0F294A]">
                           {admin ? `All (${MODULES.length})` : `${modCount} modules`}
@@ -832,14 +911,24 @@ export default function UserManagement() {
             </div>
             <div>
               <Label className="text-xs text-[#64748B]">Password *</Label>
-              <Input
-                type="text"
-                value={newUser.password}
-                onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
-                placeholder="Enter password"
-                required
-                className="mt-1 bg-white border-[#E2E8F0] text-[#0F294A]"
-              />
+              <div className="relative mt-1">
+                <Input
+                  type={showPassword ? "text" : "password"}
+                  value={newUser.password}
+                  onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
+                  placeholder="Enter password"
+                  required
+                  className="bg-white border-[#E2E8F0] text-[#0F294A] pr-9"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#0F294A]"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>

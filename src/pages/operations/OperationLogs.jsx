@@ -12,10 +12,11 @@ import OutputByLineChart from "@/components/oplog/OutputByLineChart";
 import OperationLogModal from "@/components/oplog/OperationLogModal";
 import BatchBadge from "@/components/BatchBadge";
 import { calculateOTMetrics } from "@/lib/otCalculations";
+import { loadEmployees } from "@/lib/employeeList";
 import { isOvertimeSyncRunning, syncOvertimeFromOperationLogs } from "@/services/shiftLogService";
 import { groupByDate, formatDateHeader } from "@/lib/logGrouping";
 import { productionLines, lineCode } from "@/lib/shiftLogConstants";
-import { canChangeRecord } from "@/lib/permissions";
+import { canChangeRecord, isEffectiveAdmin } from "@/lib/permissions";
 import { useAuth } from "@/lib/AuthContext";
 
 export default function OperationLogs() {
@@ -28,7 +29,12 @@ export default function OperationLogs() {
   const [dateTo, setDateTo] = useState("");
   const [lineFilter, setLineFilter] = useState("");
   const [batchFilter, setBatchFilter] = useState("");
+  const [empRev, setEmpRev] = useState(0);
   const reloadTimerRef = useRef(null);
+
+  useEffect(() => {
+    loadEmployees().then(() => setEmpRev((v) => v + 1)).catch(() => {});
+  }, []);
 
   const loadLogs = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -41,7 +47,7 @@ export default function OperationLogs() {
       }
       if (lineFilter) query.production_line = { $regex: `^${lineCode(lineFilter)}` };
       if (batchFilter) query.record_batch = batchFilter;
-      const { items } = await base44.entities.OperationLog.filter(query, { sort: "-ot_date", limit: 200 });
+      const { items } = await base44.entities.OperationLog.filter(query, { sort: "-ot_date", limit: 1000 });
       setLogs(items);
     } catch (err) {
       toast.error(err?.message || "Failed to load operation logs.");
@@ -57,6 +63,9 @@ export default function OperationLogs() {
     });
   }, []);
 
+  const loadLogsRef = useRef(loadLogs);
+  loadLogsRef.current = loadLogs;
+
   useEffect(() => {
     loadLogs();
   }, [loadLogs]);
@@ -67,7 +76,7 @@ export default function OperationLogs() {
       if (isOvertimeSyncRunning()) return;
       if (reloadTimerRef.current) clearTimeout(reloadTimerRef.current);
       reloadTimerRef.current = setTimeout(() => {
-        loadLogs(true);
+        loadLogsRef.current(true);
       }, 450);
     };
     const unsubscribes = [
@@ -78,12 +87,16 @@ export default function OperationLogs() {
       if (reloadTimerRef.current) clearTimeout(reloadTimerRef.current);
       unsubscribes.forEach((unsubscribe) => { if (typeof unsubscribe === "function") unsubscribe(); });
     };
-  }, [loadLogs]);
+  }, []);
 
   const handleSave = async (formData) => {
     try {
-      await base44.functions.invoke("recordOperationLog", { operationLog: formData, operationLogId: editLog?.id });
+      const res = await base44.functions.invoke("recordOperationLog", { operationLog: formData, operationLogId: editLog?.id });
       toast.success(editLog ? "Operation log updated." : "Operation log added.");
+      const warnings = res?.data?.syncWarnings || res?.syncWarnings;
+      if (warnings?.length) {
+        toast.warning(`Overtime sync note: ${warnings[0]}`);
+      }
       setModalOpen(false);
       setEditLog(null);
       loadLogs(true);
@@ -114,7 +127,12 @@ export default function OperationLogs() {
     }
   };
 
-  const isAdmin = currentUser?.role === "admin" || currentUser?.role === "super_admin";
+  const isAdmin = isEffectiveAdmin(currentUser);
+
+  const availableLines = useMemo(() => {
+    const custom = logs.map((l) => l.production_line).filter(Boolean);
+    return [...new Set([...productionLines, ...custom])];
+  }, [logs]);
 
   const { dateGroups, metrics, lineData, metricsById } = useMemo(() => {
     const mMap = new Map();
@@ -147,7 +165,7 @@ export default function OperationLogs() {
       lineData: ld,
       metricsById: mMap,
     };
-  }, [logs]);
+  }, [logs, empRev]);
 
   const avgAchieve = metrics.planned > 0 ? (metrics.good / metrics.planned) * 100 : 0;
 
@@ -161,17 +179,12 @@ export default function OperationLogs() {
 
   const fmtTime = (dt) => dt ? new Date(dt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }) : "—";
 
-  // 4+ digits = units (pcs); 1-3 digits = carton
-  const outputUnit = (n) => (Number(n) || 0) >= 1000 ? "units" : "carton";
   const OutputTag = ({ n }) => {
     const v = Number(n) || 0;
-    const unit = outputUnit(v);
     return (
       <span className="inline-flex items-center gap-1.5">
         <span>{v.toLocaleString()}</span>
-        <span className={`text-[10px] font-semibold ${unit === "units" ? "text-sky-700" : "text-amber-700"}`}>
-          {unit}
-        </span>
+        <span className="text-[10px] font-semibold text-sky-700">pcs</span>
       </span>
     );
   };
@@ -190,7 +203,7 @@ export default function OperationLogs() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Lines</SelectItem>
-              {productionLines.map((l) => (
+              {availableLines.map((l) => (
                 <SelectItem key={l} value={l}>{l}</SelectItem>
               ))}
             </SelectContent>

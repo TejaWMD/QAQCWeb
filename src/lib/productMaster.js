@@ -369,7 +369,9 @@ export const productPayload = (form) => {
       ? [{ description, item_code: code, barcode: cartonBarcode, units_per_carton: num(form.carton_size) }]
       : [],
     custom_fields: (form.custom_fields || []).filter((row) => row.label),
-    packaging_per_carton: form.packaging_per_carton || [],
+    packaging_per_carton: (form.packaging_per_carton || [])
+      .filter((row) => row && row.item_id && num(row.quantity) > 0)
+      .map((row) => ({ ...row, quantity: num(row.quantity) })),
     default_label_layout: form.default_label_layout || "",
   };
 };

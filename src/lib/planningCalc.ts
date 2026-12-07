@@ -11,6 +11,8 @@ export interface PlanningInput {
   currentStockCartons: number;
   reorderLevel: number;
   forecastQty: number;
+  bufferMultiplier?: number;
+  stockSource?: 'wms' | 'manual';
 }
 
 export type PriorityLevel = 'critical' | 'high' | 'medium' | 'low';
@@ -26,7 +28,9 @@ export interface PlanningCalculation extends PlanningInput {
 }
 
 export function calculateShortageAndPriority(item: PlanningInput): PlanningCalculation {
-  const targetStock = Math.max(Number(item.reorderLevel) || 0, Number(item.forecastQty) || 0);
+  const buf = Number(item.bufferMultiplier) > 0 ? Number(item.bufferMultiplier) : 1;
+  const bufferedForecast = Math.round((Number(item.forecastQty) || 0) * buf);
+  const targetStock = Math.max(Number(item.reorderLevel) || 0, bufferedForecast);
   const current = Math.max(0, Number(item.currentStockCartons) || 0);
   const shortageCartons = Math.max(0, targetStock - current);
 

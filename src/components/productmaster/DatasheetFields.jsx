@@ -125,10 +125,11 @@ export default function DatasheetFields({ form, set, brands = [], customers = []
           />
         </Field>
         <Field label="Status">
-          <Select value={form.status === "Inactive" ? "Inactive" : "Active"} onValueChange={(v) => set("status", v)}>
+          <Select value={["Active", "Pending", "Inactive"].includes(form.status) ? form.status : "Active"} onValueChange={(v) => set("status", v)}>
             <SelectTrigger className={selectClass}><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="Active">Active</SelectItem>
+              <SelectItem value="Pending">Pending</SelectItem>
               <SelectItem value="Inactive">Inactive</SelectItem>
             </SelectContent>
           </Select>

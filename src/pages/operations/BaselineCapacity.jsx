@@ -7,8 +7,9 @@ import { Search, Plus, Pencil, Trash2 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import BaselineCapacityModal from "@/components/baseline/BaselineCapacityModal";
 import { pcsPerCarton } from "@/lib/packingConfig";
-import { canAccess, canChangeRecord, isAdminUser } from "@/lib/permissions";
+import { canAccess, canChangeRecord, isEffectiveAdmin } from "@/lib/permissions";
 import { useAuth } from "@/lib/AuthContext";
+import { logHistory } from "@/lib/historyLog";
 
 function ComplexityBadge({ value }) {
   if (!value) return <span className="text-slate-400">—</span>;
@@ -53,9 +54,11 @@ export default function BaselineCapacity() {
     try {
       if (editRec) {
         await base44.entities.BaselineCapacity.update(editRec.id, formData);
+        logHistory({ user: currentUser, module: "Baseline Capacity", action: "Updated", entity: "BaselineCapacity", recordId: editRec.id, details: `${formData.packing_line_code || "Line"} — ${formData.product_name || "Product"}` }).catch(() => {});
         toast.success("Baseline capacity updated.");
       } else {
-        await base44.entities.BaselineCapacity.create(formData);
+        const created = await base44.entities.BaselineCapacity.create(formData);
+        logHistory({ user: currentUser, module: "Baseline Capacity", action: "Created", entity: "BaselineCapacity", recordId: created?.id || "", details: `${formData.packing_line_code || "Line"} — ${formData.product_name || "Product"}` }).catch(() => {});
         toast.success("Baseline capacity added.");
       }
       setModalOpen(false);
@@ -70,7 +73,9 @@ export default function BaselineCapacity() {
   const handleDelete = async (id) => {
     if (!window.confirm("Delete this baseline capacity record?")) return;
     try {
+      const target = records.find((r) => r.id === id);
       await base44.entities.BaselineCapacity.delete(id);
+      logHistory({ user: currentUser, module: "Baseline Capacity", action: "Deleted", entity: "BaselineCapacity", recordId: id, details: `${target?.packing_line_code || "Line"} — ${target?.product_name || "Product"}` }).catch(() => {});
       toast.success("Baseline capacity deleted.");
       load();
     } catch (err) {
@@ -86,8 +91,8 @@ export default function BaselineCapacity() {
 
   }
 
-  const isAdmin = isAdminUser(currentUser);
-  const canEnter = canAccess(currentUser, "baseline_capacity");
+  const isAdmin = isEffectiveAdmin(currentUser);
+  const canEnter = canAccess(currentUser, "baseline_capacity") || canAccess(currentUser, "production_line_logs");
   const q = search.trim().toLowerCase();
   const lineOptions = Array.from(new Set(records.map((r) => r.packing_line_code).filter(Boolean))).sort();
   const filtered = records.filter((r) => {

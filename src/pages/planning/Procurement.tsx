@@ -1,5 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '@/api/supabaseClient';
+import { base44 } from '@/api/base44Client';
+import { useAuth } from '@/lib/AuthContext';
+import { receiveStock } from '@/lib/packaging';
+import { logHistory } from '@/lib/historyLog';
+import { todayStr } from '@/lib/warehouse';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -7,10 +12,18 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { SearchableSelect } from '@/components/ui/searchable-select';
 import { toast } from 'sonner';
-import { ShoppingCart, Truck, Users, Plus, ArrowRight, Trash2 } from 'lucide-react';
+import { Truck, Users, Plus, ArrowRight, Trash2, XCircle } from 'lucide-react';
 import { loadMaterialAndPackagingOptions, loadUnitOptions } from '@/lib/masterOptions';
 
+const PO_STATUS_LABELS: Record<string, string> = {
+  pending: 'Pending',
+  in_progress: 'In Transit',
+  received: 'Received',
+  cancelled: 'Cancelled',
+};
+
 export default function Procurement() {
+  const { user } = useAuth();
   const [suppliers, setSuppliers] = useState<any[]>([]);
   const [requests, setRequests] = useState<any[]>([]);
   const [orders, setOrders] = useState<any[]>([]);
@@ -18,25 +31,29 @@ export default function Procurement() {
   const [units, setUnits] = useState<any[]>([]);
 
   const [newSup, setNewSup] = useState<Record<string, any>>({ name: '', contact_person: '', phone: '', lead_time_days: '7' });
-  const [newPr, setNewPr] = useState<Record<string, any>>({ material_name: '', required_quantity: '', unit: 'pcs', supplier_id: '' });
+  const [newPr, setNewPr] = useState<Record<string, any>>({ material_name: '', packaging_item_id: null, required_quantity: '', unit: 'pcs', supplier_id: '' });
 
   const loadAll = async () => {
-    const [s, r, o, mats, u] = await Promise.all([
-      supabase.from('suppliers').select('*').eq('deleted', false).order('name'),
-      supabase.from('purchase_requests').select('*').eq('deleted', false).order('created_at', { ascending: false }),
-      supabase.from('purchase_orders').select('*').eq('deleted', false).order('created_at', { ascending: false }),
-      loadMaterialAndPackagingOptions(),
-      loadUnitOptions(),
-    ]);
-    const err = s.error || r.error || o.error;
-    if (err) {
-      toast.error(`Failed to load procurement data: ${err.message}`);
+    try {
+      const [s, r, o, mats, u] = await Promise.all([
+        supabase.from('suppliers').select('*').neq('deleted', true).order('name'),
+        supabase.from('purchase_requests').select('*').neq('deleted', true).order('created_at', { ascending: false }),
+        supabase.from('purchase_orders').select('*').neq('deleted', true).order('created_at', { ascending: false }),
+        loadMaterialAndPackagingOptions(),
+        loadUnitOptions(),
+      ]);
+      const err = s.error || r.error || o.error;
+      if (err) {
+        toast.error(`Failed to load procurement data: ${err.message}`);
+      }
+      setSuppliers(s.data || []);
+      setRequests(r.data || []);
+      setOrders(o.data || []);
+      setMaterials(mats || []);
+      setUnits(u || []);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to load procurement data.');
     }
-    setSuppliers(s.data || []);
-    setRequests(r.data || []);
-    setOrders(o.data || []);
-    setMaterials(mats || []);
-    setUnits(u || []);
   };
 
   useEffect(() => {
@@ -51,14 +68,16 @@ export default function Procurement() {
     if (!newSup.name.trim()) return toast.error('Supplier name is required.');
     setBusy(true);
     try {
+      const leadDays = newSup.lead_time_days === '' ? 7 : Math.max(0, Number(newSup.lead_time_days) || 0);
       const { error } = await supabase.from('suppliers').insert({
         name: newSup.name.trim(),
         contact_person: newSup.contact_person || '',
         phone: newSup.phone || '',
-        lead_time_days: Number(newSup.lead_time_days) || 7,
+        lead_time_days: leadDays,
         deleted: false,
       });
       if (error) return toast.error(error.message);
+      logHistory({ user, module: 'Procurement', action: 'Created', entity: 'Supplier', details: `Added supplier ${newSup.name.trim()}` }).catch(() => {});
       toast.success('Supplier added');
       setNewSup({ name: '', contact_person: '', phone: '', lead_time_days: '7' });
       loadAll();
@@ -78,17 +97,19 @@ export default function Procurement() {
       const sup = suppliers.find((s) => s.id === newPr.supplier_id);
       const { error } = await supabase.from('purchase_requests').insert({
         material_name: newPr.material_name.trim(),
+        packaging_item_id: newPr.packaging_item_id || null,
         required_quantity: qty,
         unit: newPr.unit || 'pcs',
         supplier_id: newPr.supplier_id || null,
         supplier_name: sup?.name || '',
-        lead_time_days: sup?.lead_time_days || 7,
+        lead_time_days: sup?.lead_time_days ?? 7,
         status: 'pending',
         deleted: false,
       });
       if (error) return toast.error(error.message);
+      logHistory({ user, module: 'Procurement', action: 'Created', entity: 'PurchaseRequest', details: `PR for ${newPr.material_name.trim()} (${qty} ${newPr.unit || 'pcs'})` }).catch(() => {});
       toast.success('Purchase Request created');
-      setNewPr({ material_name: '', required_quantity: '', unit: 'pcs', supplier_id: '' });
+      setNewPr({ material_name: '', packaging_item_id: null, required_quantity: '', unit: 'pcs', supplier_id: '' });
       loadAll();
     } finally {
       setBusy(false);
@@ -100,6 +121,10 @@ export default function Procurement() {
     setBusy(true);
     try {
       const poNumber = `PO-${Date.now().toString().slice(-6)}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
+      const leadDays = Number(pr.lead_time_days);
+      const expectedDate = Number.isFinite(leadDays) && leadDays >= 0
+        ? todayStr(new Date(Date.now() + leadDays * 86400000))
+        : null;
       const { error: poErr } = await supabase.from('purchase_orders').insert({
         po_number: poNumber,
         purchase_request_id: pr.id,
@@ -108,12 +133,25 @@ export default function Procurement() {
         unit: pr.unit,
         supplier_id: pr.supplier_id || null,
         supplier_name: pr.supplier_name || '',
+        expected_delivery: expectedDate,
         status: 'pending',
         deleted: false,
       });
       if (poErr) return toast.error(poErr.message);
 
+      if (pr.packaging_item_id) {
+        try {
+          await base44.entities.PackagingItem.update(pr.packaging_item_id, {
+            order_status: 'Ordered',
+            arrival_date: expectedDate || null,
+          });
+        } catch (pkgErr: any) {
+          toast.warning(`PO created, but packaging item status update failed: ${pkgErr?.message || 'unknown error'}`);
+        }
+      }
+
       const { error: prErr } = await supabase.from('purchase_requests').update({ status: 'converted' }).eq('id', pr.id);
+      logHistory({ user, module: 'Procurement', action: 'Created', entity: 'PurchaseOrder', recordId: poNumber, details: `Converted PR to ${poNumber} (${pr.material_name} · ${pr.required_quantity} ${pr.unit})` }).catch(() => {});
       if (prErr) toast.error(`PO created (${poNumber}), but PR status update failed: ${prErr.message}`);
       else toast.success(`Converted to ${poNumber}`);
       loadAll();
@@ -122,29 +160,97 @@ export default function Procurement() {
     }
   };
 
-  const updatePoStatus = async (poId: string, status: string) => {
-    const { error } = await supabase.from('purchase_orders').update({ status }).eq('id', poId);
-    if (error) return toast.error(error.message);
-    toast.success(`PO marked as ${status}`);
-    loadAll();
+  const updatePoStatus = async (po: any, status: string) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const { error } = await supabase.from('purchase_orders').update({ status, updated_at: new Date().toISOString() }).eq('id', po.id);
+      if (error) return toast.error(error.message);
+
+      // Sync linked PackagingItem stock & order_status when PO advances or is received
+      const linkedPr = requests.find((r) => r.id === po.purchase_request_id);
+      const pkgId = linkedPr?.packaging_item_id || null;
+      let stockNote = '';
+      if (pkgId) {
+        if (status === 'in_progress') {
+          await base44.entities.PackagingItem.update(pkgId, { order_status: 'In Transit' }).catch((e: any) => {
+            toast.warning(`PO updated, but packaging status sync failed: ${e?.message || 'unknown error'}`);
+          });
+        } else if (status === 'cancelled') {
+          await base44.entities.PackagingItem.update(pkgId, { order_status: 'No action yet' }).catch((e: any) => {
+            toast.warning(`PO cancelled, but packaging status sync failed: ${e?.message || 'unknown error'}`);
+          });
+        } else if (status === 'received') {
+          try {
+            const liveItem = await base44.entities.PackagingItem.get(pkgId);
+            if (liveItem && !liveItem.deleted) {
+              await receiveStock({
+                item: liveItem,
+                quantity: Number(po.quantity) || 0,
+                user,
+                extras: {
+                  movement_date: todayStr(),
+                  supplier: po.supplier_name || liveItem.supplier || '',
+                  delivery_note: po.po_number || '',
+                  rack_location: liveItem.default_rack || '',
+                  remarks: `Received via ${po.po_number}`,
+                  source: 'Procurement PO',
+                },
+              });
+              await base44.entities.PackagingItem.update(pkgId, { order_status: 'Received', arrival_date: todayStr() }).catch((e: any) => {
+                toast.warning(`Stock incremented, but order status sync failed: ${e?.message || 'unknown error'}`);
+              });
+              stockNote = ` — Material Stock incremented by +${po.quantity} ${po.unit || ''}`;
+            }
+          } catch (stockErr: any) {
+            toast.warning(`PO marked received, but Material Stock sync failed: ${stockErr?.message || 'unknown error'}`);
+          }
+        }
+      }
+
+      logHistory({
+        user,
+        module: 'Procurement',
+        action: 'Updated',
+        entity: 'PurchaseOrder',
+        recordId: po.po_number || po.id,
+        details: `${po.po_number} marked ${PO_STATUS_LABELS[status] || status}${stockNote}`,
+        oldValue: po.status || '',
+        newValue: status,
+      }).catch(() => {});
+      toast.success(`PO marked as ${PO_STATUS_LABELS[status] || status}${stockNote}`);
+      await loadAll();
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to update PO status.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const deleteRecord = async (table: 'purchase_requests' | 'purchase_orders' | 'suppliers', id: string) => {
+    if (busy) return;
     const label = table === 'purchase_requests' ? 'purchase request' : table === 'purchase_orders' ? 'purchase order' : 'supplier';
     if (!window.confirm(`Delete this ${label}?`)) return;
-    const now = new Date().toISOString();
-    if (table === 'suppliers') {
-      const [prRes, poRes] = await Promise.all([
-        supabase.from('purchase_requests').update({ supplier_id: null, updated_at: now }).eq('supplier_id', id),
-        supabase.from('purchase_orders').update({ supplier_id: null, updated_at: now }).eq('supplier_id', id),
-      ]);
-      const unlinkErr = prRes.error || poRes.error;
-      if (unlinkErr) return toast.error(unlinkErr.message);
+    setBusy(true);
+    try {
+      const now = new Date().toISOString();
+      if (table === 'suppliers') {
+        const [prRes, poRes] = await Promise.all([
+          supabase.from('purchase_requests').update({ supplier_id: null, updated_at: now }).eq('supplier_id', id),
+          supabase.from('purchase_orders').update({ supplier_id: null, updated_at: now }).eq('supplier_id', id),
+        ]);
+        const unlinkErr = prRes.error || poRes.error;
+        if (unlinkErr) return toast.error(unlinkErr.message);
+      }
+      const { error } = await supabase.from(table).update({ deleted: true, updated_at: now }).eq('id', id);
+      if (error) return toast.error(error.message);
+      toast.success('Record removed');
+      await loadAll();
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to delete record.');
+    } finally {
+      setBusy(false);
     }
-    const { error } = await supabase.from(table).update({ deleted: true, updated_at: now }).eq('id', id);
-    if (error) return toast.error(error.message);
-    toast.success('Record removed');
-    loadAll();
   };
 
   return (
@@ -173,6 +279,7 @@ export default function Procurement() {
                     setNewPr((prev) => ({
                       ...prev,
                       material_name: v,
+                      packaging_item_id: match?.source === 'packaging' ? match.id : null,
                       ...(match?.unit ? { unit: match.unit } : {}),
                     }));
                   }}
@@ -231,7 +338,7 @@ export default function Procurement() {
                       <td className="p-3">{pr.supplier_name || '-'}</td>
                       <td className="p-3 text-center"><Badge variant="outline">{pr.status}</Badge></td>
                       <td className="p-3 text-right space-x-2">
-                        {pr.status === 'pending' && (
+                        {(pr.status === 'pending' || pr.status === 'approved') && (
                           <Button size="sm" variant="outline" disabled={busy} onClick={() => convertPrToPo(pr)}>
                             <ArrowRight className="w-4 h-4 mr-1" /> Convert to PO
                           </Button>
@@ -271,17 +378,22 @@ export default function Procurement() {
                       <td className="p-3">{po.material_name}</td>
                       <td className="p-3 text-right">{po.quantity} {po.unit}</td>
                       <td className="p-3">{po.supplier_name || '-'}</td>
-                      <td className="p-3 text-center"><Badge>{po.status}</Badge></td>
+                      <td className="p-3 text-center"><Badge>{PO_STATUS_LABELS[po.status] || po.status}</Badge></td>
                       <td className="p-3 text-right space-x-2">
                         {po.status === 'pending' && (
-                          <Button size="sm" variant="outline" disabled={busy} onClick={() => updatePoStatus(po.id, 'in_progress')}>
+                          <Button size="sm" variant="outline" disabled={busy} onClick={() => updatePoStatus(po, 'in_progress')}>
                             <Truck className="w-4 h-4 mr-1" /> Mark In Transit
                           </Button>
                         )}
                         {po.status !== 'received' && po.status !== 'cancelled' && (
-                          <Button size="sm" disabled={busy} onClick={() => updatePoStatus(po.id, 'received')}>
-                            Mark Received
-                          </Button>
+                          <>
+                            <Button size="sm" disabled={busy} onClick={() => updatePoStatus(po, 'received')}>
+                              Mark Received
+                            </Button>
+                            <Button size="sm" variant="outline" disabled={busy} className="text-rose-600 border-rose-200 hover:bg-rose-50" onClick={() => updatePoStatus(po, 'cancelled')}>
+                              <XCircle className="w-4 h-4 mr-1" /> Cancel
+                            </Button>
+                          </>
                         )}
                         <Button size="sm" variant="ghost" disabled={busy} className="text-rose-500" onClick={() => deleteRecord('purchase_orders', po.id)}>
                           <Trash2 className="w-4 h-4" />
@@ -330,7 +442,7 @@ export default function Procurement() {
                       <td className="p-3">{s.phone || '-'}</td>
                       <td className="p-3 text-right">{s.lead_time_days} days</td>
                       <td className="p-3 text-right">
-                        <Button size="sm" variant="ghost" className="text-rose-500" onClick={() => deleteRecord('suppliers', s.id)}>
+                        <Button size="sm" variant="ghost" disabled={busy} className="text-rose-500" onClick={() => deleteRecord('suppliers', s.id)}>
                           <Trash2 className="w-4 h-4" />
                         </Button>
                       </td>

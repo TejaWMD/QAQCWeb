@@ -10,6 +10,8 @@ export function CameraQRScanner({ onDecode }: { onDecode: (decodedText: string) 
   const startTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mountedRef = useRef(true);
   const decodedOnceRef = useRef(false);
+  const onDecodeRef = useRef(onDecode);
+  onDecodeRef.current = onDecode;
   const rawId = useId();
   const regionId = `camera-qr-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
 
@@ -57,7 +59,7 @@ export function CameraQRScanner({ onDecode }: { onDecode: (decodedText: string) 
         const handleSuccess = (decodedText: string) => {
           if (decodedOnceRef.current) return;
           decodedOnceRef.current = true;
-          onDecode(decodedText);
+          onDecodeRef.current(decodedText);
           stopScanner();
         };
 

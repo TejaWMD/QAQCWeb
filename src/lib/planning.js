@@ -34,7 +34,7 @@ export const loadPackagingItems = async () => {
 // Warehouse materials (empty when the warehouse list is unused).
 export const loadMaterials = async () => {
   try {
-    const { data, error } = await supabase.from('warehouse_items').select('*').order('item_code');
+    const { data, error } = await supabase.from('warehouse_items').select('*').eq('deleted', false).order('item_code');
     if (error) {
       console.warn('Could not load warehouse items:', error.message);
       return [];

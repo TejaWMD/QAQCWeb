@@ -64,7 +64,12 @@ export default function ProductionOrders() {
     try {
       const now = new Date().toISOString();
       await base44.entities.ProductionOrder.update(order.id, finish
-        ? { status: "Completed", actual_start: order.actual_start || now, actual_end: now }
+        ? {
+            status: "Completed",
+            actual_start: order.actual_start || now,
+            actual_end: now,
+            produced_cartons: Number(order.produced_cartons) > 0 ? Number(order.produced_cartons) : Number(order.quantity_cartons) || 0,
+          }
         : { status: "In Progress", actual_start: order.actual_start || now });
       await logProductionAudit({
         user,
@@ -261,6 +266,8 @@ export default function ProductionOrders() {
         <OrderDetailDialog
           order={detail}
           products={products}
+          orders={orders}
+          settings={settings}
           packagingItems={packagingItems}
           receipts={receipts}
           user={user}

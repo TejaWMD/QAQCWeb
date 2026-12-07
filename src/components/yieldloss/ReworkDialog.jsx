@@ -49,19 +49,50 @@ export default function ReworkDialog({ open, onClose, settings, records = [], pr
   const set = (key, value) => setForm((f) => ({ ...f, [key]: value }));
 
   const sourceRecord = records.find((r) => r.batch_number === form.source_batch) || null;
-  const product = products.find((p) => p.id === sourceRecord?.product_id) || null;
+  const product = products.find((p) => p.id === sourceRecord?.product_id || (sourceRecord?.product_code && p.product_code === sourceRecord.product_code)) || null;
   const yieldRecord = yields.find((y) => y.batch_number === form.source_batch) || null;
-  const batchOutputKg = num(yieldRecord?.output_kg) ||
-    outputKgFor({ cartons: sourceRecord?.quantity_cartons, cartonSize: product?.carton_size, netWeightG: product?.target_net_weight_g });
+  const batchOutputKg =
+    num(yieldRecord?.output_kg) ||
+    outputKgFor({
+      cartons: sourceRecord?.quantity_cartons,
+      cartonSize: product?.carton_size || sourceRecord?.pcs_per_carton,
+      netWeightG: product?.target_net_weight_g || (num(product?.net_weight_kg) * 1000),
+    }) ||
+    num(product?.batch_output_kg);
   const pct = reworkPctFor(form.quantity_kg, batchOutputKg);
   const exceeds = batchOutputKg > 0 && pct > num(settings.max_rework_pct);
   const lotId = useMemo(() => nextReworkLotId(reworks, form.rework_date), [reworks, form.rework_date]);
+
+  const batchOptions = useMemo(
+    () =>
+      records
+        .filter((r) => !r.deleted && r.batch_number)
+        .map((r) => ({
+          value: r.batch_number,
+          label: `${r.batch_number} — ${r.product_name || r.product_code || ""}`.trim(),
+        })),
+    [records]
+  );
+
+  const reuseBatchOptions = useMemo(
+    () => batchOptions.filter((b) => b.value !== form.source_batch),
+    [batchOptions, form.source_batch]
+  );
 
   const save = async () => {
     if (!form.source_batch) return setError("Select the source batch.");
     if (!(num(form.quantity_kg) > 0)) return setError("Enter the rework quantity in kg.");
     if (!form.reason) return setError("Select a rework reason.");
-    if (form.disposition === "Reused in new batch" && !form.reused_batch) return setError("Select the batch the rework is used in.");
+    const effectiveClearance = canApproveRework(user) ? form.qa_clearance : "Pending";
+    if (form.disposition === "Reused in new batch") {
+      if (!form.reused_batch) return setError("Select the batch the rework is used in.");
+      const reusedQty = num(form.reused_qty_kg);
+      if (!(reusedQty > 0)) return setError("Enter the quantity used (kg) for the receiving batch.");
+      if (reusedQty > num(form.quantity_kg)) return setError("Quantity used (kg) cannot exceed total rework quantity.");
+      if ((form.allergen_concern || form.halal_concern) && effectiveClearance !== "Cleared") {
+        return setError("Allergen / halal concerns must be QA Cleared before reusing in a new batch.");
+      }
+    }
     setSaving(true);
     setError("");
     try {
@@ -84,10 +115,10 @@ export default function ReworkDialog({ open, onClose, settings, records = [], pr
         reused_qty_kg: form.disposition === "Reused in new batch" ? num(form.reused_qty_kg) : 0,
         allergen_concern: !!form.allergen_concern,
         halal_concern: !!form.halal_concern,
-        qa_clearance: canApproveRework(user) ? form.qa_clearance : "Pending",
-        qa_approved_by: canApproveRework(user) && form.qa_clearance !== "Pending" ? actingUserName(user) : "",
-        qa_approved_date: canApproveRework(user) && form.qa_clearance !== "Pending" ? new Date().toISOString() : "",
-        status: "Open",
+        qa_clearance: effectiveClearance,
+        qa_approved_by: effectiveClearance !== "Pending" ? actingUserName(user) : "",
+        qa_approved_date: effectiveClearance !== "Pending" ? new Date().toISOString() : "",
+        status: effectiveClearance !== "Pending" ? "Closed" : "Open",
         notes: form.notes.trim(),
       };
       const created = await base44.entities.ReworkRecord.create(payload);
@@ -135,12 +166,14 @@ export default function ReworkDialog({ open, onClose, settings, records = [], pr
             />
           </Field>
           <Field label="Source batch" className="sm:col-span-2">
-            <Select value={form.source_batch || undefined} onValueChange={(v) => set("source_batch", v)}>
-              <SelectTrigger className={selectClass}><SelectValue placeholder="Select batch" /></SelectTrigger>
-              <SelectContent>
-                {records.slice(0, 200).map((r) => <SelectItem key={r.id} value={r.batch_number}>{r.batch_number} — {r.product_name}</SelectItem>)}
-              </SelectContent>
-            </Select>
+            <SearchableSelect
+              value={form.source_batch || ""}
+              onValueChange={(v) => set("source_batch", v)}
+              options={batchOptions}
+              placeholder="Select batch"
+              searchPlaceholder="Search source batch..."
+              allowCustom
+            />
           </Field>
           <Field label="Quantity (kg)">
             <Input type="number" min="0" step="0.01" value={form.quantity_kg} onChange={(e) => set("quantity_kg", e.target.value)} className={inputClass} placeholder="0" />
@@ -160,14 +193,14 @@ export default function ReworkDialog({ open, onClose, settings, records = [], pr
           {form.disposition === "Reused in new batch" && (
             <>
               <Field label="Used in batch">
-                <Select value={form.reused_batch || undefined} onValueChange={(v) => set("reused_batch", v)}>
-                  <SelectTrigger className={selectClass}><SelectValue placeholder="Select batch" /></SelectTrigger>
-                  <SelectContent>
-                    {records.filter((r) => r.batch_number !== form.source_batch).slice(0, 200).map((r) => (
-                      <SelectItem key={r.id} value={r.batch_number}>{r.batch_number}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <SearchableSelect
+                  value={form.reused_batch || ""}
+                  onValueChange={(v) => set("reused_batch", v)}
+                  options={reuseBatchOptions}
+                  placeholder="Select batch"
+                  searchPlaceholder="Search receiving batch..."
+                  allowCustom
+                />
               </Field>
               <Field label="Quantity used (kg)">
                 <Input type="number" min="0" step="0.01" value={form.reused_qty_kg} onChange={(e) => set("reused_qty_kg", e.target.value)} className={inputClass} placeholder="0" />

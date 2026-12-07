@@ -1,6 +1,6 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { useAuth } from "@/lib/AuthContext";
-import { appRoleOf } from "@/lib/permissions";
+import { appRoleOf, statusChangeGuard } from "@/lib/permissions";
 import RecordsTable from "@/components/factoryops/RecordsTable";
 import EvidenceLink from "@/components/factoryops/EvidenceLink";
 import { capaFormFieldsForRole, SALES_VISIBLE_ISSUE_TYPES } from "@/lib/capaForm";
@@ -64,7 +64,8 @@ const columns = [
 export default function CapaTracker() {
   const { user } = useAuth();
   const isSales = appRoleOf(user) === "sales";
-  const activeFields = capaFormFieldsForRole(isSales);
+  const activeFields = useMemo(() => capaFormFieldsForRole(isSales), [isSales]);
+  const guard = useMemo(() => statusChangeGuard(user), [user]);
 
   return (
     <div className="min-h-screen bg-[#F6F8FC] p-4 md:p-6">
@@ -80,6 +81,8 @@ export default function CapaTracker() {
         columns={columns}
         fields={activeFields}
         statuses={STATUSES}
+        guard={guard}
+        markOverdue={(r, today) => Boolean(r.due_date && String(r.due_date).slice(0, 10) < today)}
         filterRows={isSales ? (r) => SALES_VISIBLE_ISSUE_TYPES.includes(r.issue_type) : undefined}
         canAdd={true}
         canEdit={!isSales}

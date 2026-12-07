@@ -4,6 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { supabase } from "@/api/supabaseClient";
 import { loadOrders } from "@/lib/production";
 import { loadBatchRecords } from "@/lib/labels";
+import { loadQaSection } from "@/lib/qaHaccpStore";
 import {
   batchesUsingLot, downtimeInBatchWindow, ingredientLotsForBatch, loadDowntimes, loadLotReceipts, loadMovements,
   lotDetails, packagingIssuedForBatch,
@@ -20,6 +21,7 @@ const EMPTY = {
   packaging: [],
   holds: [],
   defects: [],
+  positiveReleases: [],
   wmsStock: [],
   plDispatches: [],
   lotMatches: [],
@@ -39,24 +41,30 @@ export default function useBatchTrace(batch, lot) {
       }
       setData((prev) => ({ ...prev, loading: true }));
       try {
+        const batchNorm = upper(batch);
         // When tracing a single batch without a lot parameter, look up only the targeted records.
         if (batch && !lot) {
-          const [matchedBatches, holdsRes, defectsRes, wmsRes, plRes] = await Promise.all([
-            base44.entities.BatchRecord.filter({ batch_number: batch }, { limit: 20 }).catch(() => []),
-            base44.entities.ProductHold.filter({ batch_number: batch }, { limit: 50 }).catch(() => []),
-            base44.entities.QualityDefect.filter({ batch_number: batch }, { limit: 50 }).catch(() => []),
-            supabase.from("wms_stock_items").select("*").ilike("batch_number", batch).eq("deleted", false).then((r) => { if (r.error) throw r.error; return r.data || []; }).catch(() => []),
-            supabase.from("pl_out_items").select("*").ilike("batch_number", batch).eq("deleted", false).then((r) => { if (r.error) throw r.error; return r.data || []; }).catch(() => []),
+          const [matchedBatches, holdsRes, defectsRes, wmsRes, plRes, prAll] = await Promise.all([
+            supabase.from("batch_records").select("*").ilike("batch_number", batchNorm).neq("deleted", true).limit(20).then((r) => r.data || []).catch(() => []),
+            supabase.from("product_holds").select("*").ilike("batch_number", batchNorm).neq("deleted", true).limit(50).then((r) => r.data || []).catch(() => []),
+            supabase.from("quality_defects").select("*").ilike("batch_number", batchNorm).neq("deleted", true).limit(50).then((r) => r.data || []).catch(() => []),
+            supabase.from("wms_stock_items").select("*").ilike("batch_number", batchNorm).neq("deleted", true).then((r) => { if (r.error) throw r.error; return r.data || []; }).catch(() => []),
+            supabase.from("pl_out_items").select("*").ilike("batch_number", batchNorm).neq("deleted", true).then((r) => { if (r.error) throw r.error; return r.data || []; }).catch(() => []),
+            loadQaSection("positive_releases", []).catch(() => []),
           ]);
-          const batchList = Array.isArray(matchedBatches) ? matchedBatches : matchedBatches?.items || [];
-          const record = batchList.find((r) => upper(r.batch_number) === upper(batch)) || batchList[0] || null;
+          const batchList = Array.isArray(matchedBatches) ? matchedBatches : [];
+          const record = batchList.find((r) => upper(r.batch_number) === batchNorm) || batchList[0] || null;
+          const positiveReleases = (Array.isArray(prAll) ? prAll : []).filter(
+            (pr) => upper(pr?.batch_number) === batchNorm
+          );
 
           if (!record) {
             if (!active) return;
             setData({
               ...EMPTY,
-              holds: Array.isArray(holdsRes) ? holdsRes : holdsRes?.items || [],
-              defects: Array.isArray(defectsRes) ? defectsRes : defectsRes?.items || [],
+              holds: Array.isArray(holdsRes) ? holdsRes : [],
+              defects: Array.isArray(defectsRes) ? defectsRes : [],
+              positiveReleases,
               wmsStock: Array.isArray(wmsRes) ? wmsRes : [],
               plDispatches: Array.isArray(plRes) ? plRes : [],
             });
@@ -64,7 +72,7 @@ export default function useBatchTrace(batch, lot) {
           }
 
           const prodDate = String(record.production_date || "").slice(0, 10);
-          const [ordersRes, downtimesRes, movementsByOrder, movementsByDate, receipts] = await Promise.all([
+          const [ordersRes, downtimesRes, movementsByOrder, movementsByDate, movementsByBatch, receipts] = await Promise.all([
             record.order_id
               ? base44.entities.ProductionOrder.filter({ id: record.order_id }, { limit: 5 }).catch(() => [])
               : record.order_number
@@ -79,18 +87,26 @@ export default function useBatchTrace(batch, lot) {
             prodDate
               ? base44.entities.PackagingMovement.filter({ movement_date: prodDate }, { limit: 300 }).catch(() => [])
               : Promise.resolve([]),
+            base44.entities.PackagingMovement.filter({ batch_number: record.batch_number }, { limit: 300 }).catch(() => []),
             loadLotReceipts(),
           ]);
           if (!active) return;
 
           const orders = Array.isArray(ordersRes) ? ordersRes : ordersRes?.items || [];
           const order =
-            orders.find((o) => (record.order_id && o.id === record.order_id) || (o.batch_codes || []).includes(record.batch_number)) ||
-            orders[0] ||
-            null;
+            orders.find(
+              (o) =>
+                (record.order_id && o.id === record.order_id) ||
+                (record.order_number && upper(o.order_number) === upper(record.order_number)) ||
+                (o.batch_codes || []).some((c) => upper(c) === upper(record.batch_number))
+            ) || null;
           const downtimes = Array.isArray(downtimesRes) ? downtimesRes : downtimesRes?.items || [];
           const seenMov = new Set();
-          const movements = [...(movementsByOrder?.items || movementsByOrder || []), ...(movementsByDate?.items || movementsByDate || [])].filter((m) => {
+          const movements = [
+            ...(movementsByOrder?.items || movementsByOrder || []),
+            ...(movementsByDate?.items || movementsByDate || []),
+            ...(movementsByBatch?.items || movementsByBatch || []),
+          ].filter((m) => {
             if (!m?.id || seenMov.has(m.id)) return false;
             seenMov.add(m.id);
             return true;
@@ -103,8 +119,9 @@ export default function useBatchTrace(batch, lot) {
             downtimes: downtimeInBatchWindow({ record, order, downtimes }),
             lots: ingredientLotsForBatch({ record, movements, receipts }),
             packaging: packagingIssuedForBatch({ record, movements }),
-            holds: Array.isArray(holdsRes) ? holdsRes : holdsRes?.items || [],
-            defects: Array.isArray(defectsRes) ? defectsRes : defectsRes?.items || [],
+            holds: Array.isArray(holdsRes) ? holdsRes : [],
+            defects: Array.isArray(defectsRes) ? defectsRes : [],
+            positiveReleases,
             wmsStock: Array.isArray(wmsRes) ? wmsRes : [],
             plDispatches: Array.isArray(plRes) ? plRes : [],
             lotMatches: [],
@@ -113,25 +130,34 @@ export default function useBatchTrace(batch, lot) {
           return;
         }
 
-        const [records, orders, receipts, movements, downtimes, holdsRes, defectsRes, wmsRes, plRes] = await Promise.all([
+        const [records, orders, receipts, movements, downtimes, holdsRes, defectsRes, wmsRes, plRes, prAll] = await Promise.all([
           loadBatchRecords(),
           loadOrders(),
           loadLotReceipts(),
           loadMovements(),
           loadDowntimes(),
-          batch ? base44.entities.ProductHold.filter({ batch_number: batch }, { limit: 50 }).catch(() => []) : Promise.resolve([]),
-          batch ? base44.entities.QualityDefect.filter({ batch_number: batch }, { limit: 50 }).catch(() => []) : Promise.resolve([]),
-          batch ? supabase.from("wms_stock_items").select("*").ilike("batch_number", batch).eq("deleted", false).then((r) => r.data || []).catch(() => []) : Promise.resolve([]),
-          batch ? supabase.from("pl_out_items").select("*").ilike("batch_number", batch).eq("deleted", false).then((r) => r.data || []).catch(() => []) : Promise.resolve([]),
+          batch ? supabase.from("product_holds").select("*").ilike("batch_number", batchNorm).neq("deleted", true).limit(50).then((r) => r.data || []).catch(() => []) : Promise.resolve([]),
+          batch ? supabase.from("quality_defects").select("*").ilike("batch_number", batchNorm).neq("deleted", true).limit(50).then((r) => r.data || []).catch(() => []) : Promise.resolve([]),
+          batch ? supabase.from("wms_stock_items").select("*").ilike("batch_number", batchNorm).neq("deleted", true).then((r) => r.data || []).catch(() => []) : Promise.resolve([]),
+          batch ? supabase.from("pl_out_items").select("*").ilike("batch_number", batchNorm).neq("deleted", true).then((r) => r.data || []).catch(() => []) : Promise.resolve([]),
+          batch ? loadQaSection("positive_releases", []).catch(() => []) : Promise.resolve([]),
         ]);
         if (!active) return;
 
         const record = batch
-          ? records.find((r) => upper(r.batch_number) === upper(batch)) || null
+          ? records.find((r) => upper(r.batch_number) === batchNorm) || null
           : null;
         const order = record
-          ? orders.find((o) => (record.order_id && o.id === record.order_id) || (o.batch_codes || []).includes(record.batch_number)) || null
+          ? orders.find(
+              (o) =>
+                (record.order_id && o.id === record.order_id) ||
+                (record.order_number && upper(o.order_number) === upper(record.order_number)) ||
+                (o.batch_codes || []).some((c) => upper(c) === upper(record.batch_number))
+            ) || null
           : null;
+        const positiveReleases = batch
+          ? (Array.isArray(prAll) ? prAll : []).filter((pr) => upper(pr?.batch_number) === batchNorm)
+          : [];
 
         setData({
           loading: false,
@@ -140,8 +166,9 @@ export default function useBatchTrace(batch, lot) {
           downtimes: record ? downtimeInBatchWindow({ record, order, downtimes }) : [],
           lots: record ? ingredientLotsForBatch({ record, movements, receipts }) : [],
           packaging: record ? packagingIssuedForBatch({ record, movements }) : [],
-          holds: Array.isArray(holdsRes) ? holdsRes : holdsRes?.items || [],
-          defects: Array.isArray(defectsRes) ? defectsRes : defectsRes?.items || [],
+          holds: Array.isArray(holdsRes) ? holdsRes : [],
+          defects: Array.isArray(defectsRes) ? defectsRes : [],
+          positiveReleases,
           wmsStock: Array.isArray(wmsRes) ? wmsRes : [],
           plDispatches: Array.isArray(plRes) ? plRes : [],
           lotMatches: lot ? batchesUsingLot({ lot, records, receipts, movements }) : [],

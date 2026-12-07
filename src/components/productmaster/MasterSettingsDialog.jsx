@@ -14,7 +14,7 @@ const NameList = ({ title, hint, rows, setRows, placeholder }) => {
   const add = () => {
     const name = draft.trim();
     if (!name || rows.some((row) => row.name.toLowerCase() === name.toLowerCase())) return;
-    setRows([...rows, { name, status: "Active" }]);
+    setRows([...rows, { name, status: "Active", active: true }]);
     setDraft("");
   };
 
@@ -35,7 +35,7 @@ const NameList = ({ title, hint, rows, setRows, placeholder }) => {
               <span className="flex-1 text-sm text-[#0F294A] truncate">{row.name}</span>
               <select
                 value={row.status || "Active"}
-                onChange={(e) => setRows(rows.map((entry, i) => (i === index ? { ...entry, status: e.target.value } : entry)))}
+                onChange={(e) => setRows(rows.map((entry, i) => (i === index ? { ...entry, status: e.target.value, active: e.target.value === "Active" } : entry)))}
                 className="bg-[#F6F8FC] border border-[#E2E8F0] rounded text-xs text-[#64748B] px-1.5 py-1"
               >
                 <option value="Active">Active</option>

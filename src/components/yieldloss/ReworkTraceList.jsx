@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Recycle } from "lucide-react";
+import { base44 } from "@/api/base44Client";
 import { fmtDay } from "@/lib/labels";
-import { fmtKg, loadReworks } from "@/lib/yieldLoss";
+import { fmtKg } from "@/lib/yieldLoss";
 import { panelClass, labelClass } from "@/components/planning/styles";
 
 const same = (a, b) => (a || "").trim().toUpperCase() === (b || "").trim().toUpperCase();
@@ -12,11 +13,27 @@ export default function ReworkTraceList({ batchNumber }) {
   const [rows, setRows] = useState([]);
 
   useEffect(() => {
-    loadReworks().then((all) => {
-      setRows(
-        (all || []).filter((r) => same(r.source_batch, batchNumber) || same(r.reused_batch, batchNumber))
-      );
-    });
+    const clean = (batchNumber || "").trim();
+    if (!clean) {
+      setRows([]);
+      return;
+    }
+    let active = true;
+    base44.entities.ReworkRecord.filter(
+      { $or: [{ source_batch: clean }, { reused_batch: clean }], deleted: { $ne: true } },
+      { limit: 100 }
+    )
+      .then((res) => {
+        if (!active) return;
+        const list = (res?.items || []).filter(
+          (r) => !r.deleted && (same(r.source_batch, clean) || same(r.reused_batch, clean))
+        );
+        setRows(list);
+      })
+      .catch(() => {
+        if (active) setRows([]);
+      });
+    return () => { active = false; };
   }, [batchNumber]);
 
   if (!batchNumber || rows.length === 0) return null;

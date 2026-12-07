@@ -36,7 +36,7 @@ export default function ProductDatasheetDialog({
     const payload = productPayload(form);
     if (!payload.product_code) { setError("Item Code is required."); return; }
     if (!payload.product_name) { setError("Carton Description is required."); return; }
-    const others = products.filter((row) => row.id !== product?.id);
+    const others = products.filter((row) => !row.deleted && row.id !== product?.id);
     if (others.some((row) => itemCodeKey(row.product_code) === itemCodeKey(payload.product_code))) {
       setError(`Item Code ${payload.product_code} is already used by another product.`);
       return;
@@ -44,6 +44,15 @@ export default function ProductDatasheetDialog({
 
     setSaving(true);
     try {
+      const uniqueCheck = await productService.validateProductUnique(
+        payload.product_code,
+        [payload.barcode, payload.carton_barcode].filter(Boolean),
+        product?.id
+      );
+      if (!uniqueCheck.valid) {
+        setError(uniqueCheck.message || "Duplicate item code or barcode.");
+        return;
+      }
       if (product) {
         await productService.updateProduct(product.id, payload);
       } else {

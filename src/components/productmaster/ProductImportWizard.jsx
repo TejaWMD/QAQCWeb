@@ -70,18 +70,18 @@ export default function ProductImportWizard({ open, onClose, products = [], sett
   };
 
   const confirm = async () => {
-    const entries = importableEntries(preview.entries);
-    if (!entries.length) {
+    const usable = importableEntries(preview.entries);
+    if (!usable.length) {
       toast({ title: "Nothing to import", description: "No row is ready yet.", variant: "destructive" });
       return;
     }
     setImporting(true);
     try {
       const settingsForImport = saveMapping ? { ...settings, mapping, mapping_signature: signature } : settings;
-      const result = await runImport({ user, fileName, entries, settings: settingsForImport });
+      const result = await runImport({ user, fileName, entries: preview.entries, settings: settingsForImport });
       setReport({
         fileName,
-        entries,
+        entries: preview.entries,
         created: result.record.created_count,
         updated: result.record.updated_count,
         errors: result.record.errors_count,
@@ -97,6 +97,8 @@ export default function ProductImportWizard({ open, onClose, products = [], sett
   };
 
   const importable = importableEntries(preview.entries).length;
+  const mappedTargets = useMemo(() => new Set(Object.values(mapping || {})), [mapping]);
+  const hasRequiredMappings = mappedTargets.has("product_code") && mappedTargets.has("product_name");
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && !importing && onClose()}>
@@ -170,7 +172,7 @@ export default function ProductImportWizard({ open, onClose, products = [], sett
             <Button variant="outline" onClick={() => setStep(step - 1)} className={subtleButton} disabled={importing}>Back</Button>
           )}
           {step === 1 && (
-            <Button onClick={() => setStep(2)} className={primaryButton} disabled={Object.keys(mapping).length === 0}>
+            <Button onClick={() => setStep(2)} className={primaryButton} disabled={!hasRequiredMappings}>
               Preview import
             </Button>
           )}

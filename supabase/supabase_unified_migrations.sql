@@ -20,8 +20,11 @@ CREATE TABLE IF NOT EXISTS public.profiles (
 
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Allow all for authenticated and anon" ON public.profiles;
+DROP POLICY IF EXISTS "Allow authenticated read profiles" ON public.profiles;
 CREATE POLICY "Allow authenticated read profiles" ON public.profiles FOR SELECT TO authenticated USING (true);
+DROP POLICY IF EXISTS "Allow users update own profile" ON public.profiles;
 CREATE POLICY "Allow users update own profile" ON public.profiles FOR UPDATE TO authenticated USING (auth.uid() = id);
+DROP POLICY IF EXISTS "Allow admins manage profiles" ON public.profiles;
 CREATE POLICY "Allow admins manage profiles" ON public.profiles FOR ALL TO authenticated USING (
   EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = auth.uid() AND p.role IN ('admin', 'super_admin') AND p.status = 'approved')
 );
@@ -42,7 +45,9 @@ CREATE TABLE IF NOT EXISTS public.registration_requests (
 
 ALTER TABLE public.registration_requests ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Allow all for authenticated and anon" ON public.registration_requests;
+DROP POLICY IF EXISTS "Allow public insert registration_requests" ON public.registration_requests;
 CREATE POLICY "Allow public insert registration_requests" ON public.registration_requests FOR INSERT WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow admins read update registration_requests" ON public.registration_requests;
 CREATE POLICY "Allow admins read update registration_requests" ON public.registration_requests FOR ALL TO authenticated USING (
   EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = auth.uid() AND p.role IN ('admin', 'super_admin') AND p.status = 'approved')
 );
@@ -149,6 +154,7 @@ CREATE TABLE IF NOT EXISTS public.product_logs (
   deleted BOOLEAN DEFAULT FALSE
 );
 ALTER TABLE public.product_logs ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow authenticated product_logs" ON public.product_logs;
 CREATE POLICY "Allow authenticated product_logs" ON public.product_logs FOR ALL USING (true) WITH CHECK (true);
 
 CREATE TABLE IF NOT EXISTS public.batch_logs (
@@ -163,6 +169,7 @@ CREATE TABLE IF NOT EXISTS public.batch_logs (
   deleted BOOLEAN DEFAULT FALSE
 );
 ALTER TABLE public.batch_logs ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow authenticated batch_logs" ON public.batch_logs;
 CREATE POLICY "Allow authenticated batch_logs" ON public.batch_logs FOR ALL USING (true) WITH CHECK (true);
 
 -- 3. Demand Planning, Finished Goods Inventory & Scheduling (from wmg-smart-plan)
@@ -185,6 +192,7 @@ CREATE TABLE IF NOT EXISTS public.sales_planning (
   deleted BOOLEAN DEFAULT FALSE
 );
 ALTER TABLE public.sales_planning ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow authenticated sales_planning" ON public.sales_planning;
 CREATE POLICY "Allow authenticated sales_planning" ON public.sales_planning FOR ALL USING (true) WITH CHECK (true);
 
 CREATE TABLE IF NOT EXISTS public.finished_goods_inventory (
@@ -203,6 +211,7 @@ CREATE TABLE IF NOT EXISTS public.finished_goods_inventory (
   deleted BOOLEAN DEFAULT FALSE
 );
 ALTER TABLE public.finished_goods_inventory ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow authenticated finished_goods_inventory" ON public.finished_goods_inventory;
 CREATE POLICY "Allow authenticated finished_goods_inventory" ON public.finished_goods_inventory FOR ALL USING (true) WITH CHECK (true);
 
 CREATE TABLE IF NOT EXISTS public.production_schedules (
@@ -230,6 +239,7 @@ CREATE TABLE IF NOT EXISTS public.production_schedules (
   deleted BOOLEAN DEFAULT FALSE
 );
 ALTER TABLE public.production_schedules ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow authenticated production_schedules" ON public.production_schedules;
 CREATE POLICY "Allow authenticated production_schedules" ON public.production_schedules FOR ALL USING (true) WITH CHECK (true);
 
 -- 4. Procurement: Suppliers, Purchase Requests & Purchase Orders (from wmg-smart-plan)
@@ -249,6 +259,7 @@ CREATE TABLE IF NOT EXISTS public.suppliers (
   deleted BOOLEAN DEFAULT FALSE
 );
 ALTER TABLE public.suppliers ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow authenticated suppliers" ON public.suppliers;
 CREATE POLICY "Allow authenticated suppliers" ON public.suppliers FOR ALL USING (true) WITH CHECK (true);
 
 CREATE TABLE IF NOT EXISTS public.purchase_requests (
@@ -271,6 +282,7 @@ CREATE TABLE IF NOT EXISTS public.purchase_requests (
   deleted BOOLEAN DEFAULT FALSE
 );
 ALTER TABLE public.purchase_requests ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow authenticated purchase_requests" ON public.purchase_requests;
 CREATE POLICY "Allow authenticated purchase_requests" ON public.purchase_requests FOR ALL USING (true) WITH CHECK (true);
 
 CREATE TABLE IF NOT EXISTS public.purchase_orders (
@@ -293,6 +305,7 @@ CREATE TABLE IF NOT EXISTS public.purchase_orders (
   deleted BOOLEAN DEFAULT FALSE
 );
 ALTER TABLE public.purchase_orders ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow authenticated purchase_orders" ON public.purchase_orders;
 CREATE POLICY "Allow authenticated purchase_orders" ON public.purchase_orders FOR ALL USING (true) WITH CHECK (true);
 
 -- 5. Finished Goods Warehouse & Rack WMS (from wmd-warehouse-tracker)
@@ -305,6 +318,7 @@ CREATE TABLE IF NOT EXISTS public.rack_lines (
   deleted BOOLEAN DEFAULT FALSE
 );
 ALTER TABLE public.rack_lines ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow authenticated rack_lines" ON public.rack_lines;
 CREATE POLICY "Allow authenticated rack_lines" ON public.rack_lines FOR ALL USING (true) WITH CHECK (true);
 
 CREATE TABLE IF NOT EXISTS public.staging_areas (
@@ -315,6 +329,7 @@ CREATE TABLE IF NOT EXISTS public.staging_areas (
   deleted BOOLEAN DEFAULT FALSE
 );
 ALTER TABLE public.staging_areas ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow authenticated staging_areas" ON public.staging_areas;
 CREATE POLICY "Allow authenticated staging_areas" ON public.staging_areas FOR ALL USING (true) WITH CHECK (true);
 
 CREATE TABLE IF NOT EXISTS public.wms_stock_items (
@@ -347,6 +362,7 @@ CREATE TABLE IF NOT EXISTS public.wms_stock_items (
   deleted BOOLEAN DEFAULT FALSE
 );
 ALTER TABLE public.wms_stock_items ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow authenticated wms_stock_items" ON public.wms_stock_items;
 CREATE POLICY "Allow authenticated wms_stock_items" ON public.wms_stock_items FOR ALL USING (true) WITH CHECK (true);
 
 CREATE TABLE IF NOT EXISTS public.wms_stock_in_logs (
@@ -371,6 +387,7 @@ CREATE TABLE IF NOT EXISTS public.wms_stock_in_logs (
   deleted BOOLEAN DEFAULT FALSE
 );
 ALTER TABLE public.wms_stock_in_logs ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow authenticated wms_stock_in_logs" ON public.wms_stock_in_logs;
 CREATE POLICY "Allow authenticated wms_stock_in_logs" ON public.wms_stock_in_logs FOR ALL USING (true) WITH CHECK (true);
 
 CREATE TABLE IF NOT EXISTS public.pl_outs (
@@ -384,6 +401,7 @@ CREATE TABLE IF NOT EXISTS public.pl_outs (
   deleted BOOLEAN DEFAULT FALSE
 );
 ALTER TABLE public.pl_outs ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow authenticated pl_outs" ON public.pl_outs;
 CREATE POLICY "Allow authenticated pl_outs" ON public.pl_outs FOR ALL USING (true) WITH CHECK (true);
 
 CREATE TABLE IF NOT EXISTS public.pl_out_items (
@@ -403,6 +421,7 @@ CREATE TABLE IF NOT EXISTS public.pl_out_items (
   deleted BOOLEAN DEFAULT FALSE
 );
 ALTER TABLE public.pl_out_items ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow authenticated pl_out_items" ON public.pl_out_items;
 CREATE POLICY "Allow authenticated pl_out_items" ON public.pl_out_items FOR ALL USING (true) WITH CHECK (true);
 
 CREATE TABLE IF NOT EXISTS public.stock_takes (
@@ -416,6 +435,7 @@ CREATE TABLE IF NOT EXISTS public.stock_takes (
   deleted BOOLEAN DEFAULT FALSE
 );
 ALTER TABLE public.stock_takes ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow authenticated stock_takes" ON public.stock_takes;
 CREATE POLICY "Allow authenticated stock_takes" ON public.stock_takes FOR ALL USING (true) WITH CHECK (true);
 
 CREATE TABLE IF NOT EXISTS public.stock_take_items (
@@ -432,6 +452,7 @@ CREATE TABLE IF NOT EXISTS public.stock_take_items (
   deleted BOOLEAN DEFAULT FALSE
 );
 ALTER TABLE public.stock_take_items ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow authenticated stock_take_items" ON public.stock_take_items;
 CREATE POLICY "Allow authenticated stock_take_items" ON public.stock_take_items FOR ALL USING (true) WITH CHECK (true);
 
 CREATE TABLE IF NOT EXISTS public.customer_orders (
@@ -449,6 +470,7 @@ CREATE TABLE IF NOT EXISTS public.customer_orders (
   deleted BOOLEAN DEFAULT FALSE
 );
 ALTER TABLE public.customer_orders ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow authenticated customer_orders" ON public.customer_orders;
 CREATE POLICY "Allow authenticated customer_orders" ON public.customer_orders FOR ALL USING (true) WITH CHECK (true);
 
 CREATE TABLE IF NOT EXISTS public.shipping_transfers (
@@ -467,6 +489,7 @@ CREATE TABLE IF NOT EXISTS public.shipping_transfers (
   deleted BOOLEAN DEFAULT FALSE
 );
 ALTER TABLE public.shipping_transfers ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow authenticated shipping_transfers" ON public.shipping_transfers;
 CREATE POLICY "Allow authenticated shipping_transfers" ON public.shipping_transfers FOR ALL USING (true) WITH CHECK (true);
 
 -- 6. Performance Indexes
@@ -503,19 +526,23 @@ BEGIN
     RAISE EXCEPTION 'Production order % not found', p_order_id;
   END IF;
 
-  v_pcs_per_carton := GREATEST(COALESCE(v_order.pcs_per_carton, 1), 1);
+  SELECT COALESCE(p.carton_size, 1) INTO v_pcs_per_carton
+  FROM public.products p
+  WHERE p.id = v_order.product_id
+  LIMIT 1;
+  v_pcs_per_carton := GREATEST(COALESCE(v_pcs_per_carton, 1), 1);
 
   IF p_unit = 'pcs' THEN
     v_added_pcs := COALESCE(p_actual_qty, 0);
     v_added_cartons := ROUND(v_added_pcs / v_pcs_per_carton, 2);
   ELSE
-    v_added_cartons := COALESCE(p_actual_qty, COALESCE(v_order.planned_cartons, 0));
+    v_added_cartons := COALESCE(p_actual_qty, COALESCE(v_order.quantity_cartons, 0));
     v_added_pcs := v_added_cartons * v_pcs_per_carton;
   END IF;
 
   UPDATE public.production_orders
   SET
-    status = 'completed',
+    status = 'Completed',
     produced_cartons = v_added_cartons,
     produced_qty = v_added_pcs,
     actual_end = NOW(),

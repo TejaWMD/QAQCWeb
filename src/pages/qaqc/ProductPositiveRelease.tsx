@@ -38,6 +38,8 @@ import {
 } from 'lucide-react';
 import { loadBatchOptions } from '@/lib/masterOptions';
 import { fmtDay } from '@/lib/labels';
+import { eventStamp, todayStr } from '@/lib/warehouse';
+import { createCapaDraft } from '@/lib/capaDraft';
 
 interface PositiveReleaseRecord {
   id: string;
@@ -77,16 +79,12 @@ const EMPTY_SCAN_FORM = {
   loose_pcs: '',
 };
 
-const eventStamp = () => {
-  const d = new Date();
-  return `${d.toISOString().slice(0, 10)} ${d.toTimeString().slice(0, 8)}`;
-};
-
 export default function ProductPositiveRelease() {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<'scan' | 'datasheet'>('scan');
   const [releases, setReleases] = useState<PositiveReleaseRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
 
   // Fixed datasheet filters
@@ -122,16 +120,24 @@ export default function ProductPositiveRelease() {
         supabase
           .from('batch_records')
           .select('batch_number, product_code, product_name, production_date, expiry_date, pcs_per_carton, quantity_cartons, carton_barcode')
-          .eq('deleted', false)
+          .neq('deleted', true)
           .order('created_at', { ascending: false })
           .limit(500),
       ]);
+      if (batchRecRes.error) {
+        toast.error(`Failed to load batch records: ${batchRecRes.error.message}`);
+      }
       setReleases(Array.isArray(relData) ? relData : []);
+      const activeProducts = Array.isArray(products)
+        ? products.filter((p) => p.active !== false && p.status !== 'Inactive' && !p.hidden)
+        : [];
       setOpts({
-        products: Array.isArray(products) ? products : [],
+        products: activeProducts,
         batches: bats,
         batchRecords: batchRecRes.data || [],
       });
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to load positive release data.');
     } finally {
       setLoading(false);
     }
@@ -189,7 +195,6 @@ export default function ProductPositiveRelease() {
     const resolvedPcsPerCarton =
       Number(matchedProd?.carton_size) ||
       Number(matchedBatch?.pcs_per_carton) ||
-      Number(scanForm.pcs_per_carton) ||
       24;
     const resolvedProdDate =
       res.data.manufacturing_date ||
@@ -212,18 +217,19 @@ export default function ProductPositiveRelease() {
       item_code: resolvedCode,
     });
 
-    setScanForm((prev) => ({
-      ...prev,
-      item_code: resolvedCode || prev.item_code,
-      item_name: resolvedName || prev.item_name,
-      batch_number: res.data.batch_number || prev.batch_number,
-      production_date: resolvedProdDate || prev.production_date,
-      expiry_date: resolvedExpDate || prev.expiry_date,
-      barcode: resolvedBarcode || prev.barcode,
+    setScanForm({
+      ...EMPTY_SCAN_FORM,
+      item_code: resolvedCode,
+      item_name: resolvedName,
+      batch_number: res.data.batch_number || '',
+      production_date: resolvedProdDate,
+      expiry_date: resolvedExpDate,
+      barcode: resolvedBarcode,
       pcs_per_carton: String(resolvedPcsPerCarton),
+      carton: matchedBatch?.quantity_cartons ? String(matchedBatch.quantity_cartons) : '',
       all_parameters_in_control: isMatch ? 'yes' : 'no',
-      remarks: !isMatch && !prev.remarks ? check.mismatches.join(' | ') : prev.remarks,
-    }));
+      remarks: !isMatch ? check.mismatches.join(' | ') : '',
+    });
 
     if (isMatch) {
       toast.success(`QR verified against Fixed Datasheet: ${resolvedDisplayName || resolvedCode}`);
@@ -242,6 +248,7 @@ export default function ProductPositiveRelease() {
 
   const handleConfirmRelease = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
     if (!scanForm.item_code || !scanForm.batch_number || !scanForm.expiry_date) {
       return toast.error('Item code, batch number, and expiry date are required.');
     }
@@ -256,70 +263,75 @@ export default function ProductPositiveRelease() {
       return toast.error('Enter cartons or loose pcs.');
     }
 
-    const dsProd =
-      verification?.datasheetProduct ||
-      opts.products.find(
-        (p) => String(p.product_code || '').trim().toUpperCase() === scanForm.item_code.trim().toUpperCase()
-      ) ||
-      null;
-
-    const nowIso = new Date().toISOString();
-    const record: PositiveReleaseRecord = {
-      id: `pr-${Date.now()}`,
-      item_code: scanForm.item_code.trim(),
-      item_name: scanForm.item_name.trim(),
-      display_name: dsProd ? productDisplayName(dsProd) : scanForm.item_name.trim(),
-      batch_number: scanForm.batch_number.trim().toUpperCase(),
-      production_date: scanForm.production_date || '',
-      expiry_date: scanForm.expiry_date,
-      barcode: scanForm.barcode || '',
-      sku_barcode: dsProd ? cleanBarcode(dsProd.barcode) : '',
-      carton_barcode: dsProd ? cleanBarcode(dsProd.carton_barcode) : '',
-      datasheet_check_status: verification ? verification.status : 'Manual',
-      datasheet_mismatches: verification?.mismatches || [],
-      all_parameters_in_control: inControl,
-      remarks: scanForm.remarks.trim(),
-      carton: cartonNum,
-      pcs_per_carton: pcsPerCartonNum,
-      loose_pcs: loosePcsNum,
-      quantity: totalQty,
-      status: inControl ? 'Released' : 'Not In Control',
-      released_by: actingUserName(user) || user?.name || user?.email || 'QA/QC',
-      released_at: nowIso,
-    };
-
-    const ok = await persistReleases([record, ...releases]);
-    if (!ok) return;
-
+    setSaving(true);
     try {
-      await base44.entities.AuditLog.create({
-        event_time: nowIso,
-        event_stamp: eventStamp(),
-        user_name: record.released_by,
-        module: 'Product Positive Release',
-        action: inControl ? 'Released' : 'Flagged (Not In Control)',
-        record_id: record.id,
-        details: `${record.display_name || record.item_name || record.item_code} · Batch ${record.batch_number} · QR Check: ${record.datasheet_check_status} · ${formatQtyBreakdown(totalQty, pcsPerCartonNum)}${record.remarks ? ` · Remarks: ${record.remarks}` : ''}`,
-        old_value: '',
-        new_value: record.status,
-      });
-    } catch {
-      // Non-blocking audit log
-    }
+      const dsProd =
+        verification?.datasheetProduct ||
+        opts.products.find(
+          (p) => String(p.product_code || '').trim().toUpperCase() === scanForm.item_code.trim().toUpperCase()
+        ) ||
+        null;
 
-    toast.success(
-      inControl
-        ? `Confirmed positive release: ${formatQtyBreakdown(totalQty, pcsPerCartonNum)}`
-        : `Recorded with deviation (Not In Control): ${formatQtyBreakdown(totalQty, pcsPerCartonNum)}`
-    );
-    setQrInput('');
-    setDecodedSummary(null);
-    setVerification(null);
-    setScanForm(EMPTY_SCAN_FORM);
+      const nowIso = new Date().toISOString();
+      const record: PositiveReleaseRecord = {
+        id: `pr-${Date.now()}`,
+        item_code: scanForm.item_code.trim(),
+        item_name: scanForm.item_name.trim(),
+        display_name: dsProd ? productDisplayName(dsProd) : scanForm.item_name.trim(),
+        batch_number: scanForm.batch_number.trim().toUpperCase(),
+        production_date: scanForm.production_date || '',
+        expiry_date: scanForm.expiry_date,
+        barcode: scanForm.barcode || '',
+        sku_barcode: dsProd ? cleanBarcode(dsProd.barcode) : '',
+        carton_barcode: dsProd ? cleanBarcode(dsProd.carton_barcode) : '',
+        datasheet_check_status: verification ? verification.status : 'Manual',
+        datasheet_mismatches: verification?.mismatches || [],
+        all_parameters_in_control: inControl,
+        remarks: scanForm.remarks.trim(),
+        carton: cartonNum,
+        pcs_per_carton: pcsPerCartonNum,
+        loose_pcs: loosePcsNum,
+        quantity: totalQty,
+        status: inControl ? 'Released' : 'Not In Control',
+        released_by: actingUserName(user) || user?.name || user?.email || 'QA/QC',
+        released_at: nowIso,
+      };
+
+      const ok = await persistReleases([record, ...releases]);
+      if (!ok) return;
+
+      try {
+        await base44.entities.AuditLog.create({
+          event_time: nowIso,
+          event_stamp: eventStamp(),
+          user_name: record.released_by,
+          module: 'Product Positive Release',
+          action: inControl ? 'Released' : 'Flagged (Not In Control)',
+          record_id: record.id,
+          details: `${record.display_name || record.item_name || record.item_code} · Batch ${record.batch_number} · QR Check: ${record.datasheet_check_status} · ${formatQtyBreakdown(totalQty, pcsPerCartonNum)}${record.remarks ? ` · Remarks: ${record.remarks}` : ''}`,
+          old_value: '',
+          new_value: record.status,
+        });
+      } catch {
+        // Non-blocking audit log
+      }
+
+      toast.success(
+        inControl
+          ? `Confirmed positive release: ${formatQtyBreakdown(totalQty, pcsPerCartonNum)}`
+          : `Recorded with deviation (Not In Control): ${formatQtyBreakdown(totalQty, pcsPerCartonNum)}`
+      );
+      setQrInput('');
+      setDecodedSummary(null);
+      setVerification(null);
+      setScanForm(EMPTY_SCAN_FORM);
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleSaveEdit = async () => {
-    if (!editTarget) return;
+    if (!editTarget || saving) return;
     const editInControl = editForm.all_parameters_in_control === 'yes';
     if (!editInControl && !editForm.remarks.trim()) {
       return toast.error('Remark is required when parameters are not in control.');
@@ -332,23 +344,28 @@ export default function ProductPositiveRelease() {
       return toast.error('Enter cartons or loose pcs.');
     }
 
-    const updated = releases.map((r) =>
-      r.id === editTarget.id
-        ? {
-            ...r,
-            carton: nextCtn,
-            loose_pcs: nextLoose,
-            quantity: nextQty,
-            all_parameters_in_control: editInControl,
-            status: (editInControl ? 'Released' : 'Not In Control') as 'Released' | 'Not In Control',
-            remarks: editForm.remarks.trim(),
-          }
-        : r
-    );
-    const ok = await persistReleases(updated);
-    if (!ok) return;
-    toast.success(`Updated ${editTarget.batch_number}`);
-    setEditTarget(null);
+    setSaving(true);
+    try {
+      const updated = releases.map((r) =>
+        r.id === editTarget.id
+          ? {
+              ...r,
+              carton: nextCtn,
+              loose_pcs: nextLoose,
+              quantity: nextQty,
+              all_parameters_in_control: editInControl,
+              status: (editInControl ? 'Released' : 'Not In Control') as 'Released' | 'Not In Control',
+              remarks: editForm.remarks.trim(),
+            }
+          : r
+      );
+      const ok = await persistReleases(updated);
+      if (!ok) return;
+      toast.success(`Updated ${editTarget.batch_number}`);
+      setEditTarget(null);
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleDelete = async (item: PositiveReleaseRecord) => {
@@ -357,6 +374,45 @@ export default function ProductPositiveRelease() {
     }
     const ok = await persistReleases(releases.filter((r) => r.id !== item.id));
     if (ok) toast.success('Record deleted.');
+  };
+
+  const handlePlaceHold = async (item: PositiveReleaseRecord) => {
+    try {
+      const existing = await base44.entities.ProductHold.filter(
+        { batch_number: item.batch_number, deleted: { $ne: true } },
+        { limit: 5 }
+      );
+      const active = (existing?.items || []).find(
+        (h: any) => !['Released', 'Completed', 'Verified'].includes(h.status)
+      );
+      if (active) {
+        toast.info(`Batch ${item.batch_number} already has an active QA Product Hold.`);
+        return;
+      }
+      const actor = actingUserName(user) || user?.name || user?.email || 'QA/QC';
+      const hold = await base44.entities.ProductHold.create({
+        shift_date: todayStr(),
+        product_code: item.item_code,
+        product_name: item.display_name || item.item_name,
+        batch_number: item.batch_number,
+        hold_qty: item.quantity,
+        hold_reason: item.remarks || 'Parameters not in control during Positive Release',
+        held_by: actor,
+        owner: actor,
+        status: 'Open',
+      });
+      await createCapaDraft(user, {
+        title: `Product Hold: ${item.display_name || item.item_name} (${item.batch_number})`,
+        source_module: 'Product Hold',
+        production_line: '',
+        shift_date: todayStr(),
+        description: item.remarks || 'Flagged Not In Control in Product Positive Release',
+        source_record_id: hold?.id,
+      });
+      toast.success(`Product Hold placed for batch ${item.batch_number} and CAPA draft raised.`);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to place Product Hold.');
+    }
   };
 
   const filteredReleases = useMemo(() => {
@@ -413,7 +469,7 @@ export default function ProductPositiveRelease() {
             try {
               if (activeTab === 'datasheet') {
                 await exportToXlsx(
-                  `fixed_product_datasheet_${new Date().toISOString().slice(0, 10)}.xlsx`,
+                  `fixed_product_datasheet_${todayStr()}.xlsx`,
                   'Fixed Datasheet',
                   filteredDatasheet.map((p) => ({
                     Brand: p.brand || '',
@@ -434,9 +490,9 @@ export default function ProductPositiveRelease() {
                 );
               } else {
                 await exportToXlsx(
-                  `product_positive_release_${new Date().toISOString().slice(0, 10)}.xlsx`,
+                  `product_positive_release_${todayStr()}.xlsx`,
                   'Positive Release',
-                  releases.map((r) => ({
+                  filteredReleases.map((r) => ({
                     Product_Name: r.display_name || r.item_name,
                     Carton_Description: r.item_name,
                     Item_Code: r.item_code,
@@ -672,6 +728,8 @@ export default function ProductPositiveRelease() {
                   <SearchableSelect
                     value={scanForm.item_code}
                     onValueChange={(v) => {
+                      setVerification(null);
+                      setDecodedSummary(null);
                       const match = opts.products.find((p) => p.product_code === v);
                       setScanForm({
                         ...scanForm,
@@ -696,6 +754,8 @@ export default function ProductPositiveRelease() {
                   <SearchableSelect
                     value={scanForm.item_name}
                     onValueChange={(v) => {
+                      setVerification(null);
+                      setDecodedSummary(null);
                       const match = opts.products.find((p) => p.product_name === v);
                       setScanForm({
                         ...scanForm,
@@ -721,6 +781,8 @@ export default function ProductPositiveRelease() {
                   <SearchableSelect
                     value={scanForm.batch_number}
                     onValueChange={(v) => {
+                      setVerification(null);
+                      setDecodedSummary(null);
                       const bMatch = opts.batchRecords.find(
                         (b) => String(b.batch_number || '').trim().toUpperCase() === String(v || '').trim().toUpperCase()
                       );
@@ -751,7 +813,11 @@ export default function ProductPositiveRelease() {
                   <Input
                     type="date"
                     value={scanForm.expiry_date}
-                    onChange={(e) => setScanForm({ ...scanForm, expiry_date: e.target.value })}
+                    onChange={(e) => {
+                      setVerification(null);
+                      setDecodedSummary(null);
+                      setScanForm({ ...scanForm, expiry_date: e.target.value });
+                    }}
                     title="Expiry Date"
                   />
                 </div>
@@ -840,11 +906,12 @@ export default function ProductPositiveRelease() {
                 {/* Step 4: Confirm button */}
                 <Button
                   type="submit"
+                  disabled={saving}
                   className={`w-full font-semibold text-white ${
                     inControl ? 'bg-[#0F294A] hover:bg-[#193B68]' : 'bg-rose-600 hover:bg-rose-700'
                   }`}
                 >
-                  Confirm
+                  {saving ? 'Saving...' : 'Confirm'}
                 </Button>
               </form>
             </CardContent>
@@ -941,6 +1008,17 @@ export default function ProductPositiveRelease() {
                         </td>
                         <td className="p-3 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-1">
+                            {!item.all_parameters_in_control && (
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                title="Place Product Hold & Raise CAPA"
+                                className="h-7 w-7 text-amber-600 hover:text-rose-700"
+                                onClick={() => handlePlaceHold(item)}
+                              >
+                                <ShieldAlert className="w-3.5 h-3.5" />
+                              </Button>
+                            )}
                             <Button
                               size="icon"
                               variant="ghost"
@@ -1162,9 +1240,10 @@ export default function ProductPositiveRelease() {
             <Button
               type="button"
               onClick={handleSaveEdit}
+              disabled={saving}
               className="bg-[#0F294A] hover:bg-[#193B68] text-white font-semibold"
             >
-              Save
+              {saving ? 'Saving...' : 'Save'}
             </Button>
           </DialogFooter>
         </DialogContent>

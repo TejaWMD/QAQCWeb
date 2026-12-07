@@ -3,7 +3,7 @@
 // Data is reused from Batch Records, Production Orders (Schedule), Goods Issued,
 // Packaging Stock, Product Master and Daily Packaging Data rather than duplicated.
 import { base44 } from "@/api/base44Client";
-import { actingUserName, appRoleOf, canAccess, isAdminUser } from "@/lib/permissions";
+import { actingUserName, appRoleOf, canAccess, isEffectiveAdmin } from "@/lib/permissions";
 import { eventStamp } from "@/lib/warehouse";
 import { num } from "@/lib/planning";
 import { pcsPerCarton as parsePcsPerCarton } from "@/lib/packingConfig";
@@ -29,15 +29,15 @@ export const DEFAULT_SETTINGS = {
 const role = (user) => appRoleOf(user);
 // Production staff enter the data, supervisors verify it, QA and Admin own the settings.
 export const canEnterYieldLoss = (user) =>
-  isAdminUser(user) ||
+  isEffectiveAdmin(user) ||
   canAccess(user, "yield_loss") ||
   ["manager", "supervisor", "operator", "qa_officer"].includes(role(user));
 export const canVerifyYieldLoss = (user) =>
-  isAdminUser(user) || ["manager", "supervisor", "qa_officer"].includes(role(user));
+  isEffectiveAdmin(user) || ["manager", "supervisor", "qa_officer"].includes(role(user));
 export const canApproveRework = (user) =>
-  isAdminUser(user) || ["qa_officer", "manager"].includes(role(user));
+  isEffectiveAdmin(user) || ["qa_officer", "manager"].includes(role(user));
 export const canEditYieldSettings = (user) =>
-  isAdminUser(user) || ["qa_officer", "manager"].includes(role(user));
+  isEffectiveAdmin(user) || ["qa_officer", "manager"].includes(role(user));
 
 // A verifier can never be the person who entered the record.
 export const canVerifyRecord = (user, record) =>
@@ -72,40 +72,52 @@ export const saveYieldSettings = async ({ settings, user }) => {
     updated_by: actingUserName(user),
   };
   if (settings.id) return base44.entities.YieldLossSettings.update(settings.id, payload);
+  const existingPage = await base44.entities.YieldLossSettings.filter({ key: YIELD_SETTINGS_KEY }, { limit: 1, throwOnError: true });
+  const existingId = (existingPage.items || [])[0]?.id;
+  if (existingId) return base44.entities.YieldLossSettings.update(existingId, payload);
   return base44.entities.YieldLossSettings.create(payload);
 };
 
 // ---- loaders ---------------------------------------------------------------
+const activeRows = (rows) => (Array.isArray(rows) ? rows.filter((r) => !r?.deleted) : []);
+
 export const loadBatchYields = async () => {
   const rows = await base44.entities.BatchYield.list("-shift_date", 1500).catch(() => []);
-  return Array.isArray(rows) ? rows : [];
+  return activeRows(rows);
 };
 export const loadPackagingWastes = async () => {
   const rows = await base44.entities.PackagingWaste.list("-waste_date", 1500).catch(() => []);
-  return Array.isArray(rows) ? rows : [];
+  return activeRows(rows);
 };
 export const loadFillChecks = async () => {
   const rows = await base44.entities.FillCheck.list("-check_date", 1500).catch(() => []);
-  return Array.isArray(rows) ? rows : [];
+  return activeRows(rows);
 };
 export const loadReworks = async () => {
   const rows = await base44.entities.ReworkRecord.list("-rework_date", 1500).catch(() => []);
-  return Array.isArray(rows) ? rows : [];
+  return activeRows(rows);
 };
 export const loadIssues = async () => {
   const rows = await base44.entities.PackagingMovement.list("-created_date", 2000).catch(() => []);
-  return Array.isArray(rows) ? rows : [];
+  return activeRows(rows);
 };
 export const loadShiftEntries = async () => {
   const rows = await base44.entities.ShiftLog.list("-shift_date", 1500).catch(() => []);
-  return Array.isArray(rows) ? rows : [];
+  return activeRows(rows);
 };
 export const loadOperationLogs = async () => {
   const rows = await base44.entities.OperationLog.list("-ot_date", 1500).catch(() => []);
-  return Array.isArray(rows) ? rows : [];
+  return activeRows(rows);
 };
 
-const normBatchKey = (v) => String(v || "").trim().toUpperCase().replace(/\s+/g, "");
+// Normalize batch key so legacy DDMMYYYY codes (e.g. DSJ29102026A) match DDMMYY (DSJ291026A)
+const normBatchKey = (v) => {
+  const clean = String(v || "").trim().toUpperCase().replace(/\s+/g, "");
+  if (!clean) return "";
+  const m = clean.match(/^([A-Z0-9-]{2,8}?)(\d{2})(\d{2})20(\d{2})([A-Z]{1,3})?$/);
+  if (m) return `${m[1]}${m[2]}${m[3]}${m[4]}${m[5] || ""}`;
+  return clean;
+};
 
 // Auto-calculate Residual Product Loss (product retained in tanks, pipes, and equipment)
 // by matching planned output (cartons) in Production Schedule (ProductionOrder) against
@@ -174,7 +186,7 @@ export const computeResidualProductLoss = ({
         };
         if (o.order_number) entry.order_numbers.add(o.order_number);
         entry.planned_cartons += perOccurrence;
-        entry.scheduled_batches += 1;
+        entry.scheduled_batches += codes.length === 1 ? (num(o.batches) || 1) : 1;
         if (!entry.planned_date && plannedDate) entry.planned_date = plannedDate;
         if (!entry.machine && o.machine) entry.machine = o.machine;
         if (!entry.product && product) entry.product = product;
@@ -229,7 +241,7 @@ export const computeResidualProductLoss = ({
       num(row.pcs_per_carton) ||
       num(product?.carton_size) ||
       num(parsePcsPerCarton(row.product_name || planned?.product_name)) ||
-      1;
+      0;
     const cartons = ppc > 0 ? row.actual_pcs / ppc : 0;
 
     const entry = actualMap.get(key) || {
@@ -476,7 +488,7 @@ export const logYieldAudit = async ({ user, action, recordId, details, oldValue 
       event_time: new Date().toISOString(),
       event_stamp: eventStamp(),
       user_name: actingUserName(user),
-      module: "Yield & Loss",
+      module: "Rework Items Data",
       action,
       record_id: recordId || "",
       details,

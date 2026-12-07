@@ -160,9 +160,10 @@ const rowValues = (columns, row, mapping) => {
 const baseStatus = (product) => productStatus(product);
 
 export function buildImportPreview({ columns, rows, mapping, products = [] }) {
+  const liveProducts = products.filter((p) => !p.deleted);
   const byCode = new Map(products.filter((p) => p.product_code).map((p) => [upper(p.product_code), p]));
   const takenBarcodes = new Map();
-  products.forEach((product) => {
+  liveProducts.forEach((product) => {
     [product.barcode, product.carton_barcode, ...(product.carton_skus || []).map((row) => row.barcode)]
       .forEach((code) => {
         const key = barcodeKey(code);
@@ -219,14 +220,14 @@ export function buildImportPreview({ columns, rows, mapping, products = [] }) {
       : cleanBarcode(base.carton_barcode || (base.carton_skus || [])[0]?.barcode);
     const recipeName = values.recipe_name !== undefined ? text(values.recipe_name) : text(base.recipe_name);
 
-    [skuBarcode, cartonBarcode].filter(Boolean).forEach((barcode, index) => {
+    [["SKU", skuBarcode], ["Carton", cartonBarcode]].forEach(([label, barcode]) => {
+      if (!barcode) return;
       const key = barcodeKey(barcode);
-      const label = index === 0 ? "SKU" : "Carton";
-      const other = fileBarcodes.get(`${index}:${key}`);
+      const other = fileBarcodes.get(`${label}:${key}`);
       if (other) {
         warnings.push(`${label} barcode ${barcode} is also used on row ${other}`);
       } else {
-        fileBarcodes.set(`${index}:${key}`, entry.number);
+        fileBarcodes.set(`${label}:${key}`, entry.number);
       }
       const owner = takenBarcodes.get(key);
       if (owner && (!existing || !owner.startsWith(`${existing.product_code} `))) {
@@ -321,11 +322,18 @@ const chunks = (list, size) => {
   return out;
 };
 
-const display = (value) =>
-  Array.isArray(value) ? value.join(", ") : value === true ? "Yes" : value === false ? "No" : value === undefined || value === null ? "" : String(value);
+const display = (value) => {
+  if (Array.isArray(value)) {
+    if (value.some((v) => v && typeof v === "object")) return JSON.stringify(value);
+    return value.join(", ");
+  }
+  if (value && typeof value === "object") return JSON.stringify(value);
+  return value === true ? "Yes" : value === false ? "No" : value === undefined || value === null ? "" : String(value);
+};
 
 const typeOf = (value) => {
-  if (Array.isArray(value)) return "array";
+  if (Array.isArray(value)) return value.some((v) => v && typeof v === "object") ? "json" : "array";
+  if (value && typeof value === "object") return "json";
   if (typeof value === "boolean") return "boolean";
   if (typeof value === "number") return "number";
   return "text";
@@ -337,6 +345,9 @@ const diffFields = (before, after) =>
     .map((key) => ({ field: key, type: typeOf(before[key]), old_value: display(before[key]), new_value: display(after[key]) }));
 
 const fromStored = (type, value) => {
+  if (type === "json") {
+    try { return value ? JSON.parse(value) : []; } catch { return []; }
+  }
   if (type === "number") return num(value);
   if (type === "boolean") return value === "Yes";
   if (type === "array") return value ? value.split(", ").filter(Boolean) : [];
