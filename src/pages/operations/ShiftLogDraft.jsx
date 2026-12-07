@@ -14,6 +14,7 @@ import { useNavigate } from "react-router-dom";
 import { useToast } from "@/components/ui/use-toast";
 import { Calendar, Plus, Trash2, Timer, Save, ClipboardList, AlertTriangle, Recycle, CheckCircle2, Gauge, ChevronsUpDown, Search, Users, X } from "lucide-react";
 import { productionLines, wasteComponents, productNames } from "@/lib/shiftLogConstants";
+import { BASELINE_PACKAGING_LINES } from "@/lib/baselineCapacityData";
 import IncompleteDataAlert from "@/components/shiftlog/IncompleteDataAlert";
 import WastageGroupTable from "@/components/shiftlog/WastageGroupTable";
 import WastagePickerRow from "@/components/shiftlog/WastagePickerRow";
@@ -108,7 +109,7 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
   const [staffPickerOpen, setStaffPickerOpen] = useState(false);
   const [staffSearch, setStaffSearch] = useState("");
   const [employeeDialogOpen, setEmployeeDialogOpen] = useState(false);
-  const [timeRows, setTimeRows] = useState([{ start: "08:00", end: "17:00", actual_output: "", rejected_qty: "" }]);
+  const [timeRows, setTimeRows] = useState([{ start: "08:00", end: "17:00", actual_output: "" }]);
   const [downtimeRows, setDowntimeRows] = useState([{ reason: "", start: "", end: "", remarks: "" }]);
   const [logRecords, setLogRecords] = useState([]);
   const [primaryContainer, setPrimaryContainer] = useState("");
@@ -174,7 +175,6 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
     outputUnit === "carton"
       ? Math.round(rawActualSum * (pcsPerCartonValue > 0 ? pcsPerCartonValue : 1))
       : rawActualSum;
-  const totalRejected = timeRows.reduce((s, r) => s + (Number(r.rejected_qty) || 0), 0);
   const achieveRate = totalPlanned > 0 ? (totalActual / totalPlanned * 100).toFixed(1) : "0";
   // Cartons for the batch: typed directly, or derived from units ÷ pcs per carton
   const totalCartons = outputUnit === "carton" ? Math.round(rawActualSum) : pcsPerCartonValue > 0 ? Math.round(totalActual / pcsPerCartonValue) : 0;
@@ -284,7 +284,7 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
     return hit?.nationality === "I" ? "I" : "NI";
   };
 
-  const addTimeRow = () => setTimeRows((a) => [...a, { start: "", end: "", actual_output: "", rejected_qty: "" }]);
+  const addTimeRow = () => setTimeRows((a) => [...a, { start: "", end: "", actual_output: "" }]);
   const removeTimeRow = (i) => setTimeRows((a) => a.filter((_, idx) => idx !== i));
   const updateTimeRow = (i, k, v) => setTimeRows((a) => a.map((r, idx) => idx === i ? { ...r, [k]: v } : r));
 
@@ -353,7 +353,8 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
         pcs_per_carton: pcsPerCartonValue,
         planned_qty: totalPlanned,
         actual_output: totalActual,
-        rejected_qty: totalRejected,
+        // Single wastage source: Section 3 component wastage flows into Operation Record & Yield %
+        rejected_qty: totalWaste,
         downtime_min: totalDowntime,
         downtime_remarks: downtimeRemarks,
         status,
@@ -436,11 +437,20 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
                   </SelectContent>
                 </Select>
               </Field>
-              <Field label="Line #">
-                <Input
+              <Field label="Packaging Line" required>
+                <SearchableSelect
                   value={form.production_line || ""}
-                  onChange={(e) => set("production_line", e.target.value)}
-                  placeholder="Enter line..."
+                  onValueChange={(v) => set("production_line", v)}
+                  options={Array.from(
+                    new Set([
+                      ...productionLines,
+                      ...BASELINE_PACKAGING_LINES,
+                      ...logRecords.map((r) => r.production_line).filter(Boolean),
+                    ])
+                  )}
+                  placeholder="Select packaging line"
+                  searchPlaceholder="Search packaging line..."
+                  allowCustom
                 />
               </Field>
               <Field label="Product" required>
@@ -451,7 +461,7 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
                     opts.products.length
                       ? opts.products.map((p) => ({
                           value: p.product_name,
-                          label: p.product_code ? `${p.product_code} — ${p.product_name}` : p.product_name,
+                          label: p.product_name,
                           sublabel: p.brand,
                         }))
                       : productNames
@@ -659,7 +669,6 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
                           </div>
                         </div>
                       </th>
-                      <th className="px-3 py-2 text-right font-medium text-slate-600 w-24">Rejected Qty <span className="text-slate-400 font-normal">(optional)</span></th>
                       <th className="px-3 py-2 text-right font-medium text-slate-600 w-24">Actual UPM</th>
                       <th className="px-3 py-2 w-10"></th>
                     </tr>
@@ -672,7 +681,6 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
                         <td className="px-2 py-1.5"><Input type="time" value={row.end} onChange={(e) => updateTimeRow(i, "end", e.target.value)} className="h-8" /></td>
                         <td className="px-3 py-1.5 text-right text-slate-700">{calcHours(row.start, row.end).toFixed(2)}</td>
                         <td className="px-2 py-1.5"><Input type="number" value={row.actual_output} onChange={(e) => updateTimeRow(i, "actual_output", e.target.value)} className="h-8 text-right" placeholder="0" /></td>
-                        <td className="px-2 py-1.5"><Input type="number" value={row.rejected_qty} onChange={(e) => updateTimeRow(i, "rejected_qty", e.target.value)} className="h-8 text-right" placeholder="0" /></td>
                         <td className="px-3 py-1.5 text-right text-slate-700">
                           {calcUpm(
                             row.start,
@@ -701,7 +709,6 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
                           ? `${rawActualSum.toLocaleString()} ctn (${totalActual.toLocaleString()} pcs)`
                           : `${totalActual.toLocaleString()} pcs`}
                       </td>
-                      <td className="px-3 py-2 text-right font-semibold text-red-500">{totalRejected.toLocaleString()}</td>
                       <td className="px-3 py-2 text-right font-semibold text-slate-700">{(grossHours > 0 ? totalActual / grossHours / 60 : 0).toFixed(2)}</td>
                       <td></td>
                     </tr>

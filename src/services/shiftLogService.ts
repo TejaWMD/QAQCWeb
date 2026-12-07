@@ -220,8 +220,12 @@ export async function recordShiftLog(args: {
     _has_nationality_ot: _ignoredNatFlag,
     ...cleanShiftInput
   } = s;
+  const compWasteSum = WASTE_FIELDS.reduce((sum, f) => sum + (Number(s[f]) || 0), 0);
+  const effectiveWaste = compWasteSum > 0 ? compWasteSum : (Number(s.rejected_qty) || 0);
+
   const shiftPayload = {
     ...cleanShiftInput,
+    rejected_qty: effectiveWaste,
     session_id: sessionId,
     ot_duration_hours: otHours,
     updated_at: new Date().toISOString(),
@@ -248,7 +252,7 @@ export async function recordShiftLog(args: {
     pcs_per_carton: Number(s.pcs_per_carton) || 0,
     planned_ot_qty: Number(s.planned_qty) || 0,
     actual_good_output: Number(s.actual_output) || 0,
-    rejected_wasted_qty: Number(s.rejected_qty) || 0,
+    rejected_wasted_qty: effectiveWaste,
     downtime_min: Number(s.downtime_min) || 0,
     session_id: sessionId,
     record_batch: s.record_batch || 'current',
@@ -302,7 +306,7 @@ export async function recordShiftLog(args: {
       product_name: s.product_name || '',
       product_type: s.product_type || '',
       batch_number: s.batch_number || '',
-      total_waste: Number(s.rejected_qty) || 0,
+      total_waste: effectiveWaste,
       updated_at: new Date().toISOString(),
     };
     for (const f of WASTE_FIELDS) {

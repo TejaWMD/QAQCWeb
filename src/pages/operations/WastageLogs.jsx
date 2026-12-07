@@ -8,14 +8,14 @@ import WastageTrendChart from "@/components/wastage/WastageTrendChart";
 
 const wasteColumns = wasteComponents.map((c) => ({ key: `${c.key}_waste`, label: c.label }));
 
-// Avoid double-counting: ShiftLog rows add component waste + rejected_qty,
-// whereas standalone/imported WastageLog rows may store componentSum inside total_waste.
+// Single source of truth for wastage: if component waste breakdown exists, use its sum
+// (never double-count rejected_qty/total_waste on top of components). Only legacy / standalone
+// OperationLog rows without component breakdown fall back to total_waste.
 const compWaste = (log) => wasteColumns.reduce((s, c) => s + (Number(log[c.key]) || 0), 0);
 const opOnlyWaste = (log) => {
-  if (log._fromShift || log.session_id || log.operation_log_id) return Number(log.total_waste) || 0;
   const comp = compWaste(log);
-  const tot = Number(log.total_waste) || 0;
-  return tot > comp ? tot - comp : 0;
+  if (comp > 0) return 0;
+  return Number(log.total_waste) || Number(log.rejected_qty) || 0;
 };
 const rowWaste = (log) => compWaste(log) + opOnlyWaste(log);
 
@@ -132,7 +132,7 @@ export default function WastageLogs() {
     <div className="min-h-screen bg-[#F6F8FC] p-4 sm:p-6 w-full">
       <div className="mb-6">
         <h2 className="text-xl font-bold text-[#0F294A] mb-0.5">Wastage Record</h2>
-        <p className="text-[#64748B] text-sm">Component wastage and rejected quantities from shift and operation logs.</p>
+        <p className="text-[#64748B] text-sm">Packaging material wastage recorded from daily shift and operation logs.</p>
       </div>
 
       {logs.length === 0 ? (
