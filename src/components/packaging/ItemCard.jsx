@@ -2,7 +2,7 @@ import React from "react";
 import { AlertTriangle, ClipboardCheck, Clock, PackageMinus, PackagePlus, Pencil, Sparkles, Trash2 } from "lucide-react";
 import { fmtQty, isLowStock } from "@/lib/packaging";
 
-export default function ItemCard({ item, status, canEdit, canDelete, onIn, onUse, onCheck, onEdit, onDelete, onDetail }) {
+export default function ItemCard({ item, status, canOperate = true, canEdit, canDelete, onIn, onUse, onCheck, onEdit, onDelete, onDetail }) {
   const inactive = item.active === false;
   const low = isLowStock(item) || status === "Low stock" || status === "No stock";
   const unitLabel = String(item.unit || "PCS").toUpperCase();
@@ -93,29 +93,31 @@ export default function ItemCard({ item, status, canEdit, canDelete, onIn, onUse
             : "No action yet"}
         </span>
 
-        <div className="flex items-center gap-1.5 ml-auto">
-          <button
-            type="button"
-            onClick={onIn}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 text-xs font-semibold text-[#0F294A] transition-colors"
-          >
-            <PackagePlus className="w-3.5 h-3.5 text-emerald-600" /> In
-          </button>
-          <button
-            type="button"
-            onClick={onUse}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-300 text-xs font-semibold text-[#0F294A] transition-colors"
-          >
-            <PackageMinus className="w-3.5 h-3.5 text-rose-500" /> Use
-          </button>
-          <button
-            type="button"
-            onClick={onCheck}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-xs font-semibold text-[#0F294A] transition-colors"
-          >
-            <ClipboardCheck className="w-3.5 h-3.5 text-indigo-600" /> Check
-          </button>
-        </div>
+        {canOperate && (
+          <div className="flex items-center gap-1.5 ml-auto">
+            <button
+              type="button"
+              onClick={onIn}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 text-xs font-semibold text-[#0F294A] transition-colors"
+            >
+              <PackagePlus className="w-3.5 h-3.5 text-emerald-600" /> In
+            </button>
+            <button
+              type="button"
+              onClick={onUse}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-300 text-xs font-semibold text-[#0F294A] transition-colors"
+            >
+              <PackageMinus className="w-3.5 h-3.5 text-rose-500" /> Use
+            </button>
+            <button
+              type="button"
+              onClick={onCheck}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-300 text-xs font-semibold text-[#0F294A] transition-colors"
+            >
+              <ClipboardCheck className="w-3.5 h-3.5 text-indigo-600" /> Check
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -6,13 +6,17 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Plus } from "lucide-react";
 import InLineRow from "@/components/packaging/InLineRow";
 import { newGroupId, receiveStock } from "@/lib/packaging";
-import { todayStr } from "@/lib/warehouse";
+import { actingUserName } from "@/lib/permissions";
+import { eventStamp, todayStr } from "@/lib/warehouse";
 
 let seq = 0;
 const blankLine = (item) => ({
   key: `in${++seq}`,
   item_id: item?.id || "",
   quantity: "",
+  batch_number: "",
+  rack_location: item?.default_rack || "",
+  expiry_date: "",
   remarks: "",
 });
 
@@ -52,6 +56,9 @@ export default function StockInDialog({ open, item, items, user, onClose, onSave
           user,
           extras: {
             movement_date: header.date,
+            batch_number: (l.batch_number || "").trim(),
+            rack_location: (l.rack_location || "").trim(),
+            expiry_date: l.expiry_date || "",
             remarks: l.remarks,
             source: "Stock in",
             group_id: group,
@@ -60,8 +67,8 @@ export default function StockInDialog({ open, item, items, user, onClose, onSave
       }
       await base44.entities.AuditLog.create({
         event_time: new Date().toISOString(),
-        event_stamp: `${header.date}`,
-        user_name: user?.full_name || user?.email || "",
+        event_stamp: eventStamp(),
+        user_name: actingUserName(user),
         module: "Packaging Stock",
         action: "Created",
         record_id: group,

@@ -6,7 +6,8 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { todayStr } from "@/lib/warehouse";
+import { actingUserName } from "@/lib/permissions";
+import { eventStamp, todayStr } from "@/lib/warehouse";
 
 const FIELD = "bg-white border-[#E2E8F0] text-[#0F294A]";
 
@@ -21,7 +22,7 @@ const empty = (categories, units) => ({
 });
 
 // V3: Add Item -> Removed Description, default rack, supplier, linked product
-export default function ItemDialog({ open, item, categories = [], units = [], onClose, onSaved }) {
+export default function ItemDialog({ open, item, user, categories = [], units = [], onClose, onSaved }) {
   const [form, setForm] = useState(empty(categories, units));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -54,16 +55,16 @@ export default function ItemDialog({ open, item, categories = [], units = [], on
     setError("");
     try {
       let reactivateTarget = null;
-      if (!item) {
-        const page = await base44.entities.PackagingItem.filter({ item_code: cleanCode }, { limit: 10 });
-        const matches = page.items || [];
+      const codeChanged = item && cleanCode.toLowerCase() !== (item.item_code || "").trim().toLowerCase();
+      if (!item || codeChanged) {
+        const page = await base44.entities.PackagingItem.filter({ item_code: cleanCode }, { limit: 10, includeDeleted: true, throwOnError: true });
+        const matches = (page.items || []).filter((r) => !item || r.id !== item.id);
         const activeMatch = matches.find((r) => r.active !== false && !r.deleted);
         if (activeMatch) {
           throw new Error(`${cleanCode} is already in the packaging stock list.`);
         }
-        reactivateTarget = matches[0] || null;
+        if (!item) reactivateTarget = matches[0] || null;
       }
-      const codeChanged = item && cleanCode !== (item.item_code || "").trim();
       const nextDescription =
         item && !codeChanged && item.description && item.description !== item.item_code
           ? item.description
@@ -73,17 +74,15 @@ export default function ItemDialog({ open, item, categories = [], units = [], on
         description: nextDescription,
         category: form.category || "Packaging",
         unit: form.unit || "PCS",
-        min_level: Number(form.min_level) || 0,
+        min_level: Math.max(0, Number(form.min_level) || 0),
         active: form.active !== false,
         deleted: false,
-        qty_per_unit: Number(form.qty_per_unit) || 0,
+        qty_per_unit: Math.max(0, Number(form.qty_per_unit) || 0),
       };
       const initialQty = Math.max(0, Number(form.quantity) || 0);
+      const prevReactivateQty = reactivateTarget ? Math.max(0, Number(reactivateTarget.quantity) || 0) : 0;
       const saved = item
-        ? await base44.entities.PackagingItem.update(item.id, {
-            ...payload,
-            ...(form.quantity !== "" ? { quantity: initialQty } : {}),
-          })
+        ? await base44.entities.PackagingItem.update(item.id, payload)
         : reactivateTarget
           ? await base44.entities.PackagingItem.update(reactivateTarget.id, {
               ...payload,
@@ -98,25 +97,40 @@ export default function ItemDialog({ open, item, categories = [], units = [], on
       if (!saved?.id) {
         throw new Error("Item could not be saved to the database. Please try again.");
       }
-      if (!item && saved?.id && initialQty > 0) {
-        try {
-          await base44.entities.PackagingMovement.create({
-            item_id: saved.id,
-            item_code: saved.item_code,
-            item_name: saved.description || saved.item_code,
-            category: saved.category || "",
-            unit: saved.unit || "",
-            type: "In",
-            quantity: initialQty,
-            movement_date: todayStr(),
-            batch_number: "OPENING",
-            remarks: "Opening balance",
-            source: "Opening Balance",
-          });
-        } catch {
-          // Non-blocking
+      const actor = actingUserName(user) || user?.email || "";
+      if (!item && saved?.id) {
+        const delta = reactivateTarget ? initialQty - prevReactivateQty : initialQty;
+        if (delta !== 0) {
+          try {
+            await base44.entities.PackagingMovement.create({
+              item_id: saved.id,
+              item_code: saved.item_code,
+              item_name: saved.description || saved.item_code,
+              category: saved.category || "",
+              unit: saved.unit || "",
+              type: reactivateTarget ? "Adjustment" : "In",
+              quantity: delta,
+              movement_date: todayStr(),
+              batch_number: reactivateTarget ? "REACTIVATED" : "OPENING",
+              remarks: reactivateTarget ? "Reactivated item balance adjustment" : "Opening balance",
+              source: reactivateTarget ? "Reactivation" : "Opening Balance",
+              user_name: actor,
+              user_id: user?.id || "",
+            });
+          } catch {
+            // Non-blocking
+          }
         }
       }
+      await base44.entities.AuditLog.create({
+        event_time: new Date().toISOString(),
+        event_stamp: eventStamp(),
+        user_name: actor,
+        module: "Material Stock",
+        action: item ? "Updated" : "Created",
+        record_id: saved.id,
+        details: `${item ? "Updated" : reactivateTarget ? "Reactivated" : "Added"} packaging item ${saved.item_code}`,
+      }).catch(() => {});
       onSaved?.(saved);
       onClose?.();
     } catch (err) {
@@ -164,8 +178,19 @@ export default function ItemDialog({ open, item, categories = [], units = [], on
               <Input type="number" min="0" value={form.min_level} onChange={(e) => set("min_level", e.target.value)} placeholder="Low stock at or below this" className={FIELD} />
             </div>
             <div className="space-y-1">
-              <label className="text-[10px] uppercase tracking-widest text-[#64748B] font-semibold">{item ? "Current Quantity" : "Initial Quantity"}</label>
-              <Input type="number" min="0" step="0.001" value={form.quantity} onChange={(e) => set("quantity", e.target.value)} placeholder="0" className={FIELD} />
+              <label className="text-[10px] uppercase tracking-widest text-[#64748B] font-semibold">
+                {item ? "Current Quantity (use In / Use / Check)" : "Initial Quantity"}
+              </label>
+              <Input
+                type="number"
+                min="0"
+                step="0.001"
+                value={form.quantity}
+                onChange={(e) => set("quantity", e.target.value)}
+                disabled={!!item}
+                placeholder="0"
+                className={FIELD}
+              />
             </div>
             <div className="space-y-1">
               <label className="text-[10px] uppercase tracking-widest text-[#64748B] font-semibold">Qty per Finished Unit</label>

@@ -200,7 +200,7 @@ export default function GenerateOrderDialog({
             !o.deleted &&
             o.status !== "Cancelled" &&
             String(o.machine || "").trim().toLowerCase() === tankName.trim().toLowerCase() &&
-            String(o.planned_start || "").slice(0, 10) === tankDay
+            localDateStr(o.planned_start) === tankDay
         );
         for (const ex of existingOnTank) {
           if (ex.planned_end && new Date(ex.planned_end).getTime() > new Date(tankStart).getTime()) {
@@ -214,6 +214,8 @@ export default function GenerateOrderDialog({
           plannedStart: tankStart,
           count: row.batches,
           pattern: settings?.batch_pattern,
+          product: row.product,
+          existingOrders: runningOrders,
         });
 
         const payload = {
@@ -226,7 +228,7 @@ export default function GenerateOrderDialog({
           batch_cartons: num(row.product.cartons_per_batch) || num(row.product.standard_batch_cartons) || 0,
           batches: row.batches,
           machine: row.machine?.name || row.product.default_machine || "",
-          machine_id: row.machine?.id || "",
+          machine_id: row.machine?.id && !String(row.machine.id).startsWith("tank-") ? row.machine.id : "",
           capacity_cph: row.cph,
           due_date: deliveryDate || null,
           planned_start: tankStart,
@@ -263,7 +265,7 @@ export default function GenerateOrderDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+    <Dialog open={open} onOpenChange={(v) => !v && !saving && onClose()}>
       <DialogContent className="bg-[#F8FAFC] border-[#E2E8F0] text-[#0F294A] max-w-5xl max-h-[92dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-xl font-bold text-[#0F294A]">Generate Order</DialogTitle>

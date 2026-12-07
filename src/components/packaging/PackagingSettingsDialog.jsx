@@ -40,7 +40,7 @@ export default function PackagingSettingsDialog({ open, initialTab = "categories
       const payload = {
         key: PACKAGING_SETTINGS_KEY,
         categories,
-        use_approval_threshold: Number(threshold) || 0,
+        use_approval_threshold: Math.max(0, Number(threshold) || 0),
         updated_by: updatedBy || "",
       };
       if (docId) await base44.entities.PackagingSettings.update(docId, payload);

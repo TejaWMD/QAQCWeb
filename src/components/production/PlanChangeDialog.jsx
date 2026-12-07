@@ -9,13 +9,13 @@ import { num } from "@/lib/planning";
 import { eventStamp } from "@/lib/warehouse";
 import { actingUserName } from "@/lib/permissions";
 import {
-  addMinutes, fmtDateTime, isUnderMaintenance, logProductionAudit, overlapsOnMachine, runMinutes,
+  addMinutes, buildBatchCodes, fmtDateTime, isUnderMaintenance, localDateStr, logProductionAudit, overlapsOnMachine, runMinutes,
 } from "@/lib/production";
 import { primaryButton, subtleButton, labelClass } from "@/components/planning/styles";
 
 // Confirms a move made on the schedule. Every move needs a reason, and the
 // clashes on the target machine are shown before it is saved.
-export default function PlanChangeDialog({ open, onClose, order, target, orders = [], user, onSaved }) {
+export default function PlanChangeDialog({ open, onClose, order, target, orders = [], products = [], settings = null, user, onSaved }) {
   const { toast } = useToast();
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
@@ -29,8 +29,9 @@ export default function PlanChangeDialog({ open, onClose, order, target, orders 
   const machine = target?.machine || null;
   const startIso = target?.startIso || "";
   const durationMin = order
-    ? Math.max(15, Math.round((new Date(order.planned_end || order.planned_start).getTime() - new Date(order.planned_start).getTime()) / 60000)) ||
-      runMinutes(order.quantity_cartons, order.capacity_cph)
+    ? (order.planned_end && order.planned_start
+        ? Math.max(15, Math.round((new Date(order.planned_end).getTime() - new Date(order.planned_start).getTime()) / 60000))
+        : runMinutes(order.quantity_cartons, order.capacity_cph))
     : 0;
   const endIso = startIso ? addMinutes(startIso, durationMin) : "";
   const conflicts = order && machine && startIso ? overlapsOnMachine(orders, machine.name, startIso, endIso, order.id) : [];
@@ -50,14 +51,32 @@ export default function PlanChangeDialog({ open, onClose, order, target, orders 
         from_start: order.planned_start || "",
         to_start: startIso,
       };
-      await base44.entities.ProductionOrder.update(order.id, {
+      const patch = {
         machine: machine.name,
-        machine_id: machine.id,
+        machine_id: machine.id && !String(machine.id).startsWith("tank-") ? machine.id : "",
         capacity_cph: num(machine.capacity_cph) || num(order.capacity_cph),
         planned_start: startIso,
         planned_end: endIso,
         plan_changes: [...(order.plan_changes || []), change],
-      });
+      };
+      // If moved to a different production date, regenerate batch codes for the new date
+      // respecting the shared-suffix rule (and Rasto sequential exceptions).
+      if (localDateStr(startIso) && localDateStr(startIso) !== localDateStr(order.planned_start)) {
+        const product =
+          products.find((p) => p.id === order.product_id) ||
+          products.find((p) => p.product_code && p.product_code === order.product_code) ||
+          { product_code: order.product_code, product_name: order.product_name };
+        patch.batch_codes = buildBatchCodes({
+          code: product?.batch_prefix || order.product_code,
+          plannedStart: startIso,
+          count: order.batches || 1,
+          pattern: settings?.batch_pattern,
+          product,
+          existingOrders: orders,
+          ignoreOrderId: order.id,
+        });
+      }
+      await base44.entities.ProductionOrder.update(order.id, patch);
       await logProductionAudit({
         user,
         action: "Rescheduled",
@@ -77,7 +96,7 @@ export default function PlanChangeDialog({ open, onClose, order, target, orders 
   };
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+    <Dialog open={open} onOpenChange={(v) => !v && !saving && onClose()}>
       <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] max-w-md">
         <DialogHeader>
           <DialogTitle className="text-[#0F294A]">Change the plan</DialogTitle>
