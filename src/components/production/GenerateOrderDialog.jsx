@@ -11,7 +11,7 @@ import { num } from "@/lib/planning";
 import { productDisplayName } from "@/lib/productMaster";
 import {
   addMinutes, batchCount, buildBatchCodes, capacityOf, fmtDateTime, fmtQty,
-  fromLocalInput, logProductionAudit, nextOrderNumber, runMinutes, suggestedMachine,
+  fromLocalInput, localDateStr, logProductionAudit, nextOrderNumber, runMinutes, suggestedMachine,
 } from "@/lib/production";
 import { inputClass, primaryButton, subtleButton, labelClass } from "@/components/planning/styles";
 

@@ -26,7 +26,6 @@ export default function LockedLabelCard({ id, data, qrEcc = "M", className = "" 
             {data.batchNumber}
           </p>
           <p style={{ color: "#475569" }}>Exp: {fmtDay(data.expiryDate)}</p>
-          <p style={{ color: "#475569" }}>{data.pcsPerCarton || 24} pcs/carton</p>
         </div>
         <img
           src={qrImageUrl(batchQrPayload({ ...data, cartonBarcode: barcodeVal }), qrEcc)}

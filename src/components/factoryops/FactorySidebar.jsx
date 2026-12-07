@@ -6,9 +6,9 @@ import { MODULES, canAccess, isEffectiveAdmin } from "@/lib/permissions";
 import NotificationBell from "@/components/NotificationBell";
 import {
   Radar, Clock, ShieldCheck, AlertTriangle, ScrollText,
-  LayoutDashboard, Users, Upload, Layers,
+  LayoutDashboard, Users, Upload,
   Package, PackageCheck, ListChecks,
-  CalendarDays, Trash2, Tag, Scale, X, PanelLeftClose, PanelLeftOpen, TrendingUp, ShoppingCart, LayoutGrid, QrCode, MessageSquareText
+  CalendarDays, Trash2, Tag, Scale, X, PanelLeftClose, PanelLeftOpen, LayoutGrid, QrCode, MessageSquareText
 } from "lucide-react";
 
 const factoryItems = [
@@ -23,8 +23,6 @@ const factoryItems = [
 
 const planningItems = [
   { key: "product_master", label: "Product Master", icon: Package },
-  { key: "demand_planner", label: "Demand Planner", icon: TrendingUp },
-  { key: "procurement", label: "Procurement (PR/PO)", icon: ShoppingCart },
   { key: "production_orders", label: "Production Orders", icon: ListChecks },
   { key: "production_schedule", label: "Schedule", icon: CalendarDays },
 ];
@@ -38,7 +36,6 @@ const productionItems = [
 
 const warehouseItems = [
   { key: "wms_warehouse", label: "Finished Goods WMS", icon: LayoutGrid },
-  { key: "packaging_stock", label: "Material Stock", icon: Layers },
 ];
 
 const systemItems = [
