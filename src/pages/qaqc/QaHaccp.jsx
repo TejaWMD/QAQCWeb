@@ -345,7 +345,7 @@ export default function QaHaccp() {
   };
 
   const updateWeeklyRemark = async (docRow, remarkText) => {
-    if (!canEditQa) return;
+    if (!canEditQa) return false;
     const current = weeklyDataRef.current;
     const currentWeekChecks = current.checks?.[weekKey] || {};
     const prevEntry = currentWeekChecks[docRow.id] || {};
@@ -356,7 +356,7 @@ export default function QaHaccp() {
         remarks: remarkText,
       },
     };
-    await persistWeeklyData({
+    return await persistWeeklyData({
       ...current,
       checks: { ...(current.checks || {}), [weekKey]: nextWeekChecks },
     });
@@ -1176,11 +1176,13 @@ export default function QaHaccp() {
                           {canEditQa ? (
                             <Input
                               defaultValue={remarkVal}
-                              key={`${weekKey}-${row.id}`}
-                              onBlur={(e) => {
-                                const val = e.target.value.trim();
+                              key={`${weekKey}-${row.id}-${remarkVal || ""}`}
+                              onBlur={async (e) => {
+                                const inputEl = e.target;
+                                const val = inputEl.value.trim();
                                 if (val !== (remarkVal || "").trim()) {
-                                  updateWeeklyRemark(row, val);
+                                  const ok = await updateWeeklyRemark(row, val);
+                                  if (!ok && inputEl) inputEl.value = remarkVal || "";
                                 }
                               }}
                               placeholder="Add weekly remark..."

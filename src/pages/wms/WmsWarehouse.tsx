@@ -99,18 +99,22 @@ export default function WmsWarehouse() {
     const prod = productsList.find((p) => normUpper(p.product_code) === cleanCode);
     if (!prod?.id) return;
     try {
-      const { data: liveRows } = await supabase
+      const { data: liveRows, error: liveErr } = await supabase
         .from('wms_stock_items')
         .select('quantity, pcs_per_carton, batch_number, expiry_date, rack')
         .neq('deleted', true)
         .neq('status', 'shipped')
         .ilike('item_code', cleanCode);
+      if (liveErr) {
+        console.warn('[WMS] syncFinishedGoodsInventory read failed:', liveErr.message);
+        return;
+      }
       const rows = liveRows || [];
       const totalPcs = rows.reduce((s, r) => s + (Number(r.quantity) || 0), 0);
       const ppc = Math.max(Number(prod.carton_size) || Number(rows[0]?.pcs_per_carton) || 1, 1);
       const totalCartons = Math.round((totalPcs / ppc) * 100) / 100;
       const latest = rows[0] || null;
-      await supabase.from('finished_goods_inventory').upsert(
+      const { error: upsertErr } = await supabase.from('finished_goods_inventory').upsert(
         {
           product_id: prod.id,
           product_code: prod.product_code,
@@ -125,6 +129,9 @@ export default function WmsWarehouse() {
         },
         { onConflict: 'product_id' }
       );
+      if (upsertErr) {
+        console.warn('[WMS] syncFinishedGoodsInventory upsert failed:', upsertErr.message);
+      }
     } catch {
       // Non-blocking sync
     }
@@ -362,13 +369,14 @@ export default function WmsWarehouse() {
           : msg;
 
       // Re-fetch live active row for (item_code, batch_number, rack) to prevent stale merges
-      const { data: liveCandidates } = await supabase
+      const { data: liveCandidates, error: candErr } = await supabase
         .from('wms_stock_items')
         .select('*')
         .neq('deleted', true)
         .neq('status', 'shipped')
         .ilike('item_code', resolvedItemCode)
         .ilike('batch_number', resolvedBatch);
+      if (candErr) return toast.error(formatWmsError(candErr.message));
 
       const existing = (liveCandidates || []).find(
         (s: any) => normUpper(s.rack || DEFAULT_STAGING_AREA) === normUpper(targetRack)
@@ -584,13 +592,14 @@ export default function WmsWarehouse() {
     setBusy(true);
     try {
       // Check if another active row already exists at the destination rack for the same item + batch
-      const { data: sameBatchRows } = await supabase
+      const { data: sameBatchRows, error: sameBatchErr } = await supabase
         .from('wms_stock_items')
         .select('*')
         .neq('deleted', true)
         .neq('status', 'shipped')
         .ilike('item_code', editTarget.item_code)
         .ilike('batch_number', editTarget.batch_number);
+      if (sameBatchErr) return toast.error(sameBatchErr.message);
 
       const destCollision = (sameBatchRows || []).find(
         (r: any) => r.id !== editTarget.id && normUpper(r.rack || DEFAULT_STAGING_AREA) === normUpper(nextRack)

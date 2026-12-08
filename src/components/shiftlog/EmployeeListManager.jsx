@@ -39,6 +39,12 @@ export default function EmployeeListManager({ embedded = false, onChanged } = {}
     try {
       const list = await loadEmployees({ force: true });
       setEmployees(list);
+    } catch (e) {
+      toast({
+        title: "Could not load employee list",
+        description: e?.message || "Please try again.",
+        variant: "destructive",
+      });
     } finally {
       setLoading(false);
     }

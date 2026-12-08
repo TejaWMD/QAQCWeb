@@ -62,7 +62,7 @@ export default function PackagingAtRisk() {
 
         const recipe = Array.isArray(prod?.packaging_per_carton) ? prod.packaging_per_carton : [];
         recipe.forEach((line) => {
-          const perCtn = Number(line?.qty_per_carton || line?.qty || 0);
+          const perCtn = Number(line?.quantity ?? line?.qty_per_carton ?? line?.qty ?? 0);
           if (perCtn <= 0) return;
           const codeKey = String(line?.item_code || "").trim().toLowerCase();
           const matchedItem = (line?.item_id && itemById.get(line.item_id)) || (codeKey && itemByCode.get(codeKey));

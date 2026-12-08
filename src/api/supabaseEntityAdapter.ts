@@ -255,8 +255,14 @@ const orSafe = (v: any) => String(v).replace(/[,()*]/g, ' ').trim();
 
 function regexToLike(pattern: string): string {
   const anchoredStart = pattern.startsWith('^');
-  const body = pattern.replace(/^\^/, '').replace(/\$$/, '').replace(/[%_]/g, (m) => `\\${m}`);
-  return anchoredStart ? `${body}%` : `%${body}%`;
+  const anchoredEnd = pattern.endsWith('$');
+  const body = pattern
+    .replace(/^\^/, '')
+    .replace(/\$$/, '')
+    .replace(/[%_]/g, (m) => `\\${m}`)
+    .replace(/\.\*/g, '%')
+    .replace(/\.\+/g, '_%');
+  return `${anchoredStart ? '' : '%'}${body}${anchoredEnd ? '' : '%'}`.replace(/%{2,}/g, '%');
 }
 
 function applyOperators(q: any, col: string, val: Record<string, any>) {
@@ -430,7 +436,8 @@ export function createSupabaseEntity(entityName: string) {
       return await q;
     };
     let { data, error } = await exec(true);
-    if (error && (extractMissingColumn(error.message) || /order|column/i.test(error.message || ''))) {
+    const missingOrderCol = error ? extractMissingColumn(error.message) : null;
+    if (error && ((missingOrderCol && missingOrderCol === column) || (!missingOrderCol && /order/i.test(error.message || '')))) {
       const retry = await exec(false);
       data = retry.data;
       error = retry.error;
@@ -452,7 +459,17 @@ export function createSupabaseEntity(entityName: string) {
       const opts = parseOptions(sortOrOpts, limit, '-created_at');
       if (opts.distinct) {
         const col = colName(opts.distinct);
-        const { data, error } = await supabase.from(table).select(col).neq('deleted', true).limit(5000);
+        const execDistinct = async (filterDeleted: boolean) => {
+          let dq = supabase.from(table).select(col);
+          if (filterDeleted) dq = dq.neq('deleted', true);
+          return dq.limit(opts.limit || 5000);
+        };
+        let { data, error } = await execDistinct(!opts.includeDeleted);
+        if (error && extractMissingColumn(error.message) === 'deleted') {
+          const retry = await execDistinct(false);
+          data = retry.data;
+          error = retry.error;
+        }
         if (error) {
           console.error(`[Supabase:${table}] distinct error:`, error.message);
           notifyReadError(table, 'distinct', error.message);

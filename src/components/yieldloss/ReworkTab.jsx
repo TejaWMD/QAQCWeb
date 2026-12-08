@@ -31,7 +31,22 @@ export default function ReworkTab({ settings }) {
     }
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+    let timer = null;
+    const debouncedLoad = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        load();
+      }, 350);
+    };
+    const unsubscribe = base44.entities.ReworkRecord.subscribe(debouncedLoad);
+    return () => {
+      if (timer) clearTimeout(timer);
+      if (typeof unsubscribe === "function") unsubscribe();
+    };
+  }, []);
 
   const decide = async (record, decision) => {
     if (busyId) return;

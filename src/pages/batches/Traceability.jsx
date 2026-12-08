@@ -60,7 +60,7 @@ export default function Traceability() {
           </p>
         </div>
         <Button asChild variant="outline" className={subtleButton}>
-          <Link to="/batch-records"><ArrowLeft className="w-4 h-4 mr-1.5" /> Batch Records</Link>
+          <Link to="/create-batch?tab=records"><ArrowLeft className="w-4 h-4 mr-1.5" /> Batch Records</Link>
         </Button>
       </div>
 

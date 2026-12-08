@@ -113,7 +113,8 @@ async function findSessionRows(table: string, sessionId: string): Promise<string
     .select('id')
     .eq('session_id', sessionId)
     .order('created_at', { ascending: true });
-  if (error || !Array.isArray(data)) return [];
+  if (error) throw new Error(`[${table}] session lookup failed: ${error.message}`);
+  if (!Array.isArray(data)) return [];
   return data.map((r: any) => r.id).filter(Boolean);
 }
 
@@ -605,6 +606,7 @@ export async function syncOvertimeFromOperationLogs(
         supabase.from('operation_logs').select('*').neq('deleted', true).order('created_at', { ascending: false }).limit(limit),
         loadEmployees().catch(() => DEFAULT_EMPLOYEES),
       ]);
+      if (opRes.error) throw new Error(`[operation_logs] fetch failed: ${opRes.error.message}`);
       const opRows = opRes.data || [];
       if (!opRows.length) return false;
 
@@ -615,7 +617,8 @@ export async function syncOvertimeFromOperationLogs(
       const seenOtIds = new Set<string>();
       const CHUNK = 100;
       for (let i = 0; i < sessionIds.length; i += CHUNK) {
-        const { data } = await supabase.from('otlogs').select('*').in('session_id', sessionIds.slice(i, i + CHUNK));
+        const { data, error } = await supabase.from('otlogs').select('*').in('session_id', sessionIds.slice(i, i + CHUNK));
+        if (error) throw new Error(`[otlogs] session lookup failed: ${error.message}`);
         for (const r of data || []) {
           if (r?.id && !seenOtIds.has(r.id)) {
             seenOtIds.add(r.id);
@@ -624,7 +627,8 @@ export async function syncOvertimeFromOperationLogs(
         }
       }
       for (let i = 0; i < opIds.length; i += CHUNK) {
-        const { data } = await supabase.from('otlogs').select('*').in('operation_log_id', opIds.slice(i, i + CHUNK));
+        const { data, error } = await supabase.from('otlogs').select('*').in('operation_log_id', opIds.slice(i, i + CHUNK));
+        if (error) throw new Error(`[otlogs] operation_log lookup failed: ${error.message}`);
         for (const r of data || []) {
           if (r?.id && !seenOtIds.has(r.id)) {
             seenOtIds.add(r.id);
@@ -808,22 +812,24 @@ export async function deleteShiftSession(args: {
   let details = 'Deleted shift session';
 
   if (args.shiftLogId) {
-    const { data } = await supabase
+    const { data, error: fetchErr } = await supabase
       .from('shift_logs')
       .select('id, session_id, production_line, shift_date, product_name')
       .eq('id', args.shiftLogId)
       .maybeSingle();
+    if (fetchErr) throw new Error(`[shift_logs] lookup failed: ${fetchErr.message}`);
     sessionId = data?.session_id || args.shiftLogId;
     shiftIdsToClean.push(args.shiftLogId);
     if (data) details = `Deleted ${data.production_line} (${data.shift_date})`;
     const { error: delErr } = await supabase.from('shift_logs').delete().eq('id', args.shiftLogId);
     if (delErr) throw new Error(`[shift_logs] delete failed: ${delErr.message}`);
   } else if (args.operationLogId) {
-    const { data } = await supabase
+    const { data, error: fetchErr } = await supabase
       .from('operation_logs')
       .select('session_id, production_line, ot_date')
       .eq('id', args.operationLogId)
       .maybeSingle();
+    if (fetchErr) throw new Error(`[operation_logs] lookup failed: ${fetchErr.message}`);
     sessionId = data?.session_id || null;
     if (data) details = `Deleted ${data.production_line} (${data.ot_date})`;
     const { error: delErr } = await supabase.from('operation_logs').delete().eq('id', args.operationLogId);
@@ -831,10 +837,11 @@ export async function deleteShiftSession(args: {
   }
 
   if (sessionId) {
-    const { data: linkedShifts } = await supabase
+    const { data: linkedShifts, error: linkedErr } = await supabase
       .from('shift_logs')
       .select('id')
       .eq('session_id', sessionId);
+    if (linkedErr) throw new Error(`[shift_logs] linked lookup failed: ${linkedErr.message}`);
     (linkedShifts || []).forEach((s: any) => {
       if (s?.id && !shiftIdsToClean.includes(s.id)) shiftIdsToClean.push(s.id);
     });

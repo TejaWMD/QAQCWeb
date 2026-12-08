@@ -446,7 +446,7 @@ export const productService = {
       let rows = toInsert;
       let insData: any = null;
       let insErr: any = null;
-      for (let attempt = 0; attempt < 4; attempt++) {
+      for (let attempt = 0; attempt < 15; attempt++) {
         const res = await supabase.from('products').insert(rows).select('id');
         if (!res.error) {
           insData = res.data;
@@ -456,6 +456,7 @@ export const productService = {
         insErr = res.error;
         const missingMatch = res.error.message?.match(/Could not find the '([^']+)' column/);
         if (missingMatch && rows.some((r) => missingMatch[1] in r)) {
+          console.warn(`[productService] Dropping unknown column "${missingMatch[1]}" during bulk insert.`);
           rows = rows.map((r) => {
             if (missingMatch[1] === 'display_name') return foldDisplayNameIntoCustomFields(r);
             const next = { ...r };
@@ -477,7 +478,7 @@ export const productService = {
       let rows = toUpdate;
       let updData: any = null;
       let updErr: any = null;
-      for (let attempt = 0; attempt < 4; attempt++) {
+      for (let attempt = 0; attempt < 15; attempt++) {
         const res = await supabase.from('products').upsert(rows, { onConflict: 'id' }).select('id');
         if (!res.error) {
           updData = res.data;
@@ -487,6 +488,7 @@ export const productService = {
         updErr = res.error;
         const missingMatch = res.error.message?.match(/Could not find the '([^']+)' column/);
         if (missingMatch && rows.some((r) => missingMatch[1] in r)) {
+          console.warn(`[productService] Dropping unknown column "${missingMatch[1]}" during bulk upsert.`);
           rows = rows.map((r) => {
             if (missingMatch[1] === 'display_name') return foldDisplayNameIntoCustomFields(r);
             const next = { ...r };

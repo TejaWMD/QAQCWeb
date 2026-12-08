@@ -34,20 +34,33 @@ export default function BaselineCapacity() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editRec, setEditRec] = useState(null);
 
-  const load = async () => {
-    setLoading(true);
+  const load = async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
     try {
       const { items } = await base44.entities.BaselineCapacity.filter({}, { sort: "product_name", limit: 500 });
       setRecords(items);
     } catch (err) {
-      toast.error(err?.message || "Failed to load baseline capacity.");
+      if (!silent) toast.error(err?.message || "Failed to load baseline capacity.");
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     load();
+    let timer = null;
+    const debouncedLoad = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        load({ silent: true });
+      }, 350);
+    };
+    const unsubscribe = base44.entities.BaselineCapacity.subscribe(debouncedLoad);
+    return () => {
+      if (timer) clearTimeout(timer);
+      if (typeof unsubscribe === "function") unsubscribe();
+    };
   }, []);
 
   const handleSave = async (formData) => {

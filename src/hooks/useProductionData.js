@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { base44 } from "@/api/base44Client";
 import { loadMachines, loadPackagingItems, loadProducts } from "@/lib/planning";
 import { loadOrders, loadProductionSettings, loadReceipts } from "@/lib/production";
 
@@ -68,6 +69,25 @@ export default function useProductionData({ includeDeleted = false } = {}) {
 
   useEffect(() => {
     reload();
+    let timer = null;
+    const debouncedReload = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        reload();
+      }, 350);
+    };
+    const unsubs = [
+      base44.entities.ProductionOrder.subscribe(debouncedReload),
+      base44.entities.Machine.subscribe(debouncedReload),
+      base44.entities.Product.subscribe(debouncedReload),
+    ];
+    return () => {
+      if (timer) clearTimeout(timer);
+      unsubs.forEach((unsub) => {
+        if (typeof unsub === "function") unsub();
+      });
+    };
   }, [reload]);
 
   return { ...data, loading, reload };

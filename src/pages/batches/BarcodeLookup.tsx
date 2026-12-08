@@ -1,6 +1,7 @@
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '@/api/supabaseClient';
+import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { useHardwareScanner } from '@/hooks/useHardwareScanner';
 import { playScanBeep } from '@/lib/scanFeedback';
@@ -21,6 +22,32 @@ export default function BarcodeLookup() {
   const [batches, setBatches] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const productsCacheRef = useRef<{ items: any[]; loadedAt: number }>({ items: [], loadedAt: 0 });
+
+  const getProductsList = async (force = false) => {
+    const now = Date.now();
+    if (!force && productsCacheRef.current.items.length > 0 && now - productsCacheRef.current.loadedAt < 60_000) {
+      return productsCacheRef.current.items;
+    }
+    const { data: allProds, error: prodErr } = await supabase
+      .from('products')
+      .select('*')
+      .neq('deleted', true);
+    if (prodErr) throw new Error(prodErr.message);
+    const items = allProds || [];
+    productsCacheRef.current = { items, loadedAt: now };
+    return items;
+  };
+
+  useEffect(() => {
+    getProductsList().catch(() => {});
+    const unsubscribe = base44.entities.Product.subscribe(() => {
+      productsCacheRef.current.loadedAt = 0;
+    });
+    return () => {
+      if (typeof unsubscribe === 'function') unsubscribe();
+    };
+  }, []);
 
   const performLookup = async (code: string) => {
     const clean = code.trim();
@@ -28,12 +55,7 @@ export default function BarcodeLookup() {
     setBarcode(clean);
     setLoading(true);
     try {
-      const { data: allProds, error: prodErr } = await supabase
-        .from('products')
-        .select('*')
-        .neq('deleted', true);
-      if (prodErr) throw new Error(prodErr.message);
-      const prodList = allProds || [];
+      const prodList = await getProductsList();
 
       let prod: any = null;
       let scannedBatchNo = '';
