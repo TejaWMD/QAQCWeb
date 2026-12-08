@@ -25,6 +25,14 @@ export const MODULES = [
   { key: "capa_tracker", label: "Unified CAPA Tracker", path: "/capa-tracker", description: "Corrective and preventive actions" },
   { key: "audit_trail", label: "Audit Trail Log", path: "/audit-trail", description: "Chronological record of actions across modules" },
   { key: "wms_warehouse", label: "Finished Goods WMS", path: "/wms", description: "QR scan-in and warehouse stock" },
+  { key: "ecommerce", label: "E-commerce Fulfillment", path: "/ecommerce", description: "Build Order, Pack Orders, Order Records & Price Entry" },
+  { key: "ecommerce_runner", label: "E-commerce: Build Order (Runner)", path: "/ecommerce?tab=runner", description: "Scan orders & product labels to build Shopee/TikTok orders" },
+  { key: "ecommerce_packer", label: "E-commerce: Pack Orders (Packer)", path: "/ecommerce?tab=packer", description: "Scan & verify e-commerce orders and mark them packed" },
+  { key: "ecommerce_records", label: "E-commerce: Order Records", path: "/ecommerce?tab=records", description: "Search, filter, and export CSV of e-commerce order records" },
+  { key: "ecommerce_prices", label: "E-commerce: Price Entry", path: "/ecommerce?tab=prices", description: "Manage Shopee & TikTok product selling prices" },
+  { key: "ecommerce_cost", label: "E-commerce: Product Cost", path: "/ecommerce?tab=prices", description: "View and edit unit cost (RM) inside E-commerce Price Entry" },
+  { key: "ecommerce_analysis", label: "E-commerce: Analysis", path: "/ecommerce?tab=analysis", description: "Sales, Cost, Profit & Runner/Packer performance analytics" },
+  { key: "ecommerce_deleted", label: "E-commerce: Recently Deleted", path: "/ecommerce?tab=deleted", description: "Restore or permanently delete soft-deleted e-commerce orders" },
   { key: "product_master", label: "Product Master", path: "/product-master", description: "Product codes, carton sizes and packaging used per carton" },
   { key: "user_management", label: "User Management", path: "/users", description: "Members, roles and invitations", adminOnly: true },
   { key: "data_import", label: "Data Import", path: "/data-import", description: "One-time historical CSV import for Operation & Wastage logs", adminOnly: true },
@@ -38,7 +46,13 @@ export const ALL_MODULE_KEYS = MODULES.map((m) => m.key);
 // Modules an administrator can hand out (User Management itself is administrator only).
 export const ASSIGNABLE_MODULE_KEYS = MODULES.filter((m) => !m.adminOnly).map((m) => m.key);
 // Opt-in modules are Admin-only by default and must be assigned explicitly in User Management.
-const MANAGER_PRESET_KEYS = ASSIGNABLE_MODULE_KEYS.filter((key) => key !== "qaqc_queries");
+const OPT_IN_MODULE_KEYS = new Set([
+  "qaqc_queries",
+  "ecommerce_cost",
+  "ecommerce_analysis",
+  "ecommerce_deleted",
+]);
+const MANAGER_PRESET_KEYS = ASSIGNABLE_MODULE_KEYS.filter((key) => !OPT_IN_MODULE_KEYS.has(key));
 
 export const isAdminUser = (user) => user?.role === "admin" || user?.role === "super_admin";
 export const isEffectiveAdmin = (user) => isAdminUser(user) && !user?.view_as_role;
@@ -51,6 +65,8 @@ export const APP_ROLES = [
   { key: "qa_officer", label: "QA Officer", preset: ["qa_haccp", "positive_release", "task_matrix", "capa_tracker", "product_master", "yield_loss"] },
   { key: "warehouse_staff", label: "Warehouse Staff", preset: ["wms_warehouse"] },
   { key: "warehouse_supervisor", label: "Warehouse Supervisor", preset: ["wms_warehouse", "positive_release"] },
+  { key: "ecom_runner", label: "E-commerce Runner", preset: ["ecommerce_runner"] },
+  { key: "ecom_packer", label: "E-commerce Packer", preset: ["ecommerce_packer"] },
   { key: "sales", label: "Sales Team", preset: ["capa_tracker"] },
   { key: "manager", label: "Production Manager / MD", preset: MANAGER_PRESET_KEYS },
 ];
@@ -119,6 +135,15 @@ const MODULE_ALIASES = {
   production_line_logs: ["dashboard", "operation_record", "overtime_record", "wastage_records", "baseline_capacity", "activity_logs"],
   create_batch: ["batch_records"],
   qa_haccp: ["task_matrix"],
+  ecommerce: [
+    "ecommerce_runner",
+    "ecommerce_packer",
+    "ecommerce_records",
+    "ecommerce_prices",
+    "ecommerce_cost",
+    "ecommerce_analysis",
+    "ecommerce_deleted",
+  ],
 };
 
 // True when modules have been assigned explicitly (an empty assignment means no access).

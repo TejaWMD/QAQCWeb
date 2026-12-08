@@ -39,6 +39,9 @@ const YieldLoss = lazy(() => import('./pages/qaqc/YieldLoss'));
 // Finished Goods WMS
 const WmsWarehouse = lazy(() => import('./pages/wms/WmsWarehouse'));
 
+// E-commerce Fulfillment
+const EcommerceHub = lazy(() => import('./pages/ecommerce/EcommerceHub'));
+
 // Master Data & Entry
 const ProductMaster = lazy(() => import('./pages/masters/ProductMaster'));
 
@@ -119,6 +122,7 @@ const AuthenticatedApp = () => {
           <Route path="/procurement" element={<Navigate to="/" replace />} />
           <Route path="/batch-scan" element={<BarcodeLookup />} />
           <Route path="/wms" element={<WmsWarehouse />} />
+          <Route path="/ecommerce" element={<EcommerceHub />} />
           <Route path="/sheet-migration" element={<Navigate to="/data-import" replace />} />
           <Route path="/insert-data" element={<Navigate to="/product-master" replace />} />
           <Route path="/recently-deleted" element={<RecentlyDeletedOrders />} />

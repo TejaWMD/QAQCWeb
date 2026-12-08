@@ -8,7 +8,7 @@ import {
   Radar, Clock, ShieldCheck, AlertTriangle, ScrollText,
   LayoutDashboard, Users, Upload,
   Package, PackageCheck, ListChecks,
-  CalendarDays, Trash2, Tag, Scale, X, PanelLeftClose, PanelLeftOpen, LayoutGrid, QrCode, MessageSquareText
+  CalendarDays, Trash2, Tag, Scale, X, PanelLeftClose, PanelLeftOpen, LayoutGrid, QrCode, MessageSquareText, ShoppingBag
 } from "lucide-react";
 
 const factoryItems = [
@@ -36,6 +36,7 @@ const productionItems = [
 
 const warehouseItems = [
   { key: "wms_warehouse", label: "Finished Goods WMS", icon: LayoutGrid },
+  { key: "ecommerce", label: "E-commerce", icon: ShoppingBag },
 ];
 
 const systemItems = [
