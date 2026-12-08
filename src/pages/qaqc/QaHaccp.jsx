@@ -1,4 +1,5 @@
-import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazyWithRetry } from "@/lib/lazyWithRetry";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
@@ -9,14 +10,18 @@ import RaiseCapaButton from "@/components/qaqc/RaiseCapaButton";
 import RecordsTable from "@/components/factoryops/RecordsTable";
 import EvidenceLink from "@/components/factoryops/EvidenceLink";
 import { createCapaDraft } from "@/lib/capaDraft";
-const TaskMatrix = lazy(() => import("@/pages/operations/TaskMatrix"));
+const TaskMatrix = lazyWithRetry(() => import("@/pages/operations/TaskMatrix"));
+const ReworkTab = lazyWithRetry(() => import("@/components/yieldloss/ReworkTab"));
+import YieldLossSettingsDialog from "@/components/yieldloss/YieldLossSettingsDialog";
+import { DEFAULT_SETTINGS as DEFAULT_YIELD_SETTINGS, canEditYieldSettings, loadYieldSettings } from "@/lib/yieldLoss";
+import { ACTUAL_PACKAGING_LINES } from "@/lib/shiftLogConstants";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SearchableSelect } from "@/components/ui/searchable-select";
-import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2, Upload } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pencil, Plus, Settings2, Trash2, Upload } from "lucide-react";
 import {
   DEFAULT_HACCP_DOCS,
   DEFAULT_IMPORTANT_DATES,
@@ -27,11 +32,11 @@ import {
 } from "@/lib/qaHaccpStore";
 
 const DATE_CATEGORIES = [
-  { key: "Audit or drill", dot: "bg-cyan-400", bar: "bg-cyan-400/85", label: "Audit or drill" },
-  { key: "Certification", dot: "bg-violet-400", bar: "bg-violet-400/85", label: "Certification" },
-  { key: "Document due", dot: "bg-amber-400", bar: "bg-amber-400/85", label: "Document due" },
-  { key: "Visit", dot: "bg-emerald-400", bar: "bg-emerald-400/85", label: "Visit" },
-  { key: "Training", dot: "bg-pink-400", bar: "bg-pink-400/85", label: "Training" },
+  { key: "Audit or drill", dot: "bg-[#51426e]", bar: "bg-[#51426e]", label: "Audit or drill" },
+  { key: "Certification", dot: "bg-[#c48044]", bar: "bg-[#c48044]", label: "Certification" },
+  { key: "Document due", dot: "bg-[#fab247]", bar: "bg-[#fab247]", label: "Document due" },
+  { key: "Visit", dot: "bg-[#8eba4e]", bar: "bg-[#8eba4e]", label: "Visit" },
+  { key: "Training", dot: "bg-[#ec532f]", bar: "bg-[#ec532f]", label: "Training" },
 ];
 
 const categoryMeta = (key) =>
@@ -41,10 +46,10 @@ const categoryMeta = (key) =>
 const DOC_STATUSES = ["In progress", "Due soon", "Overdue", "Done"];
 
 const STATUS_PILL = {
-  "In progress": "bg-sky-500/15 text-sky-300 border border-sky-500/30",
-  "Due soon": "bg-amber-500/15 text-amber-300 border border-amber-500/30",
-  Overdue: "bg-rose-500/15 text-rose-300 border border-rose-500/30",
-  Done: "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30",
+  "In progress": "bg-[#f9ca76]/35 text-[#8a5514] border border-[#fab247]/55",
+  "Due soon": "bg-[#f5b26e]/40 text-[#9a4d19] border border-[#c48044]/55",
+  Overdue: "bg-[#ec532f]/15 text-[#c93b1a] border border-[#ec532f]/45",
+  Done: "bg-[#8eba4e]/20 text-[#4a6b1e] border border-[#8eba4e]/50",
 };
 
 const EMPTY_SAMPLE = {
@@ -96,18 +101,17 @@ const formatWeekRange = (mondayDate) => {
   return `${fmtShortDate(toIsoLocal(mondayDate))} – ${fmtShortDate(toIsoLocal(sun))}`;
 };
 
-const VALID_TABS = ["certifications", "control", "holds", "tasks"];
+const VALID_TABS = ["certifications", "control", "holds", "rework", "tasks"];
 
-const HOLD_STATUSES = ["Open", "In Progress", "Overdue", "Released", "Completed", "Verified"];
+const HOLD_STATUSES = ["Open", "In Progress", "Released", "Completed", "Verified"];
 
 const HOLD_COLUMNS = [
   { key: "batch_number", label: "Batch #" },
   { key: "product_name", label: "Product" },
-  { key: "production_line", label: "Line" },
+  { key: "production_line", label: "Packaging Line" },
   { key: "hold_qty", label: "Hold Qty" },
   { key: "hold_reason", label: "Reason" },
   { key: "held_by", label: "Held By" },
-  { key: "due_date", label: "Due Date", render: (r) => fmtShortDate(r.due_date) },
   { key: "release_approval", label: "Release Approval" },
   {
     key: "evidence_file_name",
@@ -153,6 +157,8 @@ export default function QaHaccp() {
   const [weekMonday, setWeekMonday] = useState(() => getWeekStartMonday(new Date()));
   const [batches, setBatches] = useState([]);
   const [products, setProducts] = useState([]);
+  const [reworkSettings, setReworkSettings] = useState(DEFAULT_YIELD_SETTINGS);
+  const [reworkSettingsOpen, setReworkSettingsOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [modalSaving, setModalSaving] = useState(false);
   const weeklyDataRef = useRef(weeklyData);
@@ -187,6 +193,14 @@ export default function QaHaccp() {
 
   const fileInputRef = useRef(null);
 
+  const reloadReworkSettings = async () => {
+    try {
+      setReworkSettings(await loadYieldSettings());
+    } catch {
+      // Keep default settings if unavailable
+    }
+  };
+
   useEffect(() => {
     Promise.all([
       loadQaSection("docs", DEFAULT_HACCP_DOCS),
@@ -195,7 +209,8 @@ export default function QaHaccp() {
       loadQaSection("weekly_verification", DEFAULT_WEEKLY_VERIFICATION),
       base44.entities.BatchRecord.list("-production_date", 200).catch(() => []),
       productService.getActiveProducts().catch(() => []),
-    ]).then(([d, dt, smp, wk, br, prodRows]) => {
+      loadYieldSettings().catch(() => DEFAULT_YIELD_SETTINGS),
+    ]).then(([d, dt, smp, wk, br, prodRows, ySettings]) => {
       setDocs(Array.isArray(d) ? d : DEFAULT_HACCP_DOCS);
       setDates(Array.isArray(dt) ? dt : DEFAULT_IMPORTANT_DATES);
       setSamples(Array.isArray(smp) ? smp : DEFAULT_RETENTION_SAMPLES);
@@ -209,9 +224,22 @@ export default function QaHaccp() {
       );
       setBatches(Array.isArray(br) ? br.filter((b) => !b.deleted) : []);
       setProducts(Array.isArray(prodRows) ? prodRows.filter((p) => p.active !== false && p.status !== "Inactive" && !p.hidden) : []);
+      setReworkSettings(ySettings || DEFAULT_YIELD_SETTINGS);
       setLoading(false);
     });
   }, []);
+
+  const packagingLineOptions = useMemo(() => {
+    const map = new Map();
+    ACTUAL_PACKAGING_LINES.forEach((line) => map.set(line.toUpperCase(), line));
+    products.forEach((p) => {
+      const raw = String(p.line_type || "").trim();
+      if (!raw) return;
+      const key = raw.toUpperCase();
+      if (!map.has(key)) map.set(key, raw);
+    });
+    return Array.from(map.values()).sort((a, b) => a.localeCompare(b));
+  }, [products]);
 
   const productOptions = useMemo(
     () =>
@@ -230,17 +258,16 @@ export default function QaHaccp() {
       { key: "batch_number", label: "Batch #", required: true, placeholder: "e.g. DSJ291026A" },
       { key: "product_name", label: "Product", type: "select", options: productOptions, allowCustom: true, required: true },
       { key: "product_code", label: "Product Code", placeholder: "Optional SKU code" },
-      { key: "production_line", label: "Packaging Line", type: "line" },
+      { key: "production_line", label: "Packaging Line", type: "select", options: packagingLineOptions },
       { key: "hold_qty", label: "Hold Quantity (pcs)", type: "number", placeholder: "e.g. 240" },
       { key: "hold_reason", label: "Hold Reason", type: "textarea", required: true, placeholder: "Reason batch is placed on quarantine/hold" },
       { key: "held_by", label: "Held By", defaultValue: actingUserName(user) || "" },
       { key: "owner", label: "Owner", defaultValue: actingUserName(user) || "" },
-      { key: "due_date", label: "Due Date", type: "date" },
       { key: "release_approval", label: "Release Approval / Disposition", placeholder: "QA disposition or approver name" },
       { key: "notes", label: "Notes", type: "textarea" },
       { key: "evidence_file", label: "Evidence", type: "file" },
     ],
-    [productOptions, user]
+    [productOptions, packagingLineOptions, user]
   );
 
   const persistDocs = async (next) => {
@@ -614,17 +641,17 @@ export default function QaHaccp() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#0b1120] flex items-center justify-center">
-        <div className="w-8 h-8 border-4 border-slate-700 border-t-cyan-400 rounded-full animate-spin" />
+      <div className="min-h-screen bg-[#f7ecde] flex items-center justify-center">
+        <div className="w-8 h-8 border-4 border-[#efd5b6] border-t-[#51426e] rounded-full animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#0b1120] text-slate-100 p-4 md:p-6 space-y-4">
+    <div className="min-h-screen bg-[#f7ecde] text-[#3d3154] p-4 md:p-6 space-y-4">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold text-white">QA &amp; HACCP Safety</h2>
+        <h2 className="text-lg font-semibold text-[#51426e]">QA &amp; HACCP Safety</h2>
         <div className="flex flex-wrap items-center gap-2">
           {tab === "certifications" && canEditQa && (
             <>
@@ -639,14 +666,14 @@ export default function QaHaccp() {
                 variant="outline"
                 size="sm"
                 onClick={() => fileInputRef.current?.click()}
-                className="bg-[#111827] border-[#293548] text-slate-200 hover:bg-[#1e293b]"
+                className="bg-[#fffdf9] border-[#bfbcb4] text-[#51426e] hover:bg-[#efd5b6]"
               >
                 <Upload className="w-3.5 h-3.5 mr-1.5" /> Import spreadsheet
               </Button>
               <Button
                 size="sm"
                 onClick={() => openAddDate("")}
-                className="bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 hover:bg-cyan-500/30"
+                className="bg-[#51426e] hover:bg-[#3f3257] text-white"
               >
                 <Plus className="w-3.5 h-3.5 mr-1" /> Add important date
               </Button>
@@ -656,22 +683,32 @@ export default function QaHaccp() {
             <Button
               size="sm"
               onClick={openAddSample}
-              className="bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 hover:bg-cyan-500/30"
+              className="bg-[#51426e] hover:bg-[#3f3257] text-white"
             >
               <Plus className="w-3.5 h-3.5 mr-1" /> Add item
+            </Button>
+          )}
+          {tab === "rework" && canEditYieldSettings(user) && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setReworkSettingsOpen(true)}
+              className="bg-[#fffdf9] border-[#bfbcb4] text-[#51426e] hover:bg-[#efd5b6]"
+            >
+              <Settings2 className="w-3.5 h-3.5 mr-1.5" /> Rework Settings
             </Button>
           )}
           {canRaiseCapa && <RaiseCapaButton />}
         </div>
       </div>
 
-      {/* Three Tabs */}
-      <div className="flex flex-wrap items-center gap-6 border-b border-[#1e293b]">
+      {/* Tabs */}
+      <div className="flex flex-wrap items-center gap-6 border-b border-[#bfbcb4]">
         <button
           type="button"
           onClick={() => handleTabChange("certifications")}
           className={`pb-2.5 text-sm font-medium border-b-2 transition-colors ${
-            tab === "certifications" ? "border-cyan-400 text-cyan-300" : "border-transparent text-slate-400 hover:text-slate-200"
+            tab === "certifications" ? "border-[#51426e] text-[#51426e] font-semibold" : "border-transparent text-[#756256] hover:text-[#51426e]"
           }`}
         >
           QA / Certifications
@@ -680,7 +717,7 @@ export default function QaHaccp() {
           type="button"
           onClick={() => handleTabChange("control")}
           className={`pb-2.5 text-sm font-medium border-b-2 transition-colors ${
-            tab === "control" ? "border-cyan-400 text-cyan-300" : "border-transparent text-slate-400 hover:text-slate-200"
+            tab === "control" ? "border-[#51426e] text-[#51426e] font-semibold" : "border-transparent text-[#756256] hover:text-[#51426e]"
           }`}
         >
           Quality Control
@@ -689,19 +726,28 @@ export default function QaHaccp() {
           type="button"
           onClick={() => handleTabChange("holds")}
           className={`pb-2.5 text-sm font-medium border-b-2 transition-colors ${
-            tab === "holds" ? "border-cyan-400 text-cyan-300" : "border-transparent text-slate-400 hover:text-slate-200"
+            tab === "holds" ? "border-[#51426e] text-[#51426e] font-semibold" : "border-transparent text-[#756256] hover:text-[#51426e]"
           }`}
         >
           Product Holds
         </button>
         <button
           type="button"
-          onClick={() => handleTabChange("tasks")}
+          onClick={() => handleTabChange("rework")}
           className={`pb-2.5 text-sm font-medium border-b-2 transition-colors ${
-            tab === "tasks" ? "border-cyan-400 text-cyan-300" : "border-transparent text-slate-400 hover:text-slate-200"
+            tab === "rework" ? "border-[#51426e] text-[#51426e] font-semibold" : "border-transparent text-[#756256] hover:text-[#51426e]"
           }`}
         >
-          Supervisor Tasks
+          Rework Items
+        </button>
+        <button
+          type="button"
+          onClick={() => handleTabChange("tasks")}
+          className={`pb-2.5 text-sm font-medium border-b-2 transition-colors ${
+            tab === "tasks" ? "border-[#51426e] text-[#51426e] font-semibold" : "border-transparent text-[#756256] hover:text-[#51426e]"
+          }`}
+        >
+          Task
         </button>
       </div>
 
@@ -1357,7 +1403,6 @@ export default function QaHaccp() {
             fields={holdFields}
             statuses={HOLD_STATUSES}
             guard={holdGuard}
-            markOverdue={(r, today) => Boolean(r.due_date && String(r.due_date).slice(0, 10) < today)}
             onAfterChange={async (record) => {
               if (record && !["Released", "Completed", "Verified"].includes(record.status)) {
                 await createCapaDraft(user, {
@@ -1377,12 +1422,28 @@ export default function QaHaccp() {
         </div>
       )}
 
-      {/* TAB 4: Supervisor Tasks */}
+      {/* TAB 4: Rework Items */}
+      {tab === "rework" && (
+        <div className="rounded-xl bg-[#F6F8FC] text-[#0F294A] p-4">
+          <Suspense fallback={<div className="p-8 text-center text-sm text-slate-400">Loading rework items...</div>}>
+            <ReworkTab settings={reworkSettings} />
+          </Suspense>
+        </div>
+      )}
+
+      {/* TAB 5: Task */}
       {tab === "tasks" && (
         <Suspense fallback={<div className="p-8 text-center text-sm text-slate-400">Loading tasks...</div>}>
           <TaskMatrix embedded />
         </Suspense>
       )}
+
+      <YieldLossSettingsDialog
+        open={reworkSettingsOpen}
+        onClose={() => setReworkSettingsOpen(false)}
+        settings={reworkSettings}
+        onSaved={reloadReworkSettings}
+      />
 
       {/* Modal: Add / Edit Important Date */}
       <Dialog open={dateModalOpen} onOpenChange={setDateModalOpen}>

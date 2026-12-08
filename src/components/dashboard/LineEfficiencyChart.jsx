@@ -7,7 +7,7 @@ export default function LineEfficiencyChart({ data }) {
   const met = data.filter((d) => d.actual >= EFFICIENCY_TARGET).length;
 
   return (
-    <div className="bg-slate-50 rounded-xl border border-slate-200 p-5 flex flex-col">
+    <div className="bg-white rounded-xl border border-slate-200 p-5 flex flex-col shadow-sm">
       <div className="flex items-center justify-between mb-1">
         <h3 className="font-semibold text-[#0F294A]">Line Efficiency Rate</h3>
         <span className="text-xs text-slate-500">Target {EFFICIENCY_TARGET}%</span>
@@ -21,16 +21,16 @@ export default function LineEfficiencyChart({ data }) {
             <BarChart data={data} barGap={4} margin={{ top: 10, right: 8, left: -16, bottom: 0 }}>
               <defs>
                 <linearGradient id="effGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#38bdf8" />
-                  <stop offset="100%" stopColor="#0d9488" />
+                  <stop offset="0%" stopColor="#8eba4e" />
+                  <stop offset="100%" stopColor="#51426e" />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e8f0e2" />
-              <XAxis dataKey="line" tick={{ fontSize: 11, fill: "#64748b" }} axisLine={false} tickLine={false} />
-              <YAxis domain={[0, (max) => Math.max(100, Math.ceil((max || 0) / 10) * 10)]} unit="%" tick={{ fontSize: 11, fill: "#64748b" }} axisLine={false} tickLine={false} />
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#efd5b6" />
+              <XAxis dataKey="line" tick={{ fontSize: 11, fill: "#756256" }} axisLine={false} tickLine={false} />
+              <YAxis domain={[0, (max) => Math.max(100, Math.ceil((max || 0) / 10) * 10)]} unit="%" tick={{ fontSize: 11, fill: "#756256" }} axisLine={false} tickLine={false} />
               <Tooltip formatter={(v) => `${v}%`} />
-              <ReferenceLine y={EFFICIENCY_TARGET} stroke="#dc2626" strokeDasharray="4 4" />
-              <Bar dataKey="target" name="Target" fill="#cbd5e1" radius={[4, 4, 0, 0]} />
+              <ReferenceLine y={EFFICIENCY_TARGET} stroke="#ec532f" strokeDasharray="4 4" />
+              <Bar dataKey="target" name="Target" fill="#bfbcb4" radius={[4, 4, 0, 0]} />
               <Bar dataKey="actual" name="Actual" fill="url(#effGradient)" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>

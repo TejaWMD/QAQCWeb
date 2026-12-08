@@ -31,7 +31,7 @@ const productionItems = [
   { key: "create_batch", label: "Label Generator", icon: Tag },
   { key: "batch_scan", label: "Barcode Lookup", icon: QrCode },
   { key: "production_line_logs", label: "Daily Packaging Data", icon: LayoutDashboard },
-  { key: "yield_loss", label: "Rework Items Data", icon: Scale },
+  { key: "yield_loss", label: "Residual Product Loss", icon: Scale },
 ];
 
 const warehouseItems = [
@@ -81,19 +81,29 @@ export default function FactorySidebar({
 
   const isCollapsed = collapsed && !mobileOpen;
 
+  const sectionColors = {
+    Modules: "text-[#f9ca76]",
+    Planning: "text-[#b6df78]",
+    Production: "text-[#f5b26e]",
+    Warehouse: "text-[#e4cf78]",
+    System: "text-[#efd5b6]",
+  };
+
   const renderSection = (title, items) => {
     const visible = items.filter((item) => (item.adminOnly ? isEffectiveAdmin(user) : canAccess(user, item.key)));
     if (visible.length === 0) return null;
+    const iconAccent = sectionColors[title] || "text-[#f9ca76]";
     return (
-      <div className={isCollapsed ? "px-2" : "px-3"}>
+      <div className={isCollapsed ? "px-2" : "px-3.5"}>
         {!isCollapsed ? (
-          <p className="px-3 pt-4 pb-1.5 text-[10px] font-bold tracking-widest text-[#8b9bb4] uppercase">
+          <p className="px-3 pt-4 pb-2 text-[11px] font-extrabold tracking-widest text-[#f9ca76] uppercase flex items-center gap-2">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#fab247] inline-block" />
             {title}
           </p>
         ) : (
-          <div className="my-2.5 mx-2 border-t border-[#1e2740]" />
+          <div className="my-2.5 mx-2 border-t border-white/15" />
         )}
-        <nav className="space-y-1">
+        <nav className="space-y-1.5">
           {visible.map((item) => {
             const path = pathOf(item.key);
             const active = location.pathname === path;
@@ -104,19 +114,23 @@ export default function FactorySidebar({
                 onClick={onClose}
                 title={isCollapsed ? item.label : undefined}
                 aria-label={item.label}
-                className={`relative flex items-center ${isCollapsed ? "w-10 h-10 mx-auto justify-center p-0 rounded-xl" : "gap-2.5 px-3 py-2 rounded-full"} text-sm transition-all duration-150 ${
+                className={`relative flex items-center ${isCollapsed ? "w-11 h-11 mx-auto justify-center p-0 rounded-2xl" : "gap-3 px-3.5 py-2.5 rounded-2xl"} text-[15px] transition-all duration-200 ${
                   active
-                    ? "bg-[#2563eb]/20 text-[#60a5fa] font-semibold shadow-sm ring-1 ring-[#3b82f6]/30"
-                    : "text-[#cbd5e1] hover:text-white hover:bg-white/5"
+                    ? "bg-[#fab247] text-[#33274a] font-extrabold shadow-md ring-2 ring-[#f9ca76]/80 translate-x-0.5"
+                    : "text-[#fff5e6] hover:text-white hover:bg-white/14 hover:translate-x-0.5 font-semibold"
                 }`}
               >
-                <item.icon className={`${isCollapsed ? "w-[18px] h-[18px]" : "w-4 h-4"} shrink-0`} />
+                <span className={`inline-flex items-center justify-center shrink-0 ${
+                  active ? "text-[#41335c]" : iconAccent
+                }`}>
+                  <item.icon className={`${isCollapsed ? "w-5 h-5" : "w-[18px] h-[18px]"}`} />
+                </span>
                 {!isCollapsed && <span className="truncate">{item.label}</span>}
                 {item.badge === "capa" && capaOpen > 0 && (
                   isCollapsed ? (
-                    <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#ff4d4d] ring-2 ring-[#0e131d]" />
+                    <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-[#ec532f] ring-2 ring-[#51426e]" />
                   ) : (
-                    <span className="ml-auto text-[10px] font-bold text-white bg-[#ff4d4d] rounded-full px-2 py-0.5 min-w-[20px] text-center">
+                    <span className="ml-auto text-xs font-extrabold text-white bg-[#ec532f] rounded-full px-2.5 py-0.5 min-w-[24px] text-center shadow-sm">
                       {capaOpen}
                     </span>
                   )
@@ -131,7 +145,7 @@ export default function FactorySidebar({
 
   const sidebarContent = (
     <div className="flex flex-col h-full">
-      <div className={`flex items-center border-b border-[#1e2740] shrink-0 ${isCollapsed ? "flex-col justify-center gap-2 py-3 px-2" : "h-16 justify-between px-4"}`}>
+      <div className={`flex items-center border-b border-white/15 shrink-0 ${isCollapsed ? "flex-col justify-center gap-2 py-3 px-2" : "h-16 justify-between px-4"}`}>
         <button
           type="button"
           onClick={() => logout(true)}
@@ -143,7 +157,10 @@ export default function FactorySidebar({
             <img src={logoSrc} alt="WMD Logo" className="w-full h-full object-contain rounded-lg" />
           </div>
           {!isCollapsed && (
-            <span className="font-bold text-base tracking-tight text-white truncate">WMG QAQC</span>
+            <div className="min-w-0">
+              <span className="font-extrabold text-lg tracking-tight text-white block truncate leading-tight">WMG QAQC</span>
+              <span className="text-[11px] font-semibold text-[#f9ca76]/90 block truncate">Factory Workspace</span>
+            </div>
           )}
         </button>
         <button
@@ -153,8 +170,8 @@ export default function FactorySidebar({
           title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
           className={`hidden lg:flex items-center justify-center shrink-0 transition-colors ${
             isCollapsed
-              ? "w-10 h-10 rounded-xl bg-[#131926] border border-[#1e2740] text-[#cbd5e1] hover:text-white hover:bg-[#1e2740]"
-              : "w-7 h-7 rounded-full text-[#94a3b8] hover:text-white hover:bg-white/10"
+              ? "w-10 h-10 rounded-xl bg-white/10 border border-white/20 text-[#efd5b6] hover:text-white hover:bg-white/20"
+              : "w-7 h-7 rounded-full text-[#efd5b6] hover:text-white hover:bg-white/15"
           }`}
         >
           {isCollapsed ? <PanelLeftOpen className="w-[18px] h-[18px]" /> : <PanelLeftClose className="w-4 h-4" />}
@@ -163,7 +180,7 @@ export default function FactorySidebar({
           type="button"
           onClick={onClose}
           aria-label="Close navigation menu"
-          className="lg:hidden w-8 h-8 rounded-full flex items-center justify-center text-[#cbd5e1] hover:text-white hover:bg-white/10 shrink-0"
+          className="lg:hidden w-8 h-8 rounded-full flex items-center justify-center text-[#efd5b6] hover:text-white hover:bg-white/15 shrink-0"
         >
           <X className="w-4 h-4" />
         </button>
@@ -178,11 +195,11 @@ export default function FactorySidebar({
       </div>
 
       {user && (
-        <div className={`mt-auto border-t border-[#1e2740] bg-[#0a0e17]/70 ${isCollapsed ? "p-2.5 flex flex-col items-center gap-2" : "px-4 py-3.5"}`}>
+        <div className={`mt-auto border-t border-white/15 bg-[#413459] ${isCollapsed ? "p-2.5 flex flex-col items-center gap-2" : "px-4 py-3.5"}`}>
           <div className={`flex items-center ${isCollapsed ? "flex-col gap-2" : "gap-2.5 min-w-0"}`}>
             <div
               title={isCollapsed ? (user.name || user.full_name || user.email || "User") : undefined}
-              className="w-9 h-9 rounded-full bg-[#00e5ff]/15 text-[#00e5ff] ring-1 ring-[#00e5ff]/30 text-xs font-bold flex items-center justify-center shrink-0"
+              className="w-9 h-9 rounded-full bg-[#fab247]/25 text-[#f9ca76] ring-1 ring-[#f9ca76]/50 text-xs font-bold flex items-center justify-center shrink-0"
             >
               {user.avatar_initials || "U"}
             </div>
@@ -191,7 +208,7 @@ export default function FactorySidebar({
                 <p className="text-xs font-semibold text-white truncate">
                   {user.name || user.full_name || user.email || "User"}
                 </p>
-                <p className="text-[11px] text-[#94a3b8] truncate">
+                <p className="text-[11px] text-[#efd5b6]/80 truncate">
                   {user.role_label || user.role}
                 </p>
               </div>
@@ -213,8 +230,9 @@ export default function FactorySidebar({
         />
       )}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-72 bg-[#0e131d] border-r border-[#1e2740] transition-all duration-200 ease-out lg:sticky lg:top-0 lg:z-auto ${
-          isCollapsed ? "lg:w-20" : "lg:w-64"
+        data-wmg-sidebar="true"
+        className={`fixed inset-y-0 left-0 z-50 w-72 bg-gradient-to-b from-[#5d4c80] via-[#51426e] to-[#42345c] border-r border-[#3f3257]/60 shadow-xl transition-all duration-200 ease-out lg:sticky lg:top-0 lg:z-auto ${
+          isCollapsed ? "lg:w-20" : "lg:w-72"
         } lg:h-screen lg:translate-x-0 shrink-0 ${
           mobileOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"
         }`}

@@ -5,51 +5,51 @@ import { AlertTriangle, FolderOpen } from "lucide-react";
 import { fmtDay } from "@/lib/labels";
 
 const STATUS_STYLES = {
-  "Overdue": "bg-[#ff4d4d]/15 text-[#ff4d4d]",
-  "Pending Verification": "bg-[#ff9f43]/15 text-[#ff9f43]",
-  "Open": "bg-[#00e5ff]/15 text-[#00e5ff]",
-  "Verified": "bg-[#00ff9d]/15 text-[#00ff9d]",
+  "Overdue": "bg-[#ec532f]/15 text-[#c93b1a] border border-[#ec532f]/40",
+  "Pending Verification": "bg-[#f9ca76]/45 text-[#965214] border border-[#fab247]/60",
+  "Open": "bg-[#51426e]/12 text-[#51426e] border border-[#51426e]/25",
+  "Verified": "bg-[#8eba4e]/22 text-[#466b18] border border-[#8eba4e]/50",
 };
 
 export default function CriticalAttentionTable({ items, onOpen }) {
   return (
-    <div className="bg-[#131926] rounded-2xl border border-[#1e2740] overflow-hidden shadow-sm">
-      <div className="px-4 py-3.5 border-b border-[#1e2740] flex items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-white text-sm font-semibold">
-          <span className="w-7 h-7 rounded-xl bg-[#ff4d4d]/15 flex items-center justify-center shrink-0">
-            <AlertTriangle className="w-4 h-4 text-[#ff4d4d]" />
+    <div className="bg-white rounded-3xl border-2 border-[#efd5b6] overflow-hidden shadow-sm">
+      <div className="px-5 py-4 border-b border-[#efd5b6] bg-[#fdf7ef] flex items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2.5 text-[#51426e] text-base font-extrabold">
+          <span className="w-8 h-8 rounded-2xl bg-[#ec532f]/15 flex items-center justify-center shrink-0">
+            <AlertTriangle className="w-4 h-4 text-[#ec532f]" />
           </span>
           Attention Required
         </h3>
-        <span className="text-xs text-[#ff4d4d] bg-[#ff4d4d]/15 rounded-full px-3 py-1 font-semibold">
+        <span className="text-xs text-white bg-[#ec532f] rounded-full px-3 py-1 font-extrabold shadow-sm">
           {items.length}
         </span>
       </div>
 
       {/* Mobile card list */}
-      <div className="md:hidden divide-y divide-[#1e2740]">
+      <div className="md:hidden divide-y divide-[#efd5b6]">
         {items.length === 0 && (
-          <p className="text-center text-[#94a3b8] text-sm py-8 px-4">
+          <p className="text-center text-[#6e5c52] text-sm py-9 px-4 font-medium">
             All clear for this filter.
           </p>
         )}
         {items.map((item, i) => (
           <div key={i} className="p-4 space-y-2.5">
             <div className="flex items-start justify-between gap-2">
-              <p className="text-white text-sm font-medium leading-snug">{item.item}</p>
-              <span className={`text-[11px] font-semibold rounded-full px-2.5 py-0.5 shrink-0 ${STATUS_STYLES[item.status] || STATUS_STYLES["Open"]}`}>
+              <p className="text-[#51426e] text-sm font-bold leading-snug">{item.item}</p>
+              <span className={`text-xs font-bold rounded-full px-3 py-0.5 shrink-0 ${STATUS_STYLES[item.status] || STATUS_STYLES["Open"]}`}>
                 {item.status}
               </span>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#94a3b8]">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6e5c52]">
               <span>{item.module} · {item.owner || "—"} · {item.due ? fmtDay(item.due) : "—"}</span>
               <Button
                 size="sm"
                 variant="outline"
                 onClick={() => onOpen(item)}
-                className="h-7 rounded-full bg-transparent border-[#00e5ff]/40 text-[#00e5ff] hover:bg-[#00e5ff]/10 hover:text-[#00e5ff] text-xs"
+                className="h-8 rounded-full bg-[#fdf7ef] border-[#fab247] text-[#51426e] hover:bg-[#f9ca76]/50 text-xs font-bold px-3.5"
               >
-                <FolderOpen className="w-3.5 h-3.5 mr-1" /> Open
+                <FolderOpen className="w-3.5 h-3.5 mr-1.5" /> Open
               </Button>
             </div>
           </div>
@@ -60,31 +60,31 @@ export default function CriticalAttentionTable({ items, onOpen }) {
       <div className="hidden md:block overflow-x-auto">
         <Table>
           <TableHeader>
-            <TableRow className="border-[#1e2740] hover:bg-transparent">
-              <TableHead className="text-[#94a3b8]">Item</TableHead>
-              <TableHead className="text-[#94a3b8]">Module</TableHead>
-              <TableHead className="text-[#94a3b8]">Owner</TableHead>
-              <TableHead className="text-[#94a3b8]">Due Date</TableHead>
-              <TableHead className="text-[#94a3b8]">Status</TableHead>
-              <TableHead className="text-[#94a3b8] w-[90px]"></TableHead>
+            <TableRow className="border-[#efd5b6] hover:bg-transparent">
+              <TableHead className="text-[#51426e] font-bold">Item</TableHead>
+              <TableHead className="text-[#51426e] font-bold">Module</TableHead>
+              <TableHead className="text-[#51426e] font-bold">Owner</TableHead>
+              <TableHead className="text-[#51426e] font-bold">Due Date</TableHead>
+              <TableHead className="text-[#51426e] font-bold">Status</TableHead>
+              <TableHead className="text-[#51426e] w-[105px]"></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {items.length === 0 && (
-              <TableRow className="border-[#1e2740]">
-                <TableCell colSpan={6} className="text-center text-[#94a3b8] py-8">
+              <TableRow className="border-[#efd5b6]">
+                <TableCell colSpan={6} className="text-center text-[#6e5c52] py-9 font-medium">
                   All clear for this filter.
                 </TableCell>
               </TableRow>
             )}
             {items.map((item, i) => (
-              <TableRow key={i} className="border-[#1e2740] hover:bg-white/[0.02]">
-                <TableCell className="text-white text-sm font-medium">{item.item}</TableCell>
-                <TableCell className="text-[#cbd5e1] text-sm">{item.module}</TableCell>
-                <TableCell className="text-[#cbd5e1] text-sm">{item.owner || "—"}</TableCell>
-                <TableCell className="text-[#cbd5e1] text-sm">{item.due ? fmtDay(item.due) : "—"}</TableCell>
+              <TableRow key={i} className="border-[#efd5b6] hover:bg-[#f9ca76]/20">
+                <TableCell className="text-[#51426e] text-sm font-bold">{item.item}</TableCell>
+                <TableCell className="text-[#3a2e52] text-sm">{item.module}</TableCell>
+                <TableCell className="text-[#3a2e52] text-sm">{item.owner || "—"}</TableCell>
+                <TableCell className="text-[#3a2e52] text-sm">{item.due ? fmtDay(item.due) : "—"}</TableCell>
                 <TableCell>
-                  <span className={`text-[11px] font-semibold rounded-full px-2.5 py-1 ${STATUS_STYLES[item.status] || STATUS_STYLES["Open"]}`}>
+                  <span className={`text-xs font-bold rounded-full px-3 py-1 ${STATUS_STYLES[item.status] || STATUS_STYLES["Open"]}`}>
                     {item.status}
                   </span>
                 </TableCell>
@@ -93,9 +93,9 @@ export default function CriticalAttentionTable({ items, onOpen }) {
                     size="sm"
                     variant="outline"
                     onClick={() => onOpen(item)}
-                    className="rounded-full bg-transparent border-[#00e5ff]/40 text-[#00e5ff] hover:bg-[#00e5ff]/10 hover:text-[#00e5ff]"
+                    className="rounded-full bg-[#fdf7ef] border-[#fab247] text-[#51426e] hover:bg-[#f9ca76]/50 font-bold px-3.5"
                   >
-                    <FolderOpen className="w-3.5 h-3.5 mr-1" /> Open
+                    <FolderOpen className="w-3.5 h-3.5 mr-1.5" /> Open
                   </Button>
                 </TableCell>
               </TableRow>

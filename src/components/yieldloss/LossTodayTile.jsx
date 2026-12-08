@@ -41,23 +41,23 @@ export default function LossTodayTile() {
   return (
     <Link
       to="/yield-loss"
-      className="block rounded-2xl border border-[#1e2740] bg-[#131926] px-4 py-3.5 hover:border-[#00e5ff]/60 transition-all duration-200 hover:-translate-y-0.5 shadow-sm"
+      className="block rounded-3xl border-2 border-[#efd5b6] bg-white px-5 py-4 hover:border-[#fab247] transition-all duration-200 hover:-translate-y-1 shadow-sm hover:shadow-lg"
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-medium text-[#cbd5e1]">Residual Loss &amp; Rework Today</p>
-        <div className="w-7 h-7 rounded-xl bg-[#ff9f43]/15 flex items-center justify-center">
-          <TrendingDown className="w-4 h-4 text-[#ff9f43]" />
+        <p className="text-sm font-bold text-[#6e5c52]">Residual Loss &amp; Rework Today</p>
+        <div className="w-9 h-9 rounded-2xl bg-[#f5b26e]/35 flex items-center justify-center">
+          <TrendingDown className="w-5 h-5 text-[#c48044]" />
         </div>
       </div>
-      <p className="text-xl font-bold text-white leading-tight mt-1">
+      <p className="text-2xl sm:text-3xl font-extrabold text-[#51426e] leading-tight mt-1">
         {state.loading ? "…" : `${state.residualCtns.toLocaleString("en-US")} ctn`}
       </p>
-      <div className="flex items-center justify-between gap-2 mt-1.5">
-        <p className="text-xs text-[#94a3b8]">
+      <div className="flex flex-wrap items-center justify-between gap-2 mt-2">
+        <p className="text-xs font-medium text-[#6e5c52]">
           {state.loading ? "" : `${state.residualCtns} ctn residual loss · ${state.reworkKg} kg rework`}
         </p>
-        <span className="inline-flex items-center gap-1 text-xs text-[#00e5ff] font-medium shrink-0">
-          Rework Items Data <ArrowRight className="w-3.5 h-3.5" />
+        <span className="inline-flex items-center gap-1.5 text-xs text-[#51426e] bg-[#f6e7d3] px-3 py-1 rounded-full font-bold shrink-0">
+          Residual Product Loss <ArrowRight className="w-3.5 h-3.5" />
         </span>
       </div>
     </Link>

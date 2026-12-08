@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
 import { Toaster } from "@/components/ui/toaster"
 import { Toaster as SonnerToaster } from "@/components/ui/sonner"
 import { QueryClientProvider } from '@tanstack/react-query'
@@ -8,48 +8,49 @@ import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import ScrollToTop from './components/ScrollToTop';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { lazyWithRetry } from './lib/lazyWithRetry';
 
 // Operations
-const Home = lazy(() => import('./pages/operations/Home'));
-const AttentionDashboard = lazy(() => import('./pages/operations/AttentionDashboard'));
-const RequestsStoppages = lazy(() => import('./pages/operations/RequestsStoppages'));
-const OvertimeRecord = lazy(() => import('./pages/operations/OvertimeRecord'));
-const OperationLogs = lazy(() => import('./pages/operations/OperationLogs'));
-const WastageLogs = lazy(() => import('./pages/operations/WastageLogs'));
-const BaselineCapacity = lazy(() => import('./pages/operations/BaselineCapacity'));
-const ShiftLogDraft = lazy(() => import('./pages/operations/ShiftLogDraft'));
-const ProductionLineLogs = lazy(() => import('./pages/operations/ProductionLineLogs'));
+const Home = lazyWithRetry(() => import('./pages/operations/Home'));
+const AttentionDashboard = lazyWithRetry(() => import('./pages/operations/AttentionDashboard'));
+const RequestsStoppages = lazyWithRetry(() => import('./pages/operations/RequestsStoppages'));
+const OvertimeRecord = lazyWithRetry(() => import('./pages/operations/OvertimeRecord'));
+const OperationLogs = lazyWithRetry(() => import('./pages/operations/OperationLogs'));
+const WastageLogs = lazyWithRetry(() => import('./pages/operations/WastageLogs'));
+const BaselineCapacity = lazyWithRetry(() => import('./pages/operations/BaselineCapacity'));
+const ShiftLogDraft = lazyWithRetry(() => import('./pages/operations/ShiftLogDraft'));
+const ProductionLineLogs = lazyWithRetry(() => import('./pages/operations/ProductionLineLogs'));
 
 // Planning
-const ProductionOrders = lazy(() => import('./pages/planning/ProductionOrders'));
-const ProductionSchedule = lazy(() => import('./pages/planning/ProductionSchedule'));
+const ProductionOrders = lazyWithRetry(() => import('./pages/planning/ProductionOrders'));
+const ProductionSchedule = lazyWithRetry(() => import('./pages/planning/ProductionSchedule'));
 
 // Batches, Labels & Traceability
-const CreateBatch = lazy(() => import('./pages/batches/CreateBatch'));
-const BarcodeLookup = lazy(() => import('./pages/batches/BarcodeLookup'));
-const Traceability = lazy(() => import('./pages/batches/Traceability'));
+const CreateBatch = lazyWithRetry(() => import('./pages/batches/CreateBatch'));
+const BarcodeLookup = lazyWithRetry(() => import('./pages/batches/BarcodeLookup'));
+const Traceability = lazyWithRetry(() => import('./pages/batches/Traceability'));
 
 // QA / QC & Loss Control
-const QaHaccp = lazy(() => import('./pages/qaqc/QaHaccp'));
-const ProductPositiveRelease = lazy(() => import('./pages/qaqc/ProductPositiveRelease'));
-const QueryViewer = lazy(() => import('./pages/qaqc/QueryViewer'));
-const CapaTracker = lazy(() => import('./pages/qaqc/CapaTracker'));
-const YieldLoss = lazy(() => import('./pages/qaqc/YieldLoss'));
+const QaHaccp = lazyWithRetry(() => import('./pages/qaqc/QaHaccp'));
+const ProductPositiveRelease = lazyWithRetry(() => import('./pages/qaqc/ProductPositiveRelease'));
+const QueryViewer = lazyWithRetry(() => import('./pages/qaqc/QueryViewer'));
+const CapaTracker = lazyWithRetry(() => import('./pages/qaqc/CapaTracker'));
+const YieldLoss = lazyWithRetry(() => import('./pages/qaqc/YieldLoss'));
 
 // Finished Goods WMS
-const WmsWarehouse = lazy(() => import('./pages/wms/WmsWarehouse'));
+const WmsWarehouse = lazyWithRetry(() => import('./pages/wms/WmsWarehouse'));
 
 // E-commerce Fulfillment
-const EcommerceHub = lazy(() => import('./pages/ecommerce/EcommerceHub'));
+const EcommerceHub = lazyWithRetry(() => import('./pages/ecommerce/EcommerceHub'));
 
 // Master Data & Entry
-const ProductMaster = lazy(() => import('./pages/masters/ProductMaster'));
+const ProductMaster = lazyWithRetry(() => import('./pages/masters/ProductMaster'));
 
 // System Admin & Governance
-const UserManagement = lazy(() => import('./pages/admin/UserManagement'));
-const DataImport = lazy(() => import('./pages/admin/DataImport'));
-const AuditTrailLog = lazy(() => import('./pages/admin/AuditTrailLog'));
-const RecentlyDeletedOrders = lazy(() => import('./pages/admin/RecentlyDeletedOrders'));
+const UserManagement = lazyWithRetry(() => import('./pages/admin/UserManagement'));
+const DataImport = lazyWithRetry(() => import('./pages/admin/DataImport'));
+const AuditTrailLog = lazyWithRetry(() => import('./pages/admin/AuditTrailLog'));
+const RecentlyDeletedOrders = lazyWithRetry(() => import('./pages/admin/RecentlyDeletedOrders'));
 
 import Layout from './components/Layout';
 import ModuleGuard from './components/ModuleGuard';
@@ -63,8 +64,9 @@ const TaskMatrixRedirect = () => {
 };
 
 const PageFallback = () => (
-  <div className="flex items-center justify-center min-h-[60vh]">
-    <div className="w-8 h-8 border-4 border-slate-200 border-t-slate-800 rounded-full animate-spin" />
+  <div className="flex flex-col items-center justify-center min-h-[60vh] gap-3">
+    <div className="w-10 h-10 border-4 border-[#efd5b6] border-t-[#51426e] rounded-full animate-spin" />
+    <span className="text-sm font-medium text-[#756256]">Loading page…</span>
   </div>
 );
 
@@ -74,8 +76,8 @@ const AuthenticatedApp = () => {
   // Show loading spinner while checking app public settings or auth
   if (isLoadingPublicSettings || isLoadingAuth) {
     return (
-      <div className="fixed inset-0 flex items-center justify-center bg-[#0a0e17]">
-        <div className="w-8 h-8 border-4 border-slate-700 border-t-cyan-400 rounded-full animate-spin"></div>
+      <div className="fixed inset-0 flex items-center justify-center bg-[#f7ecde]">
+        <div className="w-8 h-8 border-4 border-[#efd5b6] border-t-[#51426e] rounded-full animate-spin"></div>
       </div>
     );
   }

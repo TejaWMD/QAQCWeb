@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useMemo, useState } from "react";
 import {
   BarChart,
   Bar,
@@ -10,8 +10,14 @@ import {
   Cell,
   LabelList,
 } from "recharts";
+import { Maximize2, Minimize2 } from "lucide-react";
 
 const fmt2 = (v) => (Number.isFinite(Number(v)) ? Number(v).toFixed(2) : "0.00");
+
+function truncateLabel(name, max = 34) {
+  const s = String(name || "").trim();
+  return s.length > max ? `${s.slice(0, max - 1)}…` : s;
+}
 
 function CustomTooltip({ active, payload }) {
   if (!active || !payload?.length) return null;
@@ -22,21 +28,21 @@ function CustomTooltip({ active, payload }) {
   const met = d.actual >= d.theoretical;
 
   return (
-    <div className="bg-white border border-slate-200 rounded-lg shadow-md px-3 py-2.5 text-xs space-y-1 max-w-[280px]">
-      <p className="font-semibold text-[#0F294A] leading-snug">{d.product}</p>
+    <div className="bg-[#fffdf9] border border-[#bfbcb4] rounded-lg shadow-md px-3 py-2 text-xs space-y-1 max-w-[280px]">
+      <p className="font-semibold text-[#51426e] leading-snug">{d.product}</p>
       <div className="flex items-center justify-between gap-4 pt-0.5">
-        <span className="text-slate-500">Theoretical UPM:</span>
-        <span className="font-semibold text-slate-700 font-mono">{fmt2(d.theoretical)}</span>
+        <span className="text-[#756256]">Theoretical UPM:</span>
+        <span className="font-semibold text-[#51426e] font-mono">{fmt2(d.theoretical)}</span>
       </div>
       <div className="flex items-center justify-between gap-4">
-        <span className="text-slate-500">Actual UPM (avg, {d.runs} run{d.runs === 1 ? "" : "s"}):</span>
-        <span className={`font-semibold font-mono ${met ? "text-emerald-600" : "text-red-600"}`}>
+        <span className="text-[#756256]">Actual UPM (avg, {d.runs} run{d.runs === 1 ? "" : "s"}):</span>
+        <span className={`font-semibold font-mono ${met ? "text-[#587c24]" : "text-[#ec532f]"}`}>
           {fmt2(d.actual)}
         </span>
       </div>
-      <div className="flex items-center justify-between gap-4 border-t border-slate-100 pt-1">
-        <span className="text-slate-500">Variance:</span>
-        <span className={`font-semibold font-mono ${met ? "text-emerald-600" : "text-red-600"}`}>
+      <div className="flex items-center justify-between gap-4 border-t border-[#efd5b6] pt-1">
+        <span className="text-[#756256]">Variance:</span>
+        <span className={`font-semibold font-mono ${met ? "text-[#587c24]" : "text-[#ec532f]"}`}>
           {diff >= 0 ? "+" : ""}{fmt2(diff)} ({pct.toFixed(1)}%)
         </span>
       </div>
@@ -45,103 +51,148 @@ function CustomTooltip({ active, payload }) {
 }
 
 export default function TheoreticalVsActualUpmChart({ data = [] }) {
-  const metCount = data.filter((d) => d.actual >= d.theoretical).length;
+  const [filter, setFilter] = useState("all");
+  const [expanded, setExpanded] = useState(false);
+
+  const metCount = useMemo(() => data.filter((d) => d.actual >= d.theoretical).length, [data]);
   const belowCount = data.length - metCount;
-  const maxVal = data.reduce((m, d) => Math.max(m, d.theoretical || 0, d.actual || 0), 0);
+
+  const visibleData = useMemo(() => {
+    if (filter === "below") return data.filter((d) => d.actual < d.theoretical);
+    if (filter === "met") return data.filter((d) => d.actual >= d.theoretical);
+    return data;
+  }, [data, filter]);
+
+  const maxVal = visibleData.reduce((m, d) => Math.max(m, d.theoretical || 0, d.actual || 0), 0);
   const xDomainMax = Math.max(10, Math.ceil((maxVal * 1.18) / 5) * 5);
-  const chartHeight = Math.max(240, data.length * 46 + 24);
+  const chartHeight = Math.max(180, visibleData.length * 26 + 20);
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-      <div className="flex flex-wrap items-start justify-between gap-3 mb-1">
-        <div>
-          <h3 className="text-sm font-bold tracking-wide text-[#0F294A] uppercase">
+    <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div className="min-w-0">
+          <h3 className="text-xs sm:text-sm font-bold tracking-wide text-[#51426e] uppercase">
             Theoretical vs Actual UPM by Product / SKU
           </h3>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Units per Minute (UPM). Actual is the average of each product&apos;s runs; red bars fall below the threshold, green bars run above theoretical.
+          <p className="text-[11px] text-[#756256] mt-0.5">
+            Units/min (UPM) avg per product vs Baseline Capacity threshold.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-3 h-2.5 rounded-sm bg-[#94a3b8] inline-block" />
-            Theoretical
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-3 h-2.5 rounded-sm bg-[#dc2626] inline-block" />
-            Below ({belowCount})
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-3 h-2.5 rounded-sm bg-[#16a34a] inline-block" />
-            Met / Above ({metCount})
-          </span>
+
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <div className="inline-flex items-center rounded-full bg-[#efd5b6]/50 border border-[#bfbcb4]/70 p-0.5 text-[11px]">
+            <button
+              type="button"
+              onClick={() => setFilter("all")}
+              className={`px-2.5 py-0.5 rounded-full transition-colors ${
+                filter === "all" ? "bg-[#51426e] text-white font-semibold" : "text-[#51426e] hover:bg-[#efd5b6]"
+              }`}
+            >
+              All ({data.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setFilter("below")}
+              className={`px-2.5 py-0.5 rounded-full transition-colors inline-flex items-center gap-1 ${
+                filter === "below" ? "bg-[#ec532f] text-white font-semibold" : "text-[#b93617] hover:bg-[#ec532f]/10"
+              }`}
+            >
+              <span className={`w-2 h-2 rounded-full ${filter === "below" ? "bg-white" : "bg-[#ec532f]"}`} />
+              Below ({belowCount})
+            </button>
+            <button
+              type="button"
+              onClick={() => setFilter("met")}
+              className={`px-2.5 py-0.5 rounded-full transition-colors inline-flex items-center gap-1 ${
+                filter === "met" ? "bg-[#8eba4e] text-white font-semibold" : "text-[#4a6b1e] hover:bg-[#8eba4e]/15"
+              }`}
+            >
+              <span className={`w-2 h-2 rounded-full ${filter === "met" ? "bg-white" : "bg-[#8eba4e]"}`} />
+              Met ({metCount})
+            </button>
+          </div>
+
+          {visibleData.length > 10 && (
+            <button
+              type="button"
+              onClick={() => setExpanded((v) => !v)}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#bfbcb4] bg-[#fffdf9] text-[11px] font-medium text-[#51426e] hover:bg-[#efd5b6]/50 transition-colors"
+              title={expanded ? "Condense chart height" : "Expand all products"}
+            >
+              {expanded ? <Minimize2 className="w-3 h-3" /> : <Maximize2 className="w-3 h-3" />}
+              {expanded ? "Condense" : "Expand"}
+            </button>
+          )}
         </div>
       </div>
 
-      {data.length === 0 ? (
-        <div className="h-[200px] flex items-center justify-center text-slate-400 text-sm">
-          No logged products with Baseline Capacity Theoretical UPM data in this range.
+      {visibleData.length === 0 ? (
+        <div className="h-[140px] flex items-center justify-center text-[#756256] text-xs">
+          {data.length === 0
+            ? "No logged products with Baseline Capacity Theoretical UPM data in this range."
+            : "No products match this filter."}
         </div>
       ) : (
-        <div className="mt-3 overflow-x-auto">
-          <div className="min-w-[540px]" style={{ height: chartHeight }}>
+        <div className={`mt-2 overflow-x-auto ${expanded ? "" : "max-h-[300px] overflow-y-auto pr-1"}`}>
+          <div className="min-w-[520px]" style={{ height: chartHeight }}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
-                data={data}
+                data={visibleData}
                 layout="vertical"
-                barGap={2}
-                barCategoryGap="24%"
-                margin={{ top: 6, right: 48, left: 8, bottom: 6 }}
+                barGap={1}
+                barCategoryGap="18%"
+                margin={{ top: 4, right: 44, left: 4, bottom: 4 }}
               >
-                <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e2e8f0" />
+                <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#efd5b6" />
                 <XAxis
                   type="number"
                   domain={[0, xDomainMax]}
-                  tick={{ fontSize: 11, fill: "#64748b" }}
-                  axisLine={{ stroke: "#e2e8f0" }}
+                  tick={{ fontSize: 10, fill: "#756256" }}
+                  axisLine={{ stroke: "#bfbcb4" }}
                   tickLine={false}
                 />
                 <YAxis
                   type="category"
                   dataKey="product"
-                  width={230}
-                  tick={{ fontSize: 10, fill: "#475569" }}
+                  width={210}
+                  tickFormatter={(v) => truncateLabel(v, 32)}
+                  tick={{ fontSize: 10, fill: "#51426e" }}
                   axisLine={false}
                   tickLine={false}
                   interval={0}
                 />
-                <Tooltip content={<CustomTooltip />} cursor={{ fill: "#f1f5f9" }} />
+                <Tooltip content={<CustomTooltip />} cursor={{ fill: "rgba(239, 213, 182, 0.35)" }} />
                 <Bar
                   dataKey="theoretical"
                   name="Theoretical UPM"
-                  fill="#94a3b8"
-                  barSize={12}
+                  fill="#bfbcb4"
+                  barSize={8}
                   radius={[0, 3, 3, 0]}
                 >
                   <LabelList
                     dataKey="theoretical"
                     position="right"
                     formatter={fmt2}
-                    style={{ fontSize: 10, fill: "#64748b", fontWeight: 500 }}
+                    style={{ fontSize: 9, fill: "#756256", fontWeight: 500 }}
                   />
                 </Bar>
                 <Bar
                   dataKey="actual"
                   name="Actual UPM"
-                  barSize={12}
+                  barSize={8}
                   radius={[0, 3, 3, 0]}
                 >
-                  {data.map((entry) => (
+                  {visibleData.map((entry) => (
                     <Cell
                       key={entry.product}
-                      fill={entry.actual >= entry.theoretical ? "#16a34a" : "#dc2626"}
+                      fill={entry.actual >= entry.theoretical ? "#8eba4e" : "#ec532f"}
                     />
                   ))}
                   <LabelList
                     dataKey="actual"
                     position="right"
                     formatter={fmt2}
-                    style={{ fontSize: 10, fill: "#334155", fontWeight: 600 }}
+                    style={{ fontSize: 9, fill: "#51426e", fontWeight: 600 }}
                   />
                 </Bar>
               </BarChart>

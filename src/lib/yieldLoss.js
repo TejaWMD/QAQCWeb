@@ -547,7 +547,7 @@ export const logYieldAudit = async ({ user, action, recordId, details, oldValue 
       event_time: new Date().toISOString(),
       event_stamp: eventStamp(),
       user_name: actingUserName(user),
-      module: "Rework Items Data",
+      module: "Residual Product Loss",
       action,
       record_id: recordId || "",
       details,

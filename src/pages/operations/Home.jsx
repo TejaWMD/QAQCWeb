@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { productionLines, lineCode, wasteComponents } from "@/lib/shiftLogConstants";
+import { productionLines, matchesProductionLineFilter, wasteComponents } from "@/lib/shiftLogConstants";
 import { buildTheoreticalUpmMap, lookupTheoreticalUpm, normalizeProductKey } from "@/lib/baselineCapacityData";
 import { calculateOTMetrics } from "@/lib/otCalculations";
 import { loadEmployees } from "@/lib/employeeList";
@@ -122,9 +122,8 @@ export default function Home() {
     };
   }, []);
 
-  const selectedCode = lineFilter === "all" ? "" : lineCode(lineFilter).toUpperCase();
   const filtered = logs.filter((l) => {
-    if (selectedCode && !(l.production_line || "").toUpperCase().startsWith(selectedCode)) return false;
+    if (lineFilter !== "all" && !matchesProductionLineFilter(l.production_line, lineFilter)) return false;
     if (dateFrom && (l.shift_date || "") < dateFrom) return false;
     if (dateTo && (l.shift_date || "") > dateTo) return false;
     return true;
@@ -188,8 +187,7 @@ export default function Home() {
   const avgBaselineUpm = metrics.baselineCount > 0 ? metrics.baselineSum / metrics.baselineCount : 0;
   const upmVsBaselinePct = avgBaselineUpm > 0 ? (avgActualUpm / avgBaselineUpm) * 100 : 0;
 
-  const lines = [...new Set(logs.map((l) => l.production_line).filter(Boolean))];
-  const availableLineChoices = [...new Set([...productionLines, ...lines])];
+  const availableLineChoices = productionLines;
   const lineKeyOf = (raw) => String(raw || "—").replace("Line ", "L").split(" - ")[0].trim() || "—";
   const lineGroups = new Map();
   const skuUpmGroups = new Map();
@@ -282,9 +280,9 @@ export default function Home() {
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
           <h2 className="text-xl sm:text-2xl text-[#0F294A] font-bold">Operations &amp; Loss Overview</h2>
           <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
-            {lines.length > 0 && (
+            {logs.length > 0 && (
               <>
-                <div className="w-full sm:w-52">
+                <div className="w-full sm:w-64">
                   <Select value={lineFilter} onValueChange={setLineFilter}>
                     <SelectTrigger className="rounded-full bg-white"><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -311,19 +309,22 @@ export default function Home() {
             value={`${avgAchieve.toFixed(1)}%`}
             subtext={avgAchieve >= 90 ? `↑ +${(avgAchieve - 90).toFixed(1)}% vs target (90%)` : `↓ ${(90 - avgAchieve).toFixed(1)}% vs target (90%)`}
             icon={TrendingUp}
+            tone="marigold"
             subtextColor={avgAchieve >= 90 ? "text-green-600" : "text-red-500"} />
 
           <MetricCard
             label="Actual Output"
             value={metrics.actual.toLocaleString()}
             subtext={`Target: ${metrics.planned.toLocaleString()} Units`}
-            icon={Package} />
+            icon={Package}
+            tone="plum" />
 
           <MetricCard
             label="Avg Line UPM"
             value={`${avgActualUpm.toFixed(2)} UPM`}
             subtext={avgBaselineUpm > 0 ? `Baseline: ${avgBaselineUpm.toFixed(2)} UPM (${upmVsBaselinePct.toFixed(1)}%)` : "Baseline: —"}
             icon={Gauge}
+            tone="green"
             subtextColor={avgBaselineUpm > 0 ? (avgActualUpm >= avgBaselineUpm ? "text-green-600" : "text-red-500") : "text-slate-500"} />
 
           <MetricCard
@@ -331,13 +332,15 @@ export default function Home() {
             value={`${totalWaste.toLocaleString()} Pcs`}
             subtext={`Est. Loss Value: RM ${lossValue}`}
             icon={Trash2}
+            tone="vermilion"
             valueColor="text-red-500" />
 
           <MetricCard
             label="Total OT Spend"
             value={`RM ${metrics.otSpend.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
             subtext={`OT Man-Hours: ${metrics.otHours.toFixed(1)} hrs`}
-            icon={Clock} />
+            icon={Clock}
+            tone="apricot" />
 
         </div>
 

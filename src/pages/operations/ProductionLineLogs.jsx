@@ -1,4 +1,5 @@
-import React, { Suspense, lazy, useState } from "react";
+import React, { Suspense, useState } from "react";
+import { lazyWithRetry } from "@/lib/lazyWithRetry";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -9,13 +10,13 @@ import { IMPORT_ENTITY_CONFIGS } from "@/lib/importEntityConfigs";
 import { useAuth } from "@/lib/AuthContext";
 import { canAccess } from "@/lib/permissions";
 
-const Home = lazy(() => import("@/pages/operations/Home"));
-const OperationLogs = lazy(() => import("@/pages/operations/OperationLogs"));
-const OvertimeRecord = lazy(() => import("@/pages/operations/OvertimeRecord"));
-const WastageLogs = lazy(() => import("@/pages/operations/WastageLogs"));
-const BaselineCapacity = lazy(() => import("@/pages/operations/BaselineCapacity"));
-const ShiftLogDraft = lazy(() => import("@/pages/operations/ShiftLogDraft"));
-const EmployeeListManager = lazy(() => import("@/components/shiftlog/EmployeeListManager"));
+const Home = lazyWithRetry(() => import("@/pages/operations/Home"));
+const OperationLogs = lazyWithRetry(() => import("@/pages/operations/OperationLogs"));
+const OvertimeRecord = lazyWithRetry(() => import("@/pages/operations/OvertimeRecord"));
+const WastageLogs = lazyWithRetry(() => import("@/pages/operations/WastageLogs"));
+const BaselineCapacity = lazyWithRetry(() => import("@/pages/operations/BaselineCapacity"));
+const ShiftLogDraft = lazyWithRetry(() => import("@/pages/operations/ShiftLogDraft"));
+const EmployeeListManager = lazyWithRetry(() => import("@/components/shiftlog/EmployeeListManager"));
 
 const TABS = [
   { value: "overview", label: "Overview", Component: Home },

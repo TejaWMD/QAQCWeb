@@ -155,7 +155,7 @@ export default function TaskMatrix({ embedded = false } = {}) {
       const data = await base44.entities.Task.list("-created_date", 300);
       setTasks(Array.isArray(data) ? data : []);
     } catch (err) {
-      toast.error(err?.message || "Failed to load supervisor tasks.");
+      toast.error(err?.message || "Failed to load tasks.");
     } finally {
       if (!silent) setLoading(false);
     }
@@ -420,10 +420,10 @@ export default function TaskMatrix({ embedded = false } = {}) {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-white">Supervisor Task Matrix</h2>
+          <h2 className="text-lg font-semibold text-white">Task</h2>
           <p className="text-xs text-slate-400 mt-0.5">
             {isCompiledActive
-              ? "Compiled view — all QA/QC team & supervisor tasks together"
+              ? "Compiled view — all QA/QC team & operational tasks together"
               : `${myDisplayName} — categorize your tasks by status`}
           </p>
         </div>

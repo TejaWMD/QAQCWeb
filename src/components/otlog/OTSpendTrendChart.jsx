@@ -23,19 +23,19 @@ export default function OTSpendTrendChart({ data }) {
         <AreaChart data={chartData} margin={{ top: 10, right: 16, left: 0, bottom: 0 }}>
           <defs>
             <linearGradient id="otSpendGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.35} />
-              <stop offset="95%" stopColor="#f59e0b" stopOpacity={0} />
+              <stop offset="5%" stopColor="#fab247" stopOpacity={0.4} />
+              <stop offset="95%" stopColor="#fab247" stopOpacity={0} />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke="#efd5b6" vertical={false} />
           <XAxis
             dataKey="label"
-            tick={{ fontSize: 11, fill: "#94a3b8" }}
+            tick={{ fontSize: 11, fill: "#756256" }}
             tickLine={false}
-            axisLine={{ stroke: "#e2e8f0" }}
+            axisLine={{ stroke: "#bfbcb4" }}
           />
           <YAxis
-            tick={{ fontSize: 11, fill: "#94a3b8" }}
+            tick={{ fontSize: 11, fill: "#756256" }}
             tickLine={false}
             axisLine={false}
             width={48}
@@ -44,21 +44,22 @@ export default function OTSpendTrendChart({ data }) {
           <Tooltip
             contentStyle={{
               borderRadius: 8,
-              border: "1px solid #e2e8f0",
+              border: "1px solid #bfbcb4",
+              backgroundColor: "#fffdf9",
               fontSize: 12,
-              boxShadow: "0 4px 12px rgba(0,0,0,0.06)",
+              boxShadow: "0 4px 12px rgba(81,66,110,0.08)",
             }}
-            labelStyle={{ color: "#475569", fontWeight: 600 }}
+            labelStyle={{ color: "#51426e", fontWeight: 600 }}
             formatter={(value) => [`RM ${value}`, "OT Spend"]}
           />
           <Area
             type="monotone"
             dataKey="spend"
-            stroke="#f59e0b"
+            stroke="#c48044"
             strokeWidth={2}
             fill="url(#otSpendGradient)"
-            dot={{ r: 3, fill: "#f59e0b", strokeWidth: 0 }}
-            activeDot={{ r: 5 }}
+            dot={{ r: 3, fill: "#fab247", strokeWidth: 0 }}
+            activeDot={{ r: 5, fill: "#51426e" }}
           />
         </AreaChart>
       </ResponsiveContainer>

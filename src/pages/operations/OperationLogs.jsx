@@ -15,7 +15,7 @@ import { calculateOTMetrics } from "@/lib/otCalculations";
 import { loadEmployees } from "@/lib/employeeList";
 import { isOvertimeSyncRunning, syncOvertimeFromOperationLogs } from "@/services/shiftLogService";
 import { groupByDate, formatDateHeader } from "@/lib/logGrouping";
-import { productionLines, lineCode } from "@/lib/shiftLogConstants";
+import { productionLines, matchesProductionLineFilter } from "@/lib/shiftLogConstants";
 import { canChangeRecord, isEffectiveAdmin } from "@/lib/permissions";
 import { useAuth } from "@/lib/AuthContext";
 
@@ -45,10 +45,10 @@ export default function OperationLogs() {
         if (dateFrom) query.ot_date.$gte = dateFrom;
         if (dateTo) query.ot_date.$lte = dateTo;
       }
-      if (lineFilter) query.production_line = { $regex: `^${lineCode(lineFilter)}` };
       if (batchFilter) query.record_batch = batchFilter;
       const { items } = await base44.entities.OperationLog.filter(query, { sort: "-ot_date", limit: 1000 });
-      setLogs(items);
+      const scoped = lineFilter ? items.filter((r) => matchesProductionLineFilter(r.production_line, lineFilter)) : items;
+      setLogs(scoped);
     } catch (err) {
       toast.error(err?.message || "Failed to load operation logs.");
     } finally {
@@ -129,10 +129,7 @@ export default function OperationLogs() {
 
   const isAdmin = isEffectiveAdmin(currentUser);
 
-  const availableLines = useMemo(() => {
-    const custom = logs.map((l) => l.production_line).filter(Boolean);
-    return [...new Set([...productionLines, ...custom])];
-  }, [logs]);
+  const availableLines = productionLines;
 
   const { dateGroups, metrics, lineData, metricsById } = useMemo(() => {
     const mMap = new Map();

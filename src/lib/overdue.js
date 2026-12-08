@@ -3,7 +3,7 @@ import { todayStr } from "@/lib/warehouse";
 
 // Any item past its due date automatically becomes "Overdue" so it shows up on
 // the Attention Dashboard. Best-effort: entities the caller cannot read are skipped.
-const SWEEP_ENTITIES = ["Task", "CAPA", "HACCPCheck", "ProductHold", "QualityDefect", "HalalVerification", "StaffingRecord"];
+const SWEEP_ENTITIES = ["Task", "CAPA", "HACCPCheck", "QualityDefect", "HalalVerification", "StaffingRecord"];
 const SWEEP_COOLDOWN_MS = 30_000;
 let lastSweepAt = 0;
 let sweepInFlight = null;

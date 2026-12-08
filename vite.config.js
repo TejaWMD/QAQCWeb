@@ -26,8 +26,8 @@ export default defineConfig({
         scope: './',
         display: 'standalone',
         orientation: 'portrait-primary',
-        theme_color: '#0a0e17',
-        background_color: '#0a0e17',
+        theme_color: '#51426e',
+        background_color: '#fdf7ef',
         icons: [
           {
             src: 'pwa-192x192.png',
@@ -46,7 +46,20 @@ export default defineConfig({
     }),
   ],
   optimizeDeps: {
-    include: ['html2canvas', 'next-themes'],
+    include: [
+      'react',
+      'react-dom',
+      'react-router-dom',
+      '@supabase/supabase-js',
+      '@tanstack/react-query',
+      'lucide-react',
+      'recharts',
+      'date-fns',
+      'sonner',
+      'xlsx',
+      'html2canvas',
+      'next-themes',
+    ],
   },
   resolve: {
     alias: {

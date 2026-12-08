@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Search, Plus, Pencil, Trash2 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import BaselineCapacityModal from "@/components/baseline/BaselineCapacityModal";
+import { BASELINE_CAPACITY_SEED } from "@/lib/baselineCapacityData";
 import { pcsPerCarton } from "@/lib/packingConfig";
 import { canAccess, canChangeRecord, isEffectiveAdmin } from "@/lib/permissions";
 import { useAuth } from "@/lib/AuthContext";
@@ -33,6 +34,27 @@ export default function BaselineCapacity() {
   const [lineFilter, setLineFilter] = useState("all");
   const [modalOpen, setModalOpen] = useState(false);
   const [editRec, setEditRec] = useState(null);
+  const [seeding, setSeeding] = useState(false);
+
+  const handleLoadDefaults = async () => {
+    if (seeding) return;
+    setSeeding(true);
+    try {
+      const payload = BASELINE_CAPACITY_SEED.map((r) => ({
+        packing_line_code: r.packing_line_code,
+        product_name: r.product_name,
+        unit_per_minute: r.unit_per_minute ?? null,
+        theoretical_uph: r.unit_per_minute ? Math.round(r.unit_per_minute * 60) : null,
+      }));
+      await base44.entities.BaselineCapacity.bulkCreate(payload);
+      toast.success(`Loaded ${payload.length} baseline capacity records.`);
+      await load();
+    } catch (err) {
+      toast.error(err?.message || "Failed to load default baseline capacity records.");
+    } finally {
+      setSeeding(false);
+    }
+  };
 
   const load = async ({ silent = false } = {}) => {
     if (!silent) setLoading(true);
@@ -114,8 +136,12 @@ export default function BaselineCapacity() {
     return lineOk && qOk;
   });
   const lines = lineOptions.length;
+  const upmRows = records.filter((r) => Number(r.unit_per_minute) > 0);
+  const avgUPM = upmRows.length
+    ? (upmRows.reduce((s, r) => s + Number(r.unit_per_minute), 0) / upmRows.length).toFixed(1)
+    : "—";
   const avgUPH = records.length ?
-  Math.round(records.reduce((s, r) => s + (r.theoretical_uph || 0), 0) / records.length) :
+  Math.round(records.reduce((s, r) => s + (r.theoretical_uph || (r.unit_per_minute ? r.unit_per_minute * 60 : 0)), 0) / records.length) :
   0;
 
   const groups = Object.entries(
@@ -133,16 +159,23 @@ export default function BaselineCapacity() {
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div>
           <h2 className="text-xl font-bold text-[#0F294A] mb-0.5">Baseline Capacity</h2>
-          <p className="text-[#64748B] text-sm">Line setup, throughput rates, manpower, and changeover standards per product.</p>
+          <p className="text-[#64748B] text-sm">Line setup, theoretical UPM / throughput rates, manpower, and changeover standards per product (source for Overview Theoretical UPM).</p>
         </div>
         {canEnter && (
-          <Button onClick={() => { setEditRec(null); setModalOpen(true); }} className="bg-[#0F294A] hover:bg-[#193B68] text-white">
-            <Plus className="w-4 h-4 mr-1" /> Add Record
-          </Button>
+          <div className="flex items-center gap-2">
+            {records.length === 0 && (
+              <Button variant="outline" onClick={handleLoadDefaults} disabled={seeding} className="bg-white border-slate-200 text-[#0F294A]">
+                {seeding ? "Loading..." : "Load Default Baselines"}
+              </Button>
+            )}
+            <Button onClick={() => { setEditRec(null); setModalOpen(true); }} className="bg-[#0F294A] hover:bg-[#193B68] text-white">
+              <Plus className="w-4 h-4 mr-1" /> Add Record
+            </Button>
+          </div>
         )}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
         <div className="bg-white rounded-xl border border-slate-200 px-4 py-3">
           <p className="text-xs text-slate-500">Total Products</p>
           <p className="text-xl font-bold text-slate-800">{records.length}</p>
@@ -150,6 +183,10 @@ export default function BaselineCapacity() {
         <div className="bg-white rounded-xl border border-slate-200 px-4 py-3">
           <p className="text-xs text-slate-500">Packing Lines</p>
           <p className="text-xl font-bold text-slate-800">{lines}</p>
+        </div>
+        <div className="bg-white rounded-xl border border-slate-200 px-4 py-3">
+          <p className="text-xs text-slate-500">Avg Theoretical UPM</p>
+          <p className="text-xl font-bold text-sky-600">{avgUPM}</p>
         </div>
         <div className="bg-white rounded-xl border border-slate-200 px-4 py-3">
           <p className="text-xs text-slate-500">Avg Theoretical UPH</p>

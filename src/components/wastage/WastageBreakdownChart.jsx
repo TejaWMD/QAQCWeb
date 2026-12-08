@@ -2,9 +2,9 @@ import React from "react";
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from "recharts";
 
 const COLORS = [
-  "#0ea5e9", "#f59e0b", "#10b981", "#ef4444", "#8b5cf6", "#ec4899",
-  "#14b8a6", "#f97316", "#6366f1", "#84cc16", "#06b6d4", "#a855f7",
-  "#eab308", "#64748b",
+  "#51426e", "#fab247", "#8eba4e", "#ec532f", "#c48044", "#cdb550",
+  "#f5b26e", "#f9ca76", "#aa907a", "#bfbcb4", "#efd5b6", "#51426e",
+  "#c48044", "#8eba4e",
 ];
 
 export default function WastageBreakdownChart({ data }) {

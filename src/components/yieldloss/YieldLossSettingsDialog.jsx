@@ -48,7 +48,7 @@ export default function YieldLossSettingsDialog({ open, onClose, settings, onSav
         user,
         action: "Updated",
         recordId: settings?.id || "yield_loss",
-        details: `Rework Items Data settings updated: max rework ${num(form.max_rework_pct)}%, ${rework.length} rework reason(s)`,
+        details: `Rework settings updated: max rework ${num(form.max_rework_pct)}%, ${rework.length} rework reason(s)`,
         oldValue: `${settings?.max_rework_pct}%`,
         newValue: `${num(form.max_rework_pct)}%`,
       });
@@ -66,7 +66,7 @@ export default function YieldLossSettingsDialog({ open, onClose, settings, onSav
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
       <DialogContent className={dialogClass}>
         <DialogHeader>
-          <DialogTitle className="text-[#0F294A]">Rework Items Data Settings</DialogTitle>
+          <DialogTitle className="text-[#0F294A]">Rework Settings</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-3">

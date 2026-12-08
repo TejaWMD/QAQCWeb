@@ -7,8 +7,8 @@ import { productionLines } from "@/lib/shiftLogConstants";
 
 export default function DashboardFilterBar({ date, shift, line, status, onChange, onReset }) {
   return (
-    <div className="bg-[#131926] rounded-2xl border border-[#1e2740] p-3 sm:px-4 sm:py-3 grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap items-center gap-2.5">
-      <div className="hidden lg:flex items-center justify-center w-8 h-8 rounded-full bg-[#00e5ff]/10 text-[#00e5ff] shrink-0">
+    <div className="bg-white rounded-3xl border-2 border-[#efd5b6] p-3.5 sm:px-5 sm:py-3.5 grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap items-center gap-3 shadow-sm">
+      <div className="hidden lg:flex items-center justify-center w-9 h-9 rounded-2xl bg-[#f9ca76]/45 text-[#51426e] shrink-0">
         <Filter className="w-4 h-4" />
       </div>
       <Input
@@ -16,10 +16,10 @@ export default function DashboardFilterBar({ date, shift, line, status, onChange
         value={date}
         onChange={(e) => onChange("date", e.target.value)}
         aria-label="Filter by date"
-        className="w-full lg:w-[155px] rounded-full bg-[#0e131d] border-[#1e2740] text-white text-xs h-9 px-3.5"
+        className="w-full lg:w-[175px] rounded-full bg-[#fdf7ef] border-[#e6d6c3] text-[#51426e] text-sm font-medium h-10 px-4"
       />
       <Select value={shift} onValueChange={(v) => onChange("shift", v)}>
-        <SelectTrigger className="w-full lg:w-[150px] rounded-full bg-[#0e131d] border-[#1e2740] text-white text-xs h-9 px-3.5">
+        <SelectTrigger className="w-full lg:w-[165px] rounded-full bg-[#fdf7ef] border-[#e6d6c3] text-[#51426e] text-sm font-medium h-10 px-4">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -29,7 +29,7 @@ export default function DashboardFilterBar({ date, shift, line, status, onChange
         </SelectContent>
       </Select>
       <Select value={line} onValueChange={(v) => onChange("line", v)}>
-        <SelectTrigger className="w-full lg:w-[210px] rounded-full bg-[#0e131d] border-[#1e2740] text-white text-xs h-9 px-3.5">
+        <SelectTrigger className="w-full lg:w-[255px] rounded-full bg-[#fdf7ef] border-[#e6d6c3] text-[#51426e] text-sm font-medium h-10 px-4">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -40,7 +40,7 @@ export default function DashboardFilterBar({ date, shift, line, status, onChange
         </SelectContent>
       </Select>
       <Select value={status} onValueChange={(v) => onChange("status", v)}>
-        <SelectTrigger className="w-full lg:w-[140px] rounded-full bg-[#0e131d] border-[#1e2740] text-white text-xs h-9 px-3.5">
+        <SelectTrigger className="w-full lg:w-[160px] rounded-full bg-[#fdf7ef] border-[#e6d6c3] text-[#51426e] text-sm font-medium h-10 px-4">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -56,7 +56,7 @@ export default function DashboardFilterBar({ date, shift, line, status, onChange
         onClick={onReset}
         title="Reset filters"
         aria-label="Reset filters"
-        className="justify-self-end lg:ml-auto h-9 w-9 rounded-full text-[#cbd5e1] hover:text-white hover:bg-white/10"
+        className="justify-self-end lg:ml-auto h-10 w-10 rounded-full text-[#6e5c52] hover:text-[#51426e] hover:bg-[#f6e7d3]"
       >
         <RotateCcw className="w-4 h-4" />
       </Button>

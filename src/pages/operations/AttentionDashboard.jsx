@@ -12,7 +12,6 @@ import DashboardFilterBar from "@/components/factoryops/DashboardFilterBar";
 import CriticalAttentionTable from "@/components/factoryops/CriticalAttentionTable";
 import TodayScheduleSummary from "@/components/dashboard/TodayScheduleSummary";
 import LossTodayTile from "@/components/yieldloss/LossTodayTile";
-import ProductDataHealth from "@/components/productmaster/ProductDataHealth";
 import { todayStr } from "@/lib/warehouse";
 
 const ENTITIES = ["Downtime", "QualityDefect", "ProductHold", "Task", "CAPA"];
@@ -163,20 +162,37 @@ export default function AttentionDashboard() {
 
   if (loading && data === EMPTY_DATA) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#0a0e17]">
-        <div className="w-8 h-8 border-4 border-[#1e2740] border-t-[#00e5ff] rounded-full animate-spin" />
+      <div className="min-h-screen flex items-center justify-center bg-[#f7ecde]">
+        <div className="w-8 h-8 border-4 border-[#efd5b6] border-t-[#51426e] rounded-full animate-spin" />
       </div>
     );
   }
 
   const role = appRoleOf(user);
+  const firstName = String(user?.full_name || user?.name || "").trim().split(/\s+/)[0] || "Team";
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const prettyToday = new Date().toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 
   return (
-    <div className="min-h-screen bg-[#0a0e17] p-3 sm:p-5 lg:p-6 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <span className="px-3 py-1 rounded-full bg-blue-500/15 text-blue-400 border border-blue-500/30 text-xs font-semibold">
-          {role === "admin" ? "Admin" : role ? appRoleLabel(role) : "Custom"}
-        </span>
+    <div className="min-h-screen bg-[#fdf8f1] p-4 sm:p-6 space-y-5">
+      <div className="bg-white rounded-3xl border-2 border-[#efd5b6] px-5 py-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-extrabold text-[#41335c] leading-tight">
+            {greeting}, {firstName}
+          </h1>
+          <p className="text-sm text-[#5f4d43] mt-0.5">
+            Here&apos;s your live WMG Factory quality &amp; operations snapshot.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="px-3.5 py-1.5 rounded-full bg-[#f9ca76]/45 text-[#41335c] border border-[#fab247]/60 text-xs font-extrabold">
+            {prettyToday}
+          </span>
+          <span className="px-3.5 py-1.5 rounded-full bg-[#51426e] text-white text-xs font-extrabold shadow-sm">
+            {role === "admin" ? "Admin" : role ? appRoleLabel(role) : "Custom"}
+          </span>
+        </div>
       </div>
 
       <DashboardFilterBar
@@ -189,23 +205,21 @@ export default function AttentionDashboard() {
       />
 
       {view.activeHolds > 0 && (
-        <div className="bg-[#ff4d4d]/10 border border-[#ff4d4d]/60 rounded-2xl px-4 py-3 flex flex-wrap items-center gap-3">
-          <AlertTriangle className="w-5 h-5 text-[#ff4d4d] shrink-0" />
+        <div className="bg-[#ec532f]/12 border border-[#ec532f]/50 rounded-2xl px-4 py-3 flex flex-wrap items-center gap-3">
+          <AlertTriangle className="w-5 h-5 text-[#ec532f] shrink-0" />
           <div className="flex-1 min-w-[200px]">
-            <h3 className="text-[#ff4d4d] text-sm font-semibold">Quality Alert</h3>
-            <p className="text-[#e2e8f0] text-xs mt-0.5">
+            <h3 className="text-[#c93b1a] text-sm font-semibold">Quality Alert</h3>
+            <p className="text-[#51426e] text-xs mt-0.5">
               {view.activeHolds} active hold{view.activeHolds === 1 ? "" : "s"}
             </p>
           </div>
-          <Button size="sm" onClick={() => navigate("/qa-haccp?tab=holds")} className="bg-[#ff4d4d] hover:bg-[#e63b3b] text-white">
+          <Button size="sm" onClick={() => navigate("/qa-haccp?tab=holds")} className="bg-[#ec532f] hover:bg-[#d44220] text-white">
             Review
           </Button>
         </div>
       )}
 
       <TodayScheduleSummary />
-
-      <ProductDataHealth />
 
       <LossTodayTile />
 

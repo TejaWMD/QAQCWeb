@@ -31,7 +31,7 @@ export default function Layout() {
   };
 
   return (
-    <div className="h-[100dvh] overflow-hidden bg-[#0a0e17] text-white flex">
+    <div className="h-[100dvh] overflow-hidden bg-[#fdf7ef] text-[#3a2e52] flex">
       <FactorySidebar
         mobileOpen={mobileMenuOpen}
         onClose={() => setMobileMenuOpen(false)}
@@ -40,7 +40,12 @@ export default function Layout() {
       />
 
       <div className="flex-1 min-w-0 flex flex-col h-[100dvh] overflow-y-auto overflow-x-hidden overscroll-y-contain">
-        <div className="lg:hidden h-16 px-4 bg-[#0e131d] border-b border-[#1e2740] flex items-center justify-between shrink-0 sticky top-0 z-30">
+        <div
+          aria-hidden="true"
+          className="h-1.5 w-full shrink-0"
+          style={{ background: "linear-gradient(90deg, #fab247 0%, #f5b26e 22%, #8eba4e 48%, #cdb550 68%, #ec532f 85%, #51426e 100%)" }}
+        />
+        <div className="lg:hidden h-16 px-4 bg-gradient-to-r from-[#5d4c80] to-[#51426e] border-b border-[#3f3257]/60 shadow-sm flex items-center justify-between shrink-0 sticky top-0 z-30">
           <div className="flex items-center gap-3 min-w-0">
             <Button
               type="button"
@@ -48,7 +53,7 @@ export default function Layout() {
               size="icon"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open navigation menu"
-              className="h-9 w-9 rounded-full bg-[#131926] border border-[#1e2740] text-[#cbd5e1] hover:text-white hover:bg-[#1e2740] shrink-0"
+              className="h-9 w-9 rounded-full bg-white/10 border border-white/20 text-[#efd5b6] hover:text-white hover:bg-white/20 shrink-0"
             >
               <Menu className="w-5 h-5" />
             </Button>
@@ -68,7 +73,7 @@ export default function Layout() {
           <div className="flex items-center gap-2 shrink-0">
             <NotificationBell compact suppressToasts />
             {user && (
-              <div className="w-8 h-8 rounded-full bg-[#00e5ff]/15 text-[#00e5ff] ring-1 ring-[#00e5ff]/30 text-xs font-bold flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-full bg-[#fab247]/25 text-[#f9ca76] ring-1 ring-[#f9ca76]/50 text-xs font-bold flex items-center justify-center shrink-0">
                 {user.avatar_initials || "U"}
               </div>
             )}
@@ -76,15 +81,15 @@ export default function Layout() {
         </div>
 
         {activeRole && (
-          <div className="bg-[#ff9f43]/15 border-b border-[#ff9f43]/40 px-4 py-2 flex flex-wrap items-center gap-2.5">
-            <Eye className="w-4 h-4 text-[#ff9f43] shrink-0" />
-            <p className="text-xs sm:text-sm text-[#ff9f43] font-medium">
+          <div className="bg-[#f9ca76]/35 border-b border-[#fab247]/60 px-4 py-2 flex flex-wrap items-center gap-2.5">
+            <Eye className="w-4 h-4 text-[#c48044] shrink-0" />
+            <p className="text-xs sm:text-sm text-[#51426e] font-medium">
               Viewing as {activeRole.label}
             </p>
             <Button
               size="sm"
               onClick={() => setViewAsRole("")}
-              className="ml-auto h-7 rounded-full bg-[#ff9f43] hover:bg-[#f58a1f] text-[#0a0e17] font-semibold text-xs px-3"
+              className="ml-auto h-7 rounded-full bg-[#fab247] hover:bg-[#c48044] text-[#51426e] hover:text-white font-semibold text-xs px-3"
             >
               Exit
             </Button>

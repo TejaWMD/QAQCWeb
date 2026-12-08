@@ -1,18 +1,60 @@
 // Shared reference data for shift log and OT log entry forms
 
 export const productionLines = [
-  "SA01 - Milan/ Sufri Machine",
-  "SA03 - Perencah Packing Machine",
-  "PS01 - Pasta Pouch Machine",
-  "SE01 - Mesti Sedap/ Chicken Stock Packing",
+  "SA01 - Milan / Sufri Machine",
   "SA02 - 1kg Packing Machine",
-  "MANUAL FILLING - Garlic Butter, Tomyam filling",
-  "PA01 - Tomyam/ Asam Jawa 200gm packing",
-  "SR01 - Mont/ Trevor's Packing",
+  "SA03 - Perencah Packing Machine",
+  "PA01 - Tomyam / Asam Jawa 200g Packing",
+  "PS01 - Pasta Pouch Machine",
+  "SE01 - Mesti Sedap / Chicken Stock Packing",
+  "SR01 - Syrup Line (Mont / Trevor's)",
+  "LW01 - Lime Water Line",
+  "MANUAL - Manual Filling (Garlic Butter, Tomyam)",
 ];
 
-// "SA01 - Milan/ Sufri Machine" -> "SA01"
+// Standardized packaging lines from Product Master (distinct from cooking/mixing tanks)
+export const ACTUAL_PACKAGING_LINES = [
+  "Garlic Spread Line",
+  "Lime Water Line",
+  "Manual Packing Line",
+  "Mayo Line",
+  "Pasta Pouch Line",
+  "Perencah Line",
+  "Repack",
+  "Sauce & Paste Line",
+  "Sauce Line",
+  "Seasoning Powder Line",
+  "Syrup Line",
+  "Tomyam Cup Sealer Line",
+];
+
+// "SA01 - Milan / Sufri Machine" -> "SA01"
 export const lineCode = (label) => String(label || "").split(" - ")[0].split(" ")[0];
+
+const LINE_MATCH_ALIASES = {
+  SA01: [/^SA01\b/i, /\bMILAN\b/i, /\bSUFRI\b/i],
+  SA02: [/^SA02\b/i, /\b1\s*KG\s*PACKING\b/i, /\bAUTO\s*PACKING\s*1KG\b/i, /\bCHEESE\s*1KG\b/i],
+  SA03: [/^SA03\b/i, /\bPERENCAH\b/i],
+  PA01: [/^PA01\b/i, /TOMYAM.*ASAM\s*JAWA/i, /ASAM\s*JAWA.*CUP/i, /CUP\s*SEALER/i],
+  PS01: [/^PS01\b/i, /\bPASTA\s*POUCH\b/i, /\bPOUCH\s*PACKING\b/i],
+  SE01: [/^SE01\b/i, /\bMESTI\s*SEDAP\b/i, /\bCHICKEN\s*STOCK\b/i, /\bSEASONING\b/i],
+  SR01: [/^SR01\b/i, /\bSYRUP\s*LINE\b/i, /\bMONT\b/i, /\bTREVOR/i, /\bSIRAP\b/i],
+  LW01: [/^LW01\b/i, /\bLIME\s*WATER\b/i],
+  MANUAL: [/^MANUAL\b/i, /\bMANUAL\s*FILL/i, /\bMANUAL\s*PACK/i, /\bGARLIC\s*(BUTTER|SPREAD)\b/i, /^SP01\b/i],
+};
+
+// Matches a shift/operation log's raw production_line string against a clean dropdown option
+export const matchesProductionLineFilter = (recordLine, selectedLine) => {
+  if (!selectedLine || selectedLine === "all") return true;
+  const raw = String(recordLine || "").trim();
+  if (!raw) return false;
+  const code = lineCode(selectedLine).toUpperCase();
+  if (raw.toUpperCase() === selectedLine.toUpperCase()) return true;
+  if (code && raw.toUpperCase().startsWith(code)) return true;
+  const patterns = LINE_MATCH_ALIASES[code];
+  if (patterns) return patterns.some((re) => re.test(raw));
+  return raw.toUpperCase().includes(selectedLine.trim().toUpperCase());
+};
 
 export const taskOptions = [
   "Carton Packing",

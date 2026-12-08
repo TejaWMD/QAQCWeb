@@ -1,28 +1,29 @@
 import React from "react";
 
 const STYLES = {
-  Open: "bg-[#1e2740] text-[#e2e8f0]",
-  Pending: "bg-[#1e2740] text-[#e2e8f0]",
-  Submitted: "bg-sky-500/15 text-sky-400 border border-sky-500/30",
-  "In Progress": "bg-sky-500/15 text-sky-400 border border-sky-500/30",
-  "Under Review": "bg-amber-500/15 text-amber-400 border border-amber-500/30",
-  "Awaiting Approval": "bg-violet-500/15 text-violet-300 border border-violet-500/30",
-  "To Be Discussed": "bg-orange-500/15 text-orange-300 border border-orange-500/30",
-  "Pending Verification": "bg-amber-500/15 text-amber-400 border border-amber-500/30",
-  "Returned for more info": "bg-amber-500/15 text-amber-400 border border-amber-500/30",
-  Completed: "bg-amber-500/15 text-amber-400 border border-amber-500/30",
-  Overdue: "bg-rose-500/15 text-rose-400 border border-rose-500/30",
-  Rejected: "bg-rose-500/15 text-rose-400 border border-rose-500/30",
-  Verified: "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30",
-  Approved: "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30",
-  Resolved: "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30",
-  Active: "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30",
+  Open: "bg-[#bfbcb4]/35 text-[#51426e] border border-[#bfbcb4]",
+  Pending: "bg-[#efd5b6] text-[#51426e] border border-[#aa907a]/50",
+  Submitted: "bg-[#f9ca76]/35 text-[#8a5514] border border-[#fab247]/50",
+  "In Progress": "bg-[#fab247]/25 text-[#8a5514] border border-[#fab247]/55",
+  "Under Review": "bg-[#cdb550]/25 text-[#6b5b15] border border-[#cdb550]/55",
+  "Awaiting Approval": "bg-[#51426e]/15 text-[#51426e] border border-[#51426e]/35",
+  "To Be Discussed": "bg-[#f5b26e]/35 text-[#9a4d19] border border-[#c48044]/50",
+  "Pending Verification": "bg-[#f9ca76]/40 text-[#8a5514] border border-[#fab247]/55",
+  "Returned for more info": "bg-[#f5b26e]/35 text-[#9a4d19] border border-[#c48044]/50",
+  Completed: "bg-[#8eba4e]/20 text-[#4f7320] border border-[#8eba4e]/50",
+  Released: "bg-[#8eba4e]/20 text-[#4f7320] border border-[#8eba4e]/50",
+  Overdue: "bg-[#ec532f]/15 text-[#c93b1a] border border-[#ec532f]/40",
+  Rejected: "bg-[#ec532f]/15 text-[#c93b1a] border border-[#ec532f]/40",
+  Verified: "bg-[#8eba4e]/25 text-[#4a6b1e] border border-[#8eba4e]/55",
+  Approved: "bg-[#8eba4e]/25 text-[#4a6b1e] border border-[#8eba4e]/55",
+  Resolved: "bg-[#8eba4e]/25 text-[#4a6b1e] border border-[#8eba4e]/55",
+  Active: "bg-[#8eba4e]/20 text-[#4f7320] border border-[#8eba4e]/50",
 };
 
 // Color-coded pill for the standard record statuses.
 export default function StatusBadge({ status }) {
-  if (!status) return <span className="text-sm text-[#a0aec0]">—</span>;
-  const cls = STYLES[status] || "bg-[#1e2740] text-[#a0aec0]";
+  if (!status) return <span className="text-sm text-[#756256]">—</span>;
+  const cls = STYLES[status] || "bg-[#bfbcb4]/35 text-[#51426e]";
   return (
     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap ${cls}`}>
       {status}

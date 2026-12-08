@@ -8,7 +8,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { SlidersHorizontal, X } from "lucide-react";
-import { loadMachineOptions, loadProductOptions } from "@/lib/masterOptions";
+import { loadLineTypeOptions, loadProductOptions } from "@/lib/masterOptions";
+import { ACTUAL_PACKAGING_LINES } from "@/lib/shiftLogConstants";
+import { BASELINE_PACKAGING_LINES } from "@/lib/baselineCapacityData";
 
 const Section = ({ title, children }) => (
   <div className="mt-4 first:mt-0">
@@ -43,8 +45,17 @@ export default function BaselineCapacityModal({ open, onClose, onSave, editData 
 
   useEffect(() => {
     if (!open || opts.products.length) return;
-    Promise.all([loadProductOptions(), loadMachineOptions()])
-      .then(([products, lines]) => setOpts({ products, lines }))
+    Promise.all([loadProductOptions(), loadLineTypeOptions()])
+      .then(([products, dbLines]) => {
+        const merged = Array.from(
+          new Set([
+            ...ACTUAL_PACKAGING_LINES,
+            ...BASELINE_PACKAGING_LINES,
+            ...(dbLines || []).map((l) => l.value).filter(Boolean),
+          ])
+        ).sort();
+        setOpts({ products, lines: merged.map((v) => ({ value: v, label: v })) });
+      })
       .catch(() => {});
   }, [open, opts.products.length]);
 
@@ -58,13 +69,15 @@ export default function BaselineCapacityModal({ open, onClose, onSave, editData 
     setSaving(true);
     try {
       const num = (v) => (v === "" || v === null || v === undefined ? null : Number(v));
+      const upm = num(form.unit_per_minute);
+      const theoUph = num(form.theoretical_uph) ?? (upm !== null ? Math.round(upm * 60) : null);
       await onSave({
         ...form,
         machine_setup_time_min: num(form.machine_setup_time_min),
         acceptable_downtime_min: num(form.acceptable_downtime_min),
         manpower_req: num(form.manpower_req),
-        unit_per_minute: num(form.unit_per_minute),
-        theoretical_uph: num(form.theoretical_uph),
+        unit_per_minute: upm,
+        theoretical_uph: theoUph,
         adjusted_uph: num(form.adjusted_uph),
       });
       onClose();

@@ -3,11 +3,11 @@ import { Link } from "react-router-dom";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
 
 const COLORS = {
-  Caps: "#ef4444",
-  Bottles: "#f97316",
-  Labels: "#0284c7",
-  Cartons: "#8b5cf6",
-  Other: "#64748b",
+  Caps: "#ec532f",
+  Bottles: "#fab247",
+  Labels: "#51426e",
+  Cartons: "#c48044",
+  Other: "#aa907a",
 };
 
 export default function ScrapBreakdownChart({ data = {} }) {
@@ -24,7 +24,7 @@ export default function ScrapBreakdownChart({ data = {} }) {
   const topSource = total > 0 ? chartData.reduce((max, d) => (d.value > max.value ? d : max), chartData[0]) : { name: "None", value: 0 };
 
   return (
-    <div className="bg-slate-50 rounded-xl border border-slate-200 p-5 flex flex-col">
+    <div className="bg-white rounded-xl border border-slate-200 p-5 flex flex-col shadow-sm">
       <h3 className="font-semibold text-[#0F294A]">Packaging Scrap Breakdown</h3>
       <p className="text-sm text-slate-500 mb-3">By Component Type</p>
       <div className="flex-1 flex items-center justify-center min-h-[180px]">
