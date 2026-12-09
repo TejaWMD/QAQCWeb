@@ -181,9 +181,6 @@ export default function AttentionDashboard() {
           <h1 className="text-xl sm:text-2xl font-extrabold text-[#41335c] leading-tight">
             {greeting}, {firstName}
           </h1>
-          <p className="text-sm text-[#5f4d43] mt-0.5">
-            Here&apos;s your live WMG Factory quality &amp; operations snapshot.
-          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="px-3.5 py-1.5 rounded-full bg-[#f9ca76]/45 text-[#41335c] border border-[#fab247]/60 text-xs font-extrabold">

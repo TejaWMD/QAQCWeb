@@ -458,9 +458,6 @@ export default function ProductPositiveRelease() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-[#0F294A] text-lg font-semibold">Product Positive Release</h2>
-          <p className="text-xs text-slate-500">
-            Scan carton QR → auto-verify against Fixed Datasheet (incl. SKU &amp; Carton Barcode) → confirm release
-          </p>
         </div>
         <Button
           variant="outline"

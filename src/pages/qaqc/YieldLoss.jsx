@@ -10,9 +10,6 @@ export default function YieldLoss() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-[#0F294A] text-lg font-semibold">Residual Product Loss</h2>
-          <p className="text-xs text-[#64748B] mt-0.5">
-            Product retained in tanks, pipes, and equipment: auto-calculated planned output (cartons) in Production Schedule vs actual quantity produced from Daily Packaging Data (using the same batch number).
-          </p>
         </div>
       </div>
 

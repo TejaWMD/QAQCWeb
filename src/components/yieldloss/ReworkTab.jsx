@@ -173,7 +173,6 @@ export default function ReworkTab({ settings }) {
         </div>
       )}
 
-      <p className={labelClass}>Reused lots appear on the Traceability page of both the source and the receiving batch.</p>
 
       <ReworkDialog
         open={open}

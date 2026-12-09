@@ -163,45 +163,32 @@ export default function ResidualLossTab() {
 
   return (
     <div className="space-y-3">
-      <div className={`${panelClass} p-3 flex items-start gap-2.5 bg-[#EBF3FF]/50 border-[#BFD7FF]`}>
-        <Droplets className="w-4 h-4 text-[#1D4ED8] shrink-0 mt-0.5" />
-        <div className="text-xs text-[#334155]">
-          <span className="font-semibold text-[#0F294A]">Residual Product Loss</span> (product retained in tanks, pipes, and equipment) is auto-calculated by comparing{" "}
-          <strong>Planned Output (cartons)</strong> from <strong>Production Schedule</strong> against{" "}
-          <strong>Actual Quantity Produced (cartons)</strong> from <strong>Daily Packaging Data</strong> using the same <strong>Batch Number</strong>.
-        </div>
-      </div>
 
       {/* KPI Summary */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
         <div className={`${panelClass} p-3`}>
           <p className={labelClass}>Matched batches</p>
           <p className="text-xl font-bold text-[#0F294A]">{summary.matchedCount}</p>
-          <p className="text-[10px] text-[#64748B] mt-0.5">{summary.pendingCount} scheduled awaiting packaging</p>
         </div>
         <div className={`${panelClass} p-3`}>
           <p className={labelClass}>Planned output</p>
           <p className="text-xl font-bold text-[#0F294A]">{fmtCtn(summary.plannedCartons)} ctn</p>
-          <p className="text-[10px] text-[#64748B] mt-0.5">from Production Schedule</p>
         </div>
         <div className={`${panelClass} p-3`}>
           <p className={labelClass}>Actual produced</p>
           <p className="text-xl font-bold text-emerald-700">{fmtCtn(summary.actualCartons)} ctn</p>
-          <p className="text-[10px] text-[#64748B] mt-0.5">from Daily Packaging Data</p>
         </div>
         <div className={`${panelClass} p-3`}>
           <p className={labelClass}>Residual loss (ctns)</p>
           <p className={`text-xl font-bold ${summary.lossCartons < 0 ? "text-rose-600" : "text-emerald-700"}`}>
             {summary.lossCartons > 0 ? "+" : ""}{fmtCtn(summary.lossCartons)} ctn
           </p>
-          <p className="text-[10px] text-[#64748B] mt-0.5">{summary.lossKg ? fmtSignedKg(summary.lossKg) : "actual − planned"}</p>
         </div>
         <div className={`${panelClass} p-3`}>
           <p className={labelClass}>Residual loss %</p>
           <p className={`text-xl font-bold ${summary.lossPct < -2 ? "text-rose-600" : summary.lossPct < 0 ? "text-amber-700" : "text-emerald-700"}`}>
             {summary.lossPct > 0 ? "+" : ""}{fmtPct(summary.lossPct)}
           </p>
-          <p className="text-[10px] text-[#64748B] mt-0.5">of planned cartons</p>
         </div>
       </div>
 
@@ -352,10 +339,6 @@ export default function ResidualLossTab() {
           </tbody>
         </table>
       </div>
-
-      <p className={labelClass}>
-        Formula: Residual Loss = Actual Produced − Planned Output (negative when Actual &lt; Planned). Loss (kg) = Actual kg − Planned kg using Net Filling per carton (or Batch Output kg).
-      </p>
     </div>
   );
 }
