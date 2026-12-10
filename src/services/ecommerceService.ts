@@ -117,6 +117,19 @@ async function fetchItemsForOrderIds(orderIds: string[]): Promise<Record<string,
 async function resolveBatchOrderIds(batchNumber: string): Promise<string[] | null> {
   const term = batchNumber.trim();
   if (!term) return null;
+  const joined = await supabase
+    .from('ecom_order_items')
+    .select('order_id, ecom_orders!inner(id)')
+    .ilike('batch_number', escapeIlike(term))
+    .neq('deleted', true)
+    .is('ecom_orders.deleted_at', null)
+    .neq('ecom_orders.deleted', true)
+    .limit(5000);
+
+  if (!joined.error) {
+    return [...new Set((joined.data || []).map((r: any) => r.order_id).filter(Boolean))];
+  }
+
   const { data, error } = await supabase
     .from('ecom_order_items')
     .select('order_id')
@@ -199,13 +212,22 @@ export const ecommerceService = {
     return data as EcomOrder;
   },
 
-  async assignOrderPacker(orderId: string, packerName: string): Promise<EcomOrder> {
+  async assignOrderPacker(
+    orderId: string,
+    packerName: string,
+    packerId?: string | null
+  ): Promise<EcomOrder> {
+    const patch: Record<string, any> = {
+      packer_name: packerName || '',
+      updated_at: new Date().toISOString(),
+    };
+    if (packerId !== undefined) {
+      patch.packer_id = packerId || null;
+    }
+
     const { data, error } = await supabase
       .from('ecom_orders')
-      .update({
-        packer_name: packerName || '',
-        updated_at: new Date().toISOString(),
-      })
+      .update(patch)
       .eq('id', orderId)
       .select('*')
       .single();
@@ -443,6 +465,19 @@ export const ecommerceService = {
   },
 
   async listRecentItemNames(limit = 1000): Promise<string[]> {
+    const joined = await supabase
+      .from('ecom_order_items')
+      .select('item_name, ecom_orders!inner(id)')
+      .neq('deleted', true)
+      .is('ecom_orders.deleted_at', null)
+      .neq('ecom_orders.deleted', true)
+      .order('created_at', { ascending: false })
+      .limit(limit);
+
+    if (!joined.error) {
+      return [...new Set((joined.data || []).map((r: any) => r.item_name).filter(Boolean))];
+    }
+
     const { data, error } = await supabase
       .from('ecom_order_items')
       .select('item_name')
@@ -452,6 +487,47 @@ export const ecommerceService = {
 
     if (error) throw formatSupabaseError('Failed to load scanned item names', error);
     return [...new Set((data || []).map((r: any) => r.item_name).filter(Boolean))];
+  },
+
+  async lookupBatchMetadata(batchNumber: string): Promise<{
+    item_name: string;
+    batch_number: string;
+    expiry_date: string;
+    manufacturing_date: string;
+    sku: string;
+    gtin: string;
+    description: string;
+  } | null> {
+    const clean = batchNumber.trim();
+    if (!clean) return null;
+    const { data: batchRows, error: batchError } = await supabase
+      .from('batch_records')
+      .select('*')
+      .ilike('batch_number', escapeIlike(clean))
+      .neq('deleted', true)
+      .order('created_at', { ascending: false })
+      .limit(1);
+
+    if (batchError || !batchRows?.length) return null;
+    const rec: any = batchRows[0];
+    let prod: any = null;
+    if (rec.product_id) {
+      const { data: prodRows } = await supabase
+        .from('products')
+        .select('id, product_code, product_name, display_name, carton_description, carton_barcode, barcode')
+        .eq('id', rec.product_id)
+        .limit(1);
+      prod = prodRows?.[0] || null;
+    }
+    return {
+      item_name: String(rec.product_name || prod?.display_name || prod?.product_name || '').trim(),
+      batch_number: String(rec.batch_number || clean).trim(),
+      expiry_date: rec.expiry_date ? String(rec.expiry_date).slice(0, 10) : '',
+      manufacturing_date: rec.production_date ? String(rec.production_date).slice(0, 10) : '',
+      sku: String(rec.product_code || prod?.product_code || '').trim(),
+      gtin: String(prod?.carton_barcode || prod?.barcode || '').trim(),
+      description: String(prod?.carton_description || rec.product_name || '').trim(),
+    };
   },
 
   // ---------------- PACKERS ----------------

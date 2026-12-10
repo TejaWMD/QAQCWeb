@@ -10,6 +10,55 @@ import { todayStr } from "@/lib/warehouse";
 const upper = (v) => (v || "").trim().toUpperCase();
 
 // ---- order link ------------------------------------------------------------
+const findOrderForBatch = async (record) => {
+  if (!record) return null;
+  if (record.order_id) {
+    const byId = await base44.entities.ProductionOrder.get(record.order_id).catch(() => null);
+    if (byId && !byId.deleted) return byId;
+  }
+  if (record.order_number) {
+    const page = await base44.entities.ProductionOrder.filter({ order_number: record.order_number }, { limit: 1 }).catch(() => ({ items: [] }));
+    const match = (page?.items || []).find((o) => !o.deleted);
+    if (match) return match;
+  }
+  return null;
+};
+
+const sameRecordedBatch = (entry, record) =>
+  (record.id && entry?.record_id && entry.record_id === record.id) ||
+  (record.batch_number && upper(entry?.batch_number) === upper(record.batch_number));
+
+// Keeps ProductionOrder.recorded_batches and produced_cartons synced when a batch is edited.
+export const syncBatchOnOrder = async ({ record, cartons }) => {
+  const order = await findOrderForBatch(record);
+  if (!order) return null;
+  const entries = order.recorded_batches || [];
+  let changed = false;
+  const recorded_batches = entries.map((e) => {
+    if (!sameRecordedBatch(e, record)) return e;
+    const nextCartons = num(cartons);
+    if (num(e.cartons) === nextCartons) return e;
+    changed = true;
+    return { ...e, cartons: nextCartons };
+  });
+  if (!changed) return order;
+  const produced_cartons = recorded_batches.reduce((sum, e) => sum + num(e.cartons), 0);
+  const updated = await base44.entities.ProductionOrder.update(order.id, { recorded_batches, produced_cartons });
+  return updated || { ...order, recorded_batches, produced_cartons };
+};
+
+// Removes a deleted batch from ProductionOrder.recorded_batches and recalculates produced_cartons.
+export const removeBatchFromOrder = async ({ record }) => {
+  const order = await findOrderForBatch(record);
+  if (!order) return null;
+  const entries = order.recorded_batches || [];
+  const recorded_batches = entries.filter((e) => !sameRecordedBatch(e, record));
+  if (recorded_batches.length === entries.length) return order;
+  const produced_cartons = recorded_batches.reduce((sum, e) => sum + num(e.cartons), 0);
+  const updated = await base44.entities.ProductionOrder.update(order.id, { recorded_batches, produced_cartons });
+  return updated || { ...order, recorded_batches, produced_cartons };
+};
+
 // Saving a batch marks it on the order and adds its cartons to the produced total.
 export const recordBatchOnOrder = async ({ order, batchNumber, cartons, recordId, user }) => {
   if (!order) return null;

@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import EvidenceUpload from "@/components/factoryops/EvidenceUpload";
 import ProductPicker from "@/components/labels/ProductPicker";
 import { loadProductLinkData } from "@/lib/productLinks";
@@ -32,7 +33,13 @@ const initialValues = (fields, initialData = null) => {
         values[f.key] = initialData[f.key];
       }
     } else {
-      values[f.key] = f.type === "checkbox" ? false : f.default !== undefined ? f.default : "";
+      values[f.key] = f.type === "checkbox"
+        ? false
+        : f.default !== undefined
+          ? f.default
+          : f.defaultValue !== undefined
+            ? f.defaultValue
+            : "";
     }
   });
   return values;
@@ -171,7 +178,19 @@ export default function AddRecordDialog({ open, onOpenChange, title, fields, ini
                     )}
                   </div>
                   {f.type === "product" ? (
-                    <ProductPicker products={link.products} value={values.product_id} onChange={pickProduct} />
+                    <ProductPicker
+                      products={link.products}
+                      value={
+                        values.product_id ||
+                        link.products.find(
+                          (p) =>
+                            (values.product_code && p.product_code === values.product_code) ||
+                            (values.product_name && p.product_name === values.product_name)
+                        )?.id ||
+                        ""
+                      }
+                      onChange={pickProduct}
+                    />
                   ) : f.type === "batch" ? (
                     <Input
                       id={f.key}
@@ -205,13 +224,30 @@ export default function AddRecordDialog({ open, onOpenChange, title, fields, ini
                         ))}
                       </SelectContent>
                     </Select>
+                  ) : f.type === "select" && f.allowCustom ? (
+                    <SearchableSelect
+                      id={f.key}
+                      value={values[f.key] || ""}
+                      onValueChange={(v) => {
+                        const match = (f.options || []).find((opt) => (typeof opt === "string" ? opt : opt?.value) === v);
+                        if (match && typeof match === "object" && match.meta && typeof match.meta === "object") {
+                          setValues((prev) => ({ ...prev, [f.key]: v, ...match.meta }));
+                        } else {
+                          set(f.key, v);
+                        }
+                      }}
+                      options={f.options || []}
+                      placeholder={`Select or enter ${f.label}`}
+                      allowCustom
+                      className="bg-white border-[#E2E8F0] text-[#0F294A]"
+                    />
                   ) : f.type === "select" ? (
                     <Select value={values[f.key] || undefined} onValueChange={(v) => set(f.key, v)}>
                       <SelectTrigger id={f.key} className="bg-white border-[#E2E8F0] text-[#0F294A]">
                         <SelectValue placeholder={`Select ${f.label}`} />
                       </SelectTrigger>
                       <SelectContent>
-                        {f.options.map((opt) => {
+                        {f.options.map((opt, idx) => {
                           if (opt && typeof opt === "object" && Array.isArray(opt.options)) {
                             return (
                               <SelectGroup key={opt.group}>
@@ -222,7 +258,7 @@ export default function AddRecordDialog({ open, onOpenChange, title, fields, ini
                           }
                           const value = typeof opt === "string" ? opt : opt.value;
                           const label = typeof opt === "string" ? opt : opt.label;
-                          return <SelectItem key={value} value={value}>{label}</SelectItem>;
+                          return <SelectItem key={`${value}-${idx}`} value={value}>{label}</SelectItem>;
                         })}
                       </SelectContent>
                     </Select>

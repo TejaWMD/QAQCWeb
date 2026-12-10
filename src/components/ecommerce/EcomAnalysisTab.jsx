@@ -47,14 +47,15 @@ export default function EcomAnalysisTab() {
   }, [loadData]);
 
   const stats = useMemo(() => {
-    const shopeeMap = {};
-    const tiktokMap = {};
-    const costMap = {};
+    const normKey = (v) => String(v || '').trim().toLowerCase();
+    const productByExact = {};
+    const productByNorm = {};
     products.forEach((p) => {
-      shopeeMap[p.item_name] = p.shopee_price || 0;
-      tiktokMap[p.item_name] = p.tiktok_price || 0;
-      costMap[p.item_name] = p.cost || 0;
+      productByExact[p.item_name] = p;
+      const key = normKey(p.item_name);
+      if (key && !productByNorm[key]) productByNorm[key] = p;
     });
+    const lookupProduct = (name) => productByExact[name] || productByNorm[normKey(name)] || null;
 
     const filteredOrders =
       platform === 'all' ? orders : orders.filter((o) => o.platform === platform);
@@ -67,17 +68,18 @@ export default function EcomAnalysisTab() {
 
     const revenue = filteredItems.reduce((sum, item) => {
       const order = orderMap[item.order_id];
+      const prod = lookupProduct(item.item_name);
       const price =
         order?.platform === 'TIKTOK'
-          ? tiktokMap[item.item_name] || 0
-          : shopeeMap[item.item_name] || 0;
+          ? prod?.tiktok_price || 0
+          : prod?.shopee_price || 0;
       return sum + (item.quantity || 0) * price;
     }, 0);
 
-    const totalCost = filteredItems.reduce(
-      (sum, item) => sum + (item.quantity || 0) * (costMap[item.item_name] || 0),
-      0
-    );
+    const totalCost = filteredItems.reduce((sum, item) => {
+      const prod = lookupProduct(item.item_name);
+      return sum + (item.quantity || 0) * (prod?.cost || 0);
+    }, 0);
     const profit = revenue - totalCost;
     const totalItems = filteredItems.reduce((sum, item) => sum + (item.quantity || 0), 0);
 

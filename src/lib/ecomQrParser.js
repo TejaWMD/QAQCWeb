@@ -24,7 +24,8 @@ const LAYOUT_HINTS =
   'C) B plus an extra trailing field; ' +
   'D) batch | product | SKU | description | manufactured | expiry | extra field; ' +
   'E) batch | product | SKU | description | manufactured | expiry; ' +
-  'F) batch | product | SKU | manufactured | expiry [| extra field].';
+  'F) batch | product | SKU | manufactured | expiry [| extra field]; ' +
+  'G) [GTIN |] product | description | SKU | batch | expiry (Label Generator).';
 
 // Shows CR, LF, STX/ETX and friends so a raw scanner payload can be read and copied.
 export function toVisibleEscapes(value) {
@@ -38,6 +39,7 @@ export function toVisibleEscapes(value) {
 
 export function normalizeQrText(raw) {
   return String(raw ?? '')
+    .replace(/^(\]Q3|\]d2|\]C1)/i, '')
     .replace(/[\r\n]+/g, ' ')
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\uFEFF]/g, '')
     .trim();
@@ -104,12 +106,32 @@ export function formatDisplayDate(value) {
   return `${day}/${month}/${year}`;
 }
 
-/** Batch <PREFIX><DDMMYY><LETTER> -> ISO manufactured date, else ''. */
+/** Batch <PREFIX><DDMMYY[YY]><LETTERS> -> ISO manufactured date, else ''. */
 export function deriveManufacturedFromBatch(batchNumber) {
-  const match = /^([A-Za-z]{2,})(\d{6})([A-Za-z])$/.exec(String(batchNumber ?? '').trim());
-  if (!match) return '';
-  const digits = match[2];
-  return parseDateValue(`${digits.slice(0, 2)}/${digits.slice(2, 4)}/20${digits.slice(4, 6)}`) || '';
+  const clean = String(batchNumber ?? '').trim();
+  const match = /^([A-Za-z]{2,})(\d{8}|\d{6})([A-Za-z]{1,3})$/.exec(clean);
+  if (match) {
+    const digits = match[2];
+    const year = digits.length === 8 ? digits.slice(4, 8) : `20${digits.slice(4, 6)}`;
+    return parseDateValue(`${digits.slice(0, 2)}/${digits.slice(2, 4)}/${year}`) || '';
+  }
+  const prefixed = /^[A-Za-z0-9]{4,20}((?:0[1-9]|[12]\d|3[01])(?:0[1-9]|1[0-2])(?:20\d{2}|\d{2}))[A-Za-z]{1,3}$/.exec(clean);
+  if (prefixed) {
+    const digits = prefixed[1];
+    const year = digits.length === 8 ? digits.slice(4, 8) : `20${digits.slice(4, 6)}`;
+    return parseDateValue(`${digits.slice(0, 2)}/${digits.slice(2, 4)}/${year}`) || '';
+  }
+  return '';
+}
+
+function isBatchLikeToken(value) {
+  const tok = String(value ?? '').trim();
+  if (!tok || /\s/.test(tok)) return false;
+  return (
+    !!deriveManufacturedFromBatch(tok) ||
+    /^[A-Za-z]{2,6}\d{6,8}[A-Za-z]{1,3}$/.test(tok) ||
+    /^[A-Za-z0-9_-]{4,24}$/.test(tok) && /\d/.test(tok) && /[A-Za-z]/.test(tok)
+  );
 }
 
 function hasValidCheckDigit(gtin) {
@@ -158,8 +180,10 @@ function finalize(candidate, fields) {
   const missing = [];
   if (!batchNumber) missing.push('batch number');
   if (!itemName) missing.push('product name');
-  if (!sku) missing.push('SKU');
-  if (!manufacturingDate && !suggestion) missing.push('manufactured date');
+  if (!sku && !candidate.allowEmptySku) missing.push('SKU');
+  if (!manufacturingDate && !suggestion && !candidate.allowMissingManufactured) {
+    missing.push('manufactured date');
+  }
   if (!expiryDate) missing.push('expiry date');
   if (missing.length) return unrecognised(fields, `Missing ${missing.join(', ')}.`);
 
@@ -173,6 +197,8 @@ function finalize(candidate, fields) {
     warnings.push(
       `Manufactured date is not on the label — ${formatDisplayDate(suggestion)} derived from batch ${batchNumber}, please confirm.`
     );
+  } else if (!manufacturingDate && candidate.allowMissingManufactured) {
+    warnings.push('Manufactured date is not included on this label — verify against batch records if needed.');
   }
   if (gtin && !hasValidCheckDigit(gtin)) {
     warnings.push(`GTIN ${gtin} failed the GS1 check digit — please verify the label.`);
@@ -350,6 +376,52 @@ function parsePositional(fields) {
     parts = before.slice(1);
   }
 
+  // Label Generator (`batchQrPayload`) emits `[barcode, name, desc, code, batch, exp]`
+  // with only a single expiry date at the end and the batch number immediately before it.
+  const isLabelGeneratorOrder =
+    !manufacturingDate &&
+    anchorIndex === fields.length - 1 &&
+    parts.length >= 2 &&
+    (isBatchLikeToken(parts[parts.length - 1]) || (!isBatchLikeToken(parts[0]) && parts.length >= 4));
+
+  if (isLabelGeneratorOrder) {
+    const batchNumber = parts[parts.length - 1] || '';
+    const itemName = parts[0] || '';
+    let description = '';
+    let sku = '';
+    if (parts.length >= 4) {
+      description = parts[1] || '';
+      sku = parts[2] || '';
+      if (parts.length > 4) {
+        warnings.push(`Ignored extra fields: ${parts.slice(4).join(', ')}.`);
+      }
+    } else if (parts.length === 3) {
+      const mid = parts[1] || '';
+      if (mid && !/\s/.test(mid) && mid !== itemName) {
+        sku = mid;
+        description = itemName;
+      } else {
+        description = mid || itemName;
+      }
+    }
+    return finalize(
+      {
+        format: 'label',
+        gtin,
+        batch_number: batchNumber,
+        item_name: itemName,
+        sku,
+        description,
+        manufacturing_date: '',
+        expiry_date: expiryDate,
+        allowEmptySku: true,
+        allowMissingManufactured: true,
+        warnings,
+      },
+      fields
+    );
+  }
+
   const [batchNumber = '', itemName = '', sku = '', description = '', ...extraBefore] = parts;
   if (extraBefore.length) warnings.push(`Ignored extra fields: ${extraBefore.join(', ')}.`);
 
@@ -371,22 +443,54 @@ function parsePositional(fields) {
   );
 }
 
+function parseTraceUrlPayload(text) {
+  if (!/^https?:\/\//i.test(text) && !/[?&#]batch=/i.test(text)) return null;
+  const m = /[?&#]batch=([^&#\s]+)/i.exec(text);
+  if (!m?.[1]) return null;
+  let batch = '';
+  try {
+    batch = decodeURIComponent(m[1]).trim().toUpperCase();
+  } catch {
+    batch = String(m[1]).trim().toUpperCase();
+  }
+  if (!batch) return null;
+  return {
+    ok: true,
+    format: 'trace-url',
+    lookupBatchOnly: true,
+    warnings: [],
+    data: {
+      gtin: '',
+      item_name: '',
+      batch_number: batch,
+      expiry_date: '',
+      sku: '',
+      description: '',
+      manufacturing_date: deriveManufacturedFromBatch(batch) || '',
+      suggested_manufacturing_date: '',
+    },
+  };
+}
+
 function parseJsonPayload(text) {
   try {
     const data = JSON.parse(text);
-    if (data && typeof data === 'object' && data.item_name) {
+    const itemName = data?.item_name || data?.product_name || data?.product || '';
+    if (data && typeof data === 'object' && itemName) {
       return {
         ok: true,
         format: 'json',
         warnings: [],
         data: {
-          gtin: data.gtin || '',
-          item_name: data.item_name,
-          batch_number: data.batch_number || '',
-          expiry_date: data.expiry_date || '',
-          sku: data.sku || '',
-          description: data.description || '',
-          manufacturing_date: data.manufacturing_date || '',
+          gtin: String(data.gtin || data.carton_barcode || data.barcode || ''),
+          item_name: String(itemName).trim(),
+          batch_number: String(data.batch_number || data.batch || '').trim(),
+          expiry_date: parseDateValue(data.expiry_date || data.exp) || String(data.expiry_date || data.exp || ''),
+          sku: String(data.sku || data.product_code || data.item_code || '').trim(),
+          description: String(data.description || data.carton_description || '').trim(),
+          manufacturing_date:
+            parseDateValue(data.manufacturing_date || data.production_date) ||
+            String(data.manufacturing_date || data.production_date || ''),
           suggested_manufacturing_date: '',
         },
       };
@@ -404,6 +508,9 @@ function parseJsonPayload(text) {
 export function parseProductQR(raw) {
   const text = normalizeQrText(raw);
   if (!text) return malformed('No QR code data was read. Please scan again.');
+
+  const traceUrl = parseTraceUrlPayload(text);
+  if (traceUrl) return traceUrl;
 
   const json = parseJsonPayload(text);
   if (json) return json;

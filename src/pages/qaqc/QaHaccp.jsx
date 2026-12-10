@@ -249,6 +249,10 @@ export default function QaHaccp() {
           value: p.product_name,
           label: p.product_name,
           sublabel: [p.product_code, p.brand].filter(Boolean).join(" · ") || undefined,
+          meta: {
+            product_id: p.id || "",
+            product_code: p.product_code || "",
+          },
         })),
     [products]
   );
@@ -257,12 +261,12 @@ export default function QaHaccp() {
     () => [
       { key: "batch_number", label: "Batch #", required: true, placeholder: "e.g. DSJ291026A" },
       { key: "product_name", label: "Product", type: "select", options: productOptions, allowCustom: true, required: true },
-      { key: "product_code", label: "Product Code", placeholder: "Optional SKU code" },
+      { key: "product_code", label: "Product Code", placeholder: "Auto-filled or optional SKU code" },
       { key: "production_line", label: "Packaging Line", type: "select", options: packagingLineOptions },
       { key: "hold_qty", label: "Hold Quantity (pcs)", type: "number", placeholder: "e.g. 240" },
       { key: "hold_reason", label: "Hold Reason", type: "textarea", required: true, placeholder: "Reason batch is placed on quarantine/hold" },
-      { key: "held_by", label: "Held By", defaultValue: actingUserName(user) || "" },
-      { key: "owner", label: "Owner", defaultValue: actingUserName(user) || "" },
+      { key: "held_by", label: "Held By", default: actingUserName(user) || "" },
+      { key: "owner", label: "Owner", default: actingUserName(user) || "" },
       { key: "release_approval", label: "Release Approval / Disposition", placeholder: "QA disposition or approver name" },
       { key: "notes", label: "Notes", type: "textarea" },
       { key: "evidence_file", label: "Evidence", type: "file" },

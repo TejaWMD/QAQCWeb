@@ -83,7 +83,7 @@ export default function EcomPackerTab() {
     try {
       const updated = await ecommerceService.markOrderPacked(order.id, {
         packer_id: user?.id || null,
-        ...(order.packer_name ? {} : { packer_name: actorName }),
+        ...(order.packer_name ? {} : { packer_name: myPackerName || actorName }),
       });
       setOrder(updated);
       setStep('done');

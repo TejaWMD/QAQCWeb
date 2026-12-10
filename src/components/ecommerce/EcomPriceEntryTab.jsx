@@ -63,8 +63,15 @@ export default function EcomPriceEntryTab({ canViewCost }) {
     loadProducts();
   }, [loadProducts]);
 
-  const allProductNames = new Set(products.map((p) => p.item_name));
-  const unmatchedNames = scannedItemNames.filter((name) => !allProductNames.has(name));
+  const normName = (v) => String(v || '').trim().toLowerCase();
+  const allProductKeys = new Set(products.map((p) => normName(p.item_name)));
+  const seenUnmatched = new Set();
+  const unmatchedNames = scannedItemNames.filter((name) => {
+    const key = normName(name);
+    if (!key || allProductKeys.has(key) || seenUnmatched.has(key)) return false;
+    seenUnmatched.add(key);
+    return true;
+  });
 
   const getFieldValue = (product, field) => {
     const edit = edits[product.id];
@@ -82,11 +89,16 @@ export default function EcomPriceEntryTab({ canViewCost }) {
   const nextSortOrder = () => (products.length ? (products[0].sort_order ?? 0) - 1 : 0);
 
   const addProduct = async () => {
-    if (!newProduct.item_name.trim()) return;
+    const cleanName = newProduct.item_name.trim();
+    if (!cleanName) return;
+    if (allProductKeys.has(normName(cleanName))) {
+      toast.error(`"${cleanName}" is already in the price list.`);
+      return;
+    }
     setAdding(true);
     try {
       const created = await ecommerceService.createProduct({
-        item_name: newProduct.item_name.trim(),
+        item_name: cleanName,
         shopee_price: parseFloat(newProduct.shopee_price) || 0,
         tiktok_price: parseFloat(newProduct.tiktok_price) || 0,
         cost: canViewCost ? parseFloat(newProduct.cost) || 0 : 0,
@@ -104,17 +116,19 @@ export default function EcomPriceEntryTab({ canViewCost }) {
   };
 
   const quickAddFromItem = async (itemName) => {
+    const cleanName = String(itemName || '').trim();
+    if (!cleanName || allProductKeys.has(normName(cleanName))) return;
     setAdding(true);
     try {
       const created = await ecommerceService.createProduct({
-        item_name: itemName,
+        item_name: cleanName,
         shopee_price: 0,
         tiktok_price: 0,
         cost: 0,
         sort_order: nextSortOrder(),
       });
       setProducts((prev) => [created, ...prev]);
-      toast.success(`Added "${itemName}" to price list.`);
+      toast.success(`Added "${cleanName}" to price list.`);
     } catch (err) {
       toast.error(err?.message || 'Failed to add product.');
     } finally {

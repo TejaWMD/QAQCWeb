@@ -25,6 +25,7 @@ import {
 } from "@/lib/labels";
 import { loadProducts } from "@/lib/planning";
 import { cleanBarcode } from "@/lib/productMaster";
+import { removeBatchFromOrder, syncBatchOnOrder } from "@/lib/batchTrace";
 import { fmtQty } from "@/lib/production";
 import { actingUserName } from "@/lib/permissions";
 import { downloadCsv, todayStr } from "@/lib/warehouse";
@@ -123,6 +124,7 @@ export default function BatchRecords({ embedded = false, onChanged } = {}) {
     if (!window.confirm(`Delete batch record "${record.batch_number}" (${record.product_name})?`)) return;
     try {
       await base44.entities.BatchRecord.update(record.id, { deleted: true });
+      await removeBatchFromOrder({ record }).catch(() => {});
       await logLabelAudit({
         user,
         action: "Deleted",
@@ -168,6 +170,7 @@ export default function BatchRecords({ embedded = false, onChanged } = {}) {
         qr_payload: nextQr,
       };
       const updated = await base44.entities.BatchRecord.update(editTarget.id, patch);
+      await syncBatchOnOrder({ record: editTarget, cartons: patch.quantity_cartons }).catch(() => {});
       await logLabelAudit({
         user,
         action: "Updated",

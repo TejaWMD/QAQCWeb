@@ -21,7 +21,7 @@ import { parseProductQR, toVisibleEscapes } from '@/lib/ecomQrParser';
 import EcomScanPad from './EcomScanPad';
 import EcomProductSummary from './EcomProductSummary';
 import EcomSkipPackerDialog from './EcomSkipPackerDialog';
-import { PlatformBadge } from './EcomRecordsTable';
+import { OrderStatusBadge, PlatformBadge } from './EcomRecordsTable';
 
 function StepCard({ title, onBack, children }) {
   return (
@@ -80,6 +80,11 @@ export default function EcomRunnerTab() {
       if (existing) {
         setOrder(existing);
         await loadItems(existing.id);
+        if (existing.status === 'packed') {
+          toast.warning(
+            `Order ${existing.order_code} is already packed${existing.packer_name ? ` (${existing.packer_name})` : ''}.`
+          );
+        }
         setStep('building');
       } else {
         setScannedOrderCode(code);
@@ -110,7 +115,7 @@ export default function EcomRunnerTab() {
     }
   };
 
-  const handleProductScan = (code) => {
+  const handleProductScan = async (code) => {
     setLastRaw(code);
     const result = parseProductQR(code);
     if (!result.ok) {
@@ -119,10 +124,51 @@ export default function EcomRunnerTab() {
       setSuggestedManufactured('');
       return;
     }
+
+    let productData = result.data;
+    let warnings = result.warnings || [];
+
+    if (result.lookupBatchOnly) {
+      setLoading(true);
+      try {
+        const meta = await ecommerceService.lookupBatchMetadata(productData.batch_number);
+        if (!meta || !meta.item_name) {
+          setScanError(`Batch "${productData.batch_number}" was not found in Batch Records.`);
+          setScanWarnings([]);
+          setSuggestedManufactured('');
+          return;
+        }
+        productData = {
+          ...productData,
+          ...meta,
+          suggested_manufacturing_date: meta.manufacturing_date ? '' : productData.suggested_manufacturing_date,
+        };
+      } catch {
+        setScanError(`Failed to look up batch "${productData.batch_number}".`);
+        return;
+      } finally {
+        setLoading(false);
+      }
+    } else if (!productData.manufacturing_date && productData.batch_number) {
+      try {
+        const meta = await ecommerceService.lookupBatchMetadata(productData.batch_number);
+        if (meta?.manufacturing_date) {
+          productData = {
+            ...productData,
+            manufacturing_date: meta.manufacturing_date,
+            suggested_manufacturing_date: '',
+          };
+          warnings = warnings.filter((w) => !w.startsWith('Manufactured date is not'));
+        }
+      } catch {
+        // Non-blocking enrichment from BatchRecord
+      }
+    }
+
     setScanError('');
-    setScannedProduct(result.data);
-    setScanWarnings(result.warnings || []);
-    setSuggestedManufactured(result.data.suggested_manufacturing_date || '');
+    setScannedProduct(productData);
+    setScanWarnings(warnings);
+    setSuggestedManufactured(productData.suggested_manufacturing_date || '');
     setQuantity(1);
     setStep('product_preview');
   };
@@ -167,6 +213,9 @@ export default function EcomRunnerTab() {
   };
 
   const removeItem = async (itemId) => {
+    if (order?.status === 'packed' && !window.confirm('This order is already packed. Remove this item anyway?')) {
+      return;
+    }
     try {
       await ecommerceService.removeOrderItem(itemId);
       setItems((prev) => prev.filter((i) => i.id !== itemId));
@@ -225,9 +274,10 @@ export default function EcomRunnerTab() {
       return;
     }
     const name = packer ? packer.name : '';
+    const packerId = packer ? packer.user_id || packer.id || null : null;
     try {
-      await ecommerceService.assignOrderPacker(order.id, name);
-      setOrder((prev) => ({ ...prev, packer_name: name }));
+      await ecommerceService.assignOrderPacker(order.id, name, packerId);
+      setOrder((prev) => ({ ...prev, packer_name: name, packer_id: packerId }));
       setStep('done');
     } catch (err) {
       toast.error(err?.message || 'Failed to assign packer.');
@@ -325,8 +375,9 @@ export default function EcomRunnerTab() {
             <div>
               <p className="text-xs text-slate-400">Order Code</p>
               <p className="font-bold font-mono text-base text-white mt-0.5">{order?.order_code}</p>
-              <div className="mt-1.5">
+              <div className="mt-1.5 flex items-center gap-2 flex-wrap">
                 <PlatformBadge platform={order?.platform} />
+                {order?.status && <OrderStatusBadge status={order.status} />}
               </div>
             </div>
             <div className="text-right">
@@ -334,6 +385,16 @@ export default function EcomRunnerTab() {
               <p className="font-bold text-2xl text-cyan-300">{items.length}</p>
             </div>
           </div>
+
+          {order?.status === 'packed' && (
+            <div className="bg-amber-500/15 border border-amber-500/30 text-amber-200 text-xs rounded-xl p-3 flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 flex-shrink-0 text-amber-400 mt-0.5" />
+              <span>
+                This order is already marked as <strong>packed</strong>
+                {order.packer_name ? ` by ${order.packer_name}` : ''}. Double-check before modifying items or reassigning the packer.
+              </span>
+            </div>
+          )}
 
           {items.length === 0 ? (
             <div className="text-center py-8 text-slate-400">
