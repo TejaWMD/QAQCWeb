@@ -184,6 +184,7 @@ function normVal(v: any): string {
   return String(v ?? '')
     .trim()
     .replace(/^\*+/, '')
+    .replace(/\s+/g, ' ')
     .toUpperCase();
 }
 
@@ -192,52 +193,96 @@ function normBarcode(v: any): string {
 }
 
 /**
- * Matches parsed QR values (barcode + remaining text tokens) against product records
- * (barcode, carton_barcode, product_code/item_code, product_name, carton_description/product_name_original).
- * The first value that matches identifies the product.
+ * Matches parsed QR values against product records by scoring all available
+ * identifiers (product_code/item_code, product_name/carton_description, barcode/carton_barcode,
+ * batch_prefix, and optional preferredProductCode).
+ * Scoring prevents shared barcodes (e.g. 99 Speedmart vs General variants) from shadowing
+ * an exact product_code or product_name match.
  */
-export function matchParsedQrToProduct(parsed: ParsedQR, products: any[] = []): any | null {
+export function matchParsedQrToProduct(
+  parsed: ParsedQR,
+  products: any[] = [],
+  preferredProductCode?: string
+): any | null {
   if (!parsed || !Array.isArray(products) || products.length === 0) return null;
 
-  const candidates = [
-    parsed.gtin,
-    ...(parsed.textTokens || []),
-    parsed.item_code,
-    parsed.item_name,
-    parsed.description,
-  ]
-    .map((c) => String(c || '').trim())
-    .filter(Boolean);
+  const tokens = (parsed.textTokens || []).map((t) => String(t || '').trim()).filter(Boolean);
+  const codeCandidates = new Set(
+    [
+      parsed.item_code,
+      parsed.sku,
+      ...tokens.filter((t) => !/\s/.test(t) && !/^\d{7,14}$/.test(normBarcode(t))),
+    ]
+      .map(normVal)
+      .filter(Boolean)
+  );
 
-  for (const candidate of candidates) {
-    const clean = normVal(candidate);
-    const bKey = normBarcode(candidate);
-    if (!clean) continue;
+  const nameCandidates = new Set(
+    [parsed.item_name, parsed.description, ...tokens].map(normVal).filter(Boolean)
+  );
 
-    const hit = products.find((p) => {
-      const pBarcode = normBarcode(p.barcode);
-      const pCartonBarcode = normBarcode(p.carton_barcode);
-      if (bKey && /^\d{7,14}$/.test(bKey) && (pBarcode === bKey || pCartonBarcode === bKey)) {
-        return true;
+  const barcodeCandidates = new Set(
+    [parsed.gtin, ...tokens]
+      .map(normBarcode)
+      .filter((b) => !!b && /^\d{7,14}$/.test(b))
+  );
+
+  const prefCode = normVal(preferredProductCode);
+  const qrBatch = normVal(parsed.batch_number);
+
+  let bestProduct: any | null = null;
+  let bestScore = 0;
+
+  for (const p of products) {
+    const skuList = Array.isArray(p.carton_skus) ? p.carton_skus : [];
+    const pCodes = [
+      p.product_code,
+      p.item_code,
+      ...skuList.map((s: any) => s?.item_code),
+    ]
+      .map(normVal)
+      .filter(Boolean);
+
+    const pNames = [
+      p.display_name,
+      p.product_name,
+      p.product_name_original,
+      p.carton_description,
+      p.recipe_name,
+      p.description,
+      p.value,
+      p.label,
+      ...skuList.map((s: any) => s?.description),
+    ]
+      .map(normVal)
+      .filter(Boolean);
+
+    const pBarcodes = [
+      p.barcode,
+      p.carton_barcode,
+      ...skuList.map((s: any) => s?.barcode),
+    ]
+      .map(normBarcode)
+      .filter(Boolean);
+
+    let score = 0;
+    if (pCodes.some((c) => codeCandidates.has(c))) score += 100;
+    if (pNames.some((n) => nameCandidates.has(n))) score += 50;
+    if (pBarcodes.some((b) => barcodeCandidates.has(b))) score += 20;
+
+    if (score > 0) {
+      if (prefCode && pCodes.includes(prefCode)) score += 15;
+      const prefix = normVal(p.batch_prefix);
+      if (qrBatch && prefix && prefix !== 'NA' && prefix !== '-' && qrBatch.startsWith(prefix)) {
+        score += 5;
       }
-      const fields = [
-        p.barcode,
-        p.carton_barcode,
-        p.product_code,
-        p.item_code,
-        p.display_name,
-        p.product_name,
-        p.product_name_original,
-        p.carton_description,
-        p.description,
-        p.value,
-        p.label,
-      ];
-      return fields.some((f) => f && normVal(f) === clean);
-    });
+    }
 
-    if (hit) return hit;
+    if (score > bestScore) {
+      bestScore = score;
+      bestProduct = p;
+    }
   }
 
-  return null;
+  return bestProduct;
 }

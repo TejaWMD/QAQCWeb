@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
 import { actingUserName } from '@/lib/permissions';
+import { logHistory } from '@/lib/historyLog';
 import { ecommerceService } from '@/services/ecommerceService';
 import { formatDateTime, todayLocalDateStr } from '@/lib/ecomTimezone';
 import EcomRecordsTable, { OrderStatusBadge, PlatformBadge } from './EcomRecordsTable';
@@ -87,6 +88,7 @@ export default function EcomRecordsTab({ canDelete, canViewDeleted, onOpenDelete
     ) {
       return;
     }
+    const targetOrder = orders.find((o) => o.id === orderId);
     setDeletingId(orderId);
     try {
       await ecommerceService.softDeleteOrder(orderId, actorName);
@@ -98,6 +100,16 @@ export default function EcomRecordsTab({ canDelete, canViewDeleted, onOpenDelete
       });
       setExpandedOrder(null);
       toast.success('Order moved to Recently Deleted.');
+      logHistory({
+        user,
+        module: 'E-commerce Fulfillment',
+        action: 'Deleted',
+        entity: 'EcomOrder',
+        recordId: orderId,
+        details: `Moved order ${targetOrder?.order_code || orderId} (${targetOrder?.platform || '—'}) to Recently Deleted`,
+        oldValue: targetOrder?.status || 'active',
+        newValue: 'deleted',
+      });
     } catch (err) {
       toast.error(err?.message || 'Failed to delete order.');
     } finally {

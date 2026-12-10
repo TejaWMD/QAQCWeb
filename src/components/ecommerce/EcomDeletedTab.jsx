@@ -11,12 +11,15 @@ import {
 } from 'lucide-react';
 import { ecommerceService } from '@/services/ecommerceService';
 import { formatDateTime } from '@/lib/ecomTimezone';
+import { useAuth } from '@/lib/AuthContext';
+import { logHistory } from '@/lib/historyLog';
 import EcomPagination from './EcomPagination';
 import { OrderStatusBadge, PlatformBadge } from './EcomRecordsTable';
 
 const PAGE_SIZE = 100;
 
 export default function EcomDeletedTab() {
+  const { user } = useAuth();
   const [orders, setOrders] = useState([]);
   const [items, setItems] = useState({});
   const [loading, setLoading] = useState(true);
@@ -46,10 +49,21 @@ export default function EcomDeletedTab() {
   }, [page, loadPage]);
 
   const restore = async (orderId) => {
+    const targetOrder = orders.find((o) => o.id === orderId);
     setActionId(orderId);
     try {
       await ecommerceService.restoreOrder(orderId);
       toast.success('Order restored.');
+      logHistory({
+        user,
+        module: 'E-commerce Fulfillment',
+        action: 'Restored',
+        entity: 'EcomOrder',
+        recordId: orderId,
+        details: `Restored order ${targetOrder?.order_code || orderId} (${targetOrder?.platform || '—'}) from Recently Deleted`,
+        oldValue: 'deleted',
+        newValue: targetOrder?.status || 'building',
+      });
       await loadPage(page);
     } catch (err) {
       toast.error(err?.message || 'Failed to restore order.');
@@ -66,10 +80,21 @@ export default function EcomDeletedTab() {
     ) {
       return;
     }
+    const targetOrder = orders.find((o) => o.id === orderId);
     setActionId(orderId);
     try {
       await ecommerceService.permanentlyDeleteOrder(orderId);
       toast.success('Order permanently deleted.');
+      logHistory({
+        user,
+        module: 'E-commerce Fulfillment',
+        action: 'Deleted',
+        entity: 'EcomOrder',
+        recordId: orderId,
+        details: `Permanently deleted order ${targetOrder?.order_code || orderId} (${targetOrder?.platform || '—'})`,
+        oldValue: targetOrder?.order_code || orderId,
+        newValue: '',
+      });
       await loadPage(page);
     } catch (err) {
       toast.error(err?.message || 'Failed to permanently delete order.');

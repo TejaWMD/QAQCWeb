@@ -1,6 +1,6 @@
 import type { ParsedQR } from '@/lib/qrParser';
 import { matchParsedQrToProduct } from '@/lib/qrParser';
-import { cleanBarcode, barcodeKey, isPapadamProduct, productDisplayName } from '@/lib/productMaster';
+import { cleanBarcode, barcodeKey, deriveDisplayName, isPapadamProduct, productDisplayName } from '@/lib/productMaster';
 
 export interface DatasheetCheckItem {
   field: string;
@@ -52,8 +52,8 @@ export function verifyQrAgainstDatasheet(
   products: any[] = [],
   matchedBatch?: any | null
 ): QrDatasheetVerification {
-  // Primary match from QR payload; fallback to batch record's product_code if QR only had batch #
-  let prod = matchParsedQrToProduct(parsed, products);
+  // Primary match from QR payload; pass batch product_code as tie-breaker for shared barcodes
+  let prod = matchParsedQrToProduct(parsed, products, matchedBatch?.product_code);
   if (!prod && matchedBatch?.product_code) {
     const codeKey = normText(matchedBatch.product_code);
     prod = products.find((p) => normText(p.product_code) === codeKey) || null;
@@ -92,13 +92,24 @@ export function verifyQrAgainstDatasheet(
   const tokens = (parsed.textTokens || []).map((t) => String(t || '').trim()).filter(Boolean);
   const tokenNorms = tokens.map(normText);
 
+  const allowedNames = [
+    dsDisplayName,
+    dsCartonDesc,
+    deriveDisplayName(dsCartonDesc),
+    prod.product_name_original,
+    prod.recipe_name,
+    ...(Array.isArray(prod.carton_skus) ? prod.carton_skus.map((s: any) => s?.description) : []),
+  ]
+    .map(normText)
+    .filter(Boolean);
+
   // 1. Item Code check
-  // For pipe QR, check if any text token looks like a product code (no spaces) or parsed.item_code
+  // For pipe QR, check if any text token looks like a product code (no spaces, not a pure number, not an allowed product name)
   const qrCodeCandidate =
     parsed.format === 'json'
       ? parsed.item_code
       : tokens.find((t) => normText(t) === dsCode) ||
-        tokens.find((t) => !/\s/.test(t) && !/^\d+$/.test(t)) ||
+        tokens.find((t) => !/\s/.test(t) && !/^\d+$/.test(t) && !allowedNames.includes(normText(t))) ||
         '';
   if (qrCodeCandidate && dsCode) {
     const ok = normText(qrCodeCandidate) === dsCode;
@@ -120,15 +131,6 @@ export function verifyQrAgainstDatasheet(
   }
 
   // 2. Product Name / Carton Description check
-  const allowedNames = [
-    dsDisplayName,
-    dsCartonDesc,
-    prod.product_name_original,
-    prod.recipe_name,
-    prod.carton_skus?.[0]?.description,
-  ]
-    .map(normText)
-    .filter(Boolean);
 
   const qrNameTokens = tokens.filter((t) => normText(t) !== normText(qrCodeCandidate) && /\s/.test(t));
   const qrNameCandidate =

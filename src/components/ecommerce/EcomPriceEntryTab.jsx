@@ -13,6 +13,8 @@ import {
   Pencil,
 } from 'lucide-react';
 import { ecommerceService } from '@/services/ecommerceService';
+import { useAuth } from '@/lib/AuthContext';
+import { logHistory } from '@/lib/historyLog';
 import EcomPriceTable from './EcomPriceTable';
 
 const arrayMove = (arr, from, to) => {
@@ -25,6 +27,7 @@ const arrayMove = (arr, from, to) => {
 const fmt = (v) => `RM ${(Number(v) || 0).toFixed(2)}`;
 
 export default function EcomPriceEntryTab({ canViewCost }) {
+  const { user } = useAuth();
   const [products, setProducts] = useState([]);
   const [scannedItemNames, setScannedItemNames] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -108,6 +111,15 @@ export default function EcomPriceEntryTab({ canViewCost }) {
       setNewProduct({ item_name: '', shopee_price: '', tiktok_price: '', cost: '' });
       setShowAdd(false);
       toast.success(`Added "${created.item_name}".`);
+      logHistory({
+        user,
+        module: 'E-commerce Fulfillment',
+        action: 'Created',
+        entity: 'EcomProduct',
+        recordId: created.id,
+        details: `Added E-commerce product "${created.item_name}" (Shopee: ${fmt(created.shopee_price)}, TikTok: ${fmt(created.tiktok_price)}${canViewCost ? `, Cost: ${fmt(created.cost)}` : ''})`,
+        newValue: created.item_name,
+      });
     } catch (err) {
       toast.error(err?.message || 'Failed to add product.');
     } finally {
@@ -129,6 +141,15 @@ export default function EcomPriceEntryTab({ canViewCost }) {
       });
       setProducts((prev) => [created, ...prev]);
       toast.success(`Added "${cleanName}" to price list.`);
+      logHistory({
+        user,
+        module: 'E-commerce Fulfillment',
+        action: 'Created',
+        entity: 'EcomProduct',
+        recordId: created.id,
+        details: `Quick-added E-commerce product "${created.item_name}" to price list`,
+        newValue: created.item_name,
+      });
     } catch (err) {
       toast.error(err?.message || 'Failed to add product.');
     } finally {
@@ -138,10 +159,20 @@ export default function EcomPriceEntryTab({ canViewCost }) {
 
   const deleteProduct = async (productId) => {
     if (!window.confirm('Delete this product from the E-commerce price list?')) return;
+    const target = products.find((p) => p.id === productId);
     try {
       await ecommerceService.deleteProduct(productId);
       setProducts((prev) => prev.filter((p) => p.id !== productId));
       toast.success('Product deleted.');
+      logHistory({
+        user,
+        module: 'E-commerce Fulfillment',
+        action: 'Deleted',
+        entity: 'EcomProduct',
+        recordId: productId,
+        details: `Deleted E-commerce product "${target?.item_name || productId}" from price list`,
+        oldValue: target?.item_name || '',
+      });
     } catch (err) {
       toast.error(err?.message || 'Failed to delete product.');
     }
@@ -157,6 +188,14 @@ export default function EcomPriceEntryTab({ canViewCost }) {
     if (updates.length) {
       try {
         await ecommerceService.bulkUpdateProducts(updates);
+        logHistory({
+          user,
+          module: 'E-commerce Fulfillment',
+          action: 'Updated',
+          entity: 'EcomProduct',
+          recordId: 'reorder',
+          details: `Reordered ${updates.length} E-commerce price list row(s)`,
+        });
       } catch (err) {
         toast.error(err?.message || 'Failed to save new row order.');
       }
@@ -194,6 +233,18 @@ export default function EcomPriceEntryTab({ canViewCost }) {
         .filter(Boolean);
 
       await ecommerceService.bulkUpdateProducts(updates);
+      const changeSummary = updates
+        .map((u) => {
+          const prev = products.find((x) => x.id === u.id);
+          if (!prev) return null;
+          const parts = [];
+          if (u.item_name !== prev.item_name) parts.push(`Name: ${prev.item_name} -> ${u.item_name}`);
+          if (u.shopee_price !== prev.shopee_price) parts.push(`Shopee: ${fmt(prev.shopee_price)} -> ${fmt(u.shopee_price)}`);
+          if (u.tiktok_price !== prev.tiktok_price) parts.push(`TikTok: ${fmt(prev.tiktok_price)} -> ${fmt(u.tiktok_price)}`);
+          if (u.cost !== undefined && u.cost !== prev.cost) parts.push(`Cost: ${fmt(prev.cost)} -> ${fmt(u.cost)}`);
+          return parts.length ? `${u.item_name} (${parts.join(', ')})` : null;
+        })
+        .filter(Boolean);
       setProducts((prev) =>
         prev.map((p) => {
           const u = updates.find((x) => x.id === p.id);
@@ -203,6 +254,17 @@ export default function EcomPriceEntryTab({ canViewCost }) {
       setEdits({});
       setEditMode(false);
       toast.success('Prices saved.');
+      if (changeSummary.length) {
+        logHistory({
+          user,
+          module: 'E-commerce Fulfillment',
+          action: 'Updated',
+          entity: 'EcomProduct',
+          recordId: updates.length === 1 ? updates[0].id : 'bulk',
+          details: `Updated E-commerce price list: ${changeSummary.join(' | ')}`,
+          newValue: `${changeSummary.length} product(s) updated`,
+        });
+      }
     } catch (err) {
       toast.error(err?.message || 'Failed to save prices.');
     } finally {

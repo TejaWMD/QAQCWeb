@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
 import { actingUserName, isEffectiveAdmin } from '@/lib/permissions';
+import { logHistory } from '@/lib/historyLog';
 import { ecommerceService } from '@/services/ecommerceService';
 import EcomScanPad from './EcomScanPad';
 import { PlatformBadge } from './EcomRecordsTable';
@@ -88,6 +89,16 @@ export default function EcomPackerTab() {
       setOrder(updated);
       setStep('done');
       toast.success(`Order ${order.order_code} marked as packed.`);
+      logHistory({
+        user,
+        module: 'E-commerce Fulfillment',
+        action: 'Verified',
+        entity: 'EcomOrder',
+        recordId: updated.id,
+        details: `Packed order ${order.order_code} (${order.platform || '—'}, ${items.length} item${items.length === 1 ? '' : 's'}) · Packer: ${updated.packer_name || myPackerName || actorName}`,
+        oldValue: order.status || 'building',
+        newValue: 'packed',
+      });
     } catch (err) {
       setError(err?.message || 'Failed to mark order as packed.');
     } finally {

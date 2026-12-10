@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
 import { actingUserName } from '@/lib/permissions';
+import { logHistory } from '@/lib/historyLog';
 import { ecommerceService } from '@/services/ecommerceService';
 import { parseProductQR, toVisibleEscapes } from '@/lib/ecomQrParser';
 import EcomScanPad from './EcomScanPad';
@@ -108,6 +109,15 @@ export default function EcomRunnerTab() {
       setOrder(ord);
       setItems([]);
       setStep('building');
+      logHistory({
+        user,
+        module: 'E-commerce Fulfillment',
+        action: 'Created',
+        entity: 'EcomOrder',
+        recordId: ord.id,
+        details: `Created E-commerce order ${ord.order_code} (${platform})`,
+        newValue: `${ord.order_code} (${platform})`,
+      });
     } catch (err) {
       toast.error(err?.message || 'Failed to create order.');
     } finally {
@@ -199,6 +209,15 @@ export default function EcomRunnerTab() {
         runner_name: actorName,
       });
       await loadItems(order.id);
+      logHistory({
+        user,
+        module: 'E-commerce Fulfillment',
+        action: 'Updated',
+        entity: 'EcomOrderItem',
+        recordId: order.id,
+        details: `Added item "${scannedProduct.item_name}" x${quantity} (Batch: ${scannedProduct.batch_number || '—'}) to order ${order.order_code}`,
+        newValue: `${scannedProduct.item_name} x${quantity}`,
+      });
       setScannedProduct(null);
       setScanError('');
       setScanWarnings([]);
@@ -216,9 +235,19 @@ export default function EcomRunnerTab() {
     if (order?.status === 'packed' && !window.confirm('This order is already packed. Remove this item anyway?')) {
       return;
     }
+    const targetItem = items.find((i) => i.id === itemId);
     try {
       await ecommerceService.removeOrderItem(itemId);
       setItems((prev) => prev.filter((i) => i.id !== itemId));
+      logHistory({
+        user,
+        module: 'E-commerce Fulfillment',
+        action: 'Updated',
+        entity: 'EcomOrderItem',
+        recordId: order?.id || itemId,
+        details: `Removed item "${targetItem?.item_name || itemId}"${targetItem?.batch_number ? ` (Batch: ${targetItem.batch_number})` : ''} from order ${order?.order_code || ''}`,
+        oldValue: targetItem ? `${targetItem.item_name} x${targetItem.quantity}` : '',
+      });
     } catch (err) {
       toast.error(err?.message || 'Failed to remove item.');
     }
@@ -261,6 +290,15 @@ export default function EcomRunnerTab() {
       setPackers((prev) => [...prev, created]);
       setNewPackerName('');
       toast.success(`Packer "${created.name}" added.`);
+      logHistory({
+        user,
+        module: 'E-commerce Fulfillment',
+        action: 'Created',
+        entity: 'EcomPacker',
+        recordId: created.id,
+        details: `Added E-commerce packer "${created.name}"`,
+        newValue: created.name,
+      });
     } catch (err) {
       toast.error(err?.message || 'Failed to add packer.');
     } finally {
@@ -277,8 +315,21 @@ export default function EcomRunnerTab() {
     const packerId = packer ? packer.user_id || packer.id || null : null;
     try {
       await ecommerceService.assignOrderPacker(order.id, name, packerId);
+      const prevPacker = order.packer_name || '';
       setOrder((prev) => ({ ...prev, packer_name: name, packer_id: packerId }));
       setStep('done');
+      logHistory({
+        user,
+        module: 'E-commerce Fulfillment',
+        action: 'Updated',
+        entity: 'EcomOrder',
+        recordId: order.id,
+        details: name
+          ? `Assigned packer "${name}" to order ${order.order_code}`
+          : `Skipped packer assignment for order ${order.order_code}`,
+        oldValue: prevPacker,
+        newValue: name || 'Unassigned',
+      });
     } catch (err) {
       toast.error(err?.message || 'Failed to assign packer.');
     }
