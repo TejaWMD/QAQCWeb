@@ -135,6 +135,7 @@ const MODULE_ALIASES = {
   production_line_logs: ["dashboard", "operation_record", "overtime_record", "wastage_records", "baseline_capacity", "activity_logs"],
   create_batch: ["batch_records"],
   qa_haccp: ["task_matrix"],
+  task_matrix: ["qa_haccp"],
   ecommerce: [
     "ecommerce_runner",
     "ecommerce_packer",

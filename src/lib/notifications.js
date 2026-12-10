@@ -166,17 +166,19 @@ async function resolvePushRecipients({
         }
       }
       if (mainAppSupabase && emailsToLookup.length > 0) {
-        const matchedResults = await Promise.all(
-          emailsToLookup.map((email) =>
-            mainAppSupabase
-              .from("users")
-              .select("id, name, email, role, department, status, accessible_apps")
-              .ilike("email", email)
-              .limit(1)
-          )
-        );
-        for (const res of matchedResults) {
-          addMainAppUserIfEligible(Array.isArray(res?.data) ? res.data[0] : null);
+        const emailFilters = emailsToLookup
+          .map((email) => `email.ilike.${email.replace(/[,()*"]/g, "").trim()}`)
+          .filter((f) => f.length > "email.ilike.".length);
+        if (emailFilters.length > 0) {
+          const { data: matchedMainAdmins } = await mainAppSupabase
+            .from("users")
+            .select("id, name, email, role, department, status, accessible_apps")
+            .or(emailFilters.join(","));
+          if (Array.isArray(matchedMainAdmins)) {
+            for (const row of matchedMainAdmins) {
+              addMainAppUserIfEligible(row);
+            }
+          }
         }
       }
     }

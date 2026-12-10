@@ -272,7 +272,8 @@ function applyOperators(q: any, col: string, val: Record<string, any>) {
     matched = true;
     switch (op) {
       case '$ne':
-        out = v === null ? out.not(col, 'is', null) : out.neq(col, v);
+        // PostgREST `.neq(col, true)` excludes rows where `col IS NULL`; `.not(col, 'is', bool)` preserves NULLs.
+        out = v === null || typeof v === 'boolean' ? out.not(col, 'is', v) : out.neq(col, v);
         break;
       case '$eq':
         out = v === null ? out.is(col, null) : out.eq(col, v);
@@ -461,7 +462,7 @@ export function createSupabaseEntity(entityName: string) {
         const col = colName(opts.distinct);
         const execDistinct = async (filterDeleted: boolean) => {
           let dq = supabase.from(table).select(col);
-          if (filterDeleted) dq = dq.neq('deleted', true);
+          if (filterDeleted) dq = dq.not('deleted', 'is', true);
           return dq.limit(opts.limit || 5000);
         };
         let { data, error } = await execDistinct(!opts.includeDeleted);

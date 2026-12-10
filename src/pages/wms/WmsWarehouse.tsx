@@ -20,7 +20,6 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { SearchableSelect } from '@/components/ui/searchable-select';
 import { toast } from 'sonner';
 import { Download, Pencil, Trash2, ArrowUpFromLine, ShieldAlert, AlertTriangle, Search } from 'lucide-react';
-import { loadBatchOptions } from '@/lib/masterOptions';
 import { fmtDay } from '@/lib/labels';
 import { eventStamp, todayStr } from '@/lib/warehouse';
 import { productDisplayName } from '@/lib/productMaster';
@@ -137,16 +136,43 @@ export default function WmsWarehouse() {
     }
   };
 
-  const loadWms = useCallback(async () => {
+  const loadWms = useCallback(async (stockOnly = false) => {
     try {
-      const [sRes, lRes, stRes, wrRes, prodsRes, bats, batchRecRes, holdsRes, prData] = await Promise.all([
+      if (stockOnly) {
+        const [sRes, holdsRes, prData] = await Promise.all([
+          supabase.from('wms_stock_items').select('*').neq('deleted', true).neq('status', 'shipped').order('scanned_at', { ascending: false }),
+          supabase.from('product_holds').select('id, batch_number, hold_reason, status').neq('deleted', true),
+          loadQaSection('positive_releases', DEFAULT_POSITIVE_RELEASES).catch(() => []),
+        ]);
+        if (sRes.error) {
+          console.error('[WMS] Failed to load wms_stock_items:', sRes.error.message);
+          toast.error(`Failed to load WMS stock: ${sRes.error.message}`);
+        } else {
+          setStockItems(sRes.data || []);
+        }
+        if (holdsRes.error) {
+          toast.error(`Failed to load WMS holds: ${holdsRes.error.message}`);
+        } else {
+          setActiveHolds(
+            (holdsRes.data || []).filter((h: any) => !['Released', 'Completed', 'Verified'].includes(h.status))
+          );
+        }
+        setPositiveReleases(Array.isArray(prData) ? prData : []);
+        return;
+      }
+
+      const [sRes, lRes, stRes, wrRes, prodsRes, batchRecRes, holdsRes, prData] = await Promise.all([
         supabase.from('wms_stock_items').select('*').neq('deleted', true).neq('status', 'shipped').order('scanned_at', { ascending: false }),
         supabase.from('rack_lines').select('*').neq('deleted', true).order('sort_order'),
         supabase.from('staging_areas').select('*').neq('deleted', true).order('sort_order'),
         supabase.from('warehouse_racks').select('rack_code').neq('deleted', true).eq('status', 'Active').order('rack_code'),
         supabase.from('products').select('*').neq('deleted', true).order('product_code'),
-        loadBatchOptions(),
-        supabase.from('batch_records').select('batch_number, product_code, product_name, production_date, expiry_date, pcs_per_carton, quantity_cartons, carton_barcode').neq('deleted', true).order('created_at', { ascending: false }).limit(500),
+        supabase
+          .from('batch_records')
+          .select('id, batch_number, product_id, product_code, product_name, machine, production_date, expiry_date, pcs_per_carton, quantity_cartons, carton_barcode')
+          .neq('deleted', true)
+          .order('production_date', { ascending: false })
+          .limit(500),
         supabase.from('product_holds').select('id, batch_number, hold_reason, status').neq('deleted', true),
         loadQaSection('positive_releases', DEFAULT_POSITIVE_RELEASES).catch(() => []),
       ]);
@@ -166,10 +192,23 @@ export default function WmsWarehouse() {
         (holdsRes.data || []).filter((h: any) => !['Released', 'Completed', 'Verified'].includes(h.status))
       );
       setPositiveReleases(Array.isArray(prData) ? prData : []);
+      const batchRows = batchRecRes.data || [];
+      const batchOptions = batchRows
+        .filter((b: any) => b.batch_number)
+        .map((b: any) => {
+          const prodDate = b.production_date ? String(b.production_date).slice(0, 10) : '';
+          return {
+            ...b,
+            production_date: prodDate,
+            value: b.batch_number,
+            label: b.batch_number,
+            sublabel: [b.product_code || b.product_name, prodDate].filter(Boolean).join(' · '),
+          };
+        });
       setOpts({
         products: (prodsRes.data || []).filter((p: any) => p.active !== false && p.status !== 'Inactive' && !p.hidden),
-        batches: bats,
-        batchRecords: batchRecRes.data || [],
+        batches: batchOptions,
+        batchRecords: batchRows,
       });
     } catch (err: any) {
       toast.error(err?.message || 'Failed to load WMS warehouse data.');
@@ -177,22 +216,12 @@ export default function WmsWarehouse() {
   }, []);
 
   useEffect(() => {
-    loadWms();
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const debouncedLoad = () => {
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => {
-        timer = null;
-        loadWms();
-      }, 350);
-    };
-    const channel = supabase
-      .channel('wms-stock-realtime')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'wms_stock_items' }, debouncedLoad)
-      .subscribe();
+    loadWms(false);
+    const unsub = base44.entities.WmsStockItem.subscribe(() => {
+      loadWms(true);
+    }, 350);
     return () => {
-      if (timer) clearTimeout(timer);
-      supabase.removeChannel(channel);
+      unsub?.();
     };
   }, [loadWms]);
 
@@ -455,7 +484,7 @@ export default function WmsWarehouse() {
       setDecodedSummary(null);
       setVerification(null);
       setScanForm({ ...EMPTY_SCAN_FORM, rack: targetRack });
-      loadWms();
+      loadWms(true);
     } finally {
       setBusy(false);
     }
@@ -569,7 +598,7 @@ export default function WmsWarehouse() {
       setIssueCartons('');
       setIssueLoose('');
       setIssueRef('');
-      loadWms();
+      loadWms(true);
     } finally {
       setBusy(false);
     }
@@ -652,7 +681,7 @@ export default function WmsWarehouse() {
       }
 
       setEditTarget(null);
-      loadWms();
+      loadWms(true);
     } finally {
       setBusy(false);
     }
@@ -673,7 +702,7 @@ export default function WmsWarehouse() {
         logWmsAudit('Deleted', item.id, `Deleted WMS stock row ${item.item_code} (${item.batch_number}) at ${item.rack || DEFAULT_STAGING_AREA}`),
       ]);
       toast.success('Deleted.');
-      loadWms();
+      loadWms(true);
     } finally {
       setBusy(false);
     }

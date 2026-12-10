@@ -6,7 +6,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
 import { AlertTriangle, Check, Plus, X } from "lucide-react";
 import ReworkDialog from "@/components/yieldloss/ReworkDialog";
-import { panelClass, primaryButton, labelClass } from "@/components/planning/styles";
+import { panelClass, primaryButton } from "@/components/planning/styles";
 import { actingUserName } from "@/lib/permissions";
 import { loadProducts } from "@/lib/planning";
 import { loadBatchRecords, fmtDay } from "@/lib/labels";

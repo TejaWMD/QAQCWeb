@@ -71,16 +71,20 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (!id.includes('node_modules')) return undefined;
-          if (id.includes('xlsx')) return 'vendor-xlsx';
-          if (id.includes('jspdf')) return 'vendor-jspdf';
-          if (id.includes('html2canvas')) return 'vendor-html2canvas';
-          if (id.includes('html5-qrcode')) return 'vendor-qr';
-          if (id.includes('recharts') || id.includes('d3-')) return 'vendor-charts';
-          if (id.includes('@supabase')) return 'vendor-supabase';
-          if (id.includes('@radix-ui')) return 'vendor-radix';
-          if (id.includes('lucide-react')) return 'vendor-icons';
-          if (id.includes('react-router') || id.includes('react-dom') || id.includes('/react/')) return 'vendor-react';
+          const normId = id.replace(/\\/g, '/');
+          if (!normId.includes('node_modules')) return undefined;
+          if (normId.includes('/xlsx/')) return 'vendor-xlsx';
+          if (normId.includes('/jspdf/')) return 'vendor-jspdf';
+          if (normId.includes('/html2canvas/')) return 'vendor-html2canvas';
+          if (normId.includes('/html5-qrcode/')) return 'vendor-qr';
+          if (normId.includes('/recharts/') || normId.includes('/d3-')) return 'vendor-charts';
+          if (normId.includes('/@supabase/')) return 'vendor-supabase';
+          if (normId.includes('/@radix-ui/')) return 'vendor-radix';
+          if (normId.includes('/@tanstack/')) return 'vendor-query';
+          if (normId.includes('/@hello-pangea/dnd/')) return 'vendor-dnd';
+          if (normId.includes('/date-fns/')) return 'vendor-date';
+          if (normId.includes('/lucide-react/')) return 'vendor-icons';
+          if (normId.includes('/react-router') || normId.includes('/react-dom/') || normId.includes('/react/') || normId.includes('/scheduler/')) return 'vendor-react';
           return 'vendor-misc';
         },
       },
