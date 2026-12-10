@@ -6,7 +6,16 @@ import { useAuth } from '@/lib/AuthContext';
 import { actingUserName } from '@/lib/permissions';
 import { matchParsedQrToProduct, parseQRPayload } from '@/lib/qrParser';
 import { verifyQrAgainstDatasheet, type QrDatasheetVerification } from '@/lib/positiveReleaseCheck';
-import { cleanBarcode, productDisplayName, productStatus } from '@/lib/productMaster';
+import {
+  activeNames,
+  canEditFixedDatasheet,
+  cleanBarcode,
+  loadProductSettings,
+  productDisplayName,
+  productStatus,
+} from '@/lib/productMaster';
+import { loadMachines, loadPackagingItems } from '@/lib/planning';
+import ProductDatasheetDialog from '@/components/productmaster/ProductDatasheetDialog';
 import { formatQtyBreakdown } from '@/lib/pickStock';
 import { useHardwareScanner } from '@/hooks/useHardwareScanner';
 import { playScanBeep } from '@/lib/scanFeedback';
@@ -35,6 +44,7 @@ import {
   ShieldAlert,
   Lock,
   Info,
+  Plus,
 } from 'lucide-react';
 import { loadBatchOptions } from '@/lib/masterOptions';
 import { fmtDay } from '@/lib/labels';
@@ -81,15 +91,31 @@ const EMPTY_SCAN_FORM = {
 
 export default function ProductPositiveRelease() {
   const { user } = useAuth();
+  const canEditDatasheet = canEditFixedDatasheet(user);
   const [activeTab, setActiveTab] = useState<'scan' | 'datasheet'>('scan');
   const [releases, setReleases] = useState<PositiveReleaseRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
 
-  // Fixed datasheet filters
+  // Fixed datasheet filters & edit dialog (restricted to authorized QAQC emails)
   const [dsSearch, setDsSearch] = useState('');
   const [dsBrand, setDsBrand] = useState('all');
+  const [dsDialog, setDsDialog] = useState<{ open: boolean; product: any | null }>({
+    open: false,
+    product: null,
+  });
+  const [dsMeta, setDsMeta] = useState<{
+    machines: any[];
+    packagingItems: any[];
+    brands: string[];
+    customers: string[];
+  }>({
+    machines: [],
+    packagingItems: [],
+    brands: [],
+    customers: [],
+  });
 
   const [qrInput, setQrInput] = useState('');
   const [decodedSummary, setDecodedSummary] = useState<any | null>(null);
@@ -113,7 +139,7 @@ export default function ProductPositiveRelease() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [relData, products, bats, batchRecRes] = await Promise.all([
+      const [relData, products, bats, batchRecRes, machineRows, itemRows, settingsDoc] = await Promise.all([
         loadQaSection('positive_releases', DEFAULT_POSITIVE_RELEASES),
         productService.getActiveProducts().catch(() => []),
         loadBatchOptions(),
@@ -123,6 +149,11 @@ export default function ProductPositiveRelease() {
           .neq('deleted', true)
           .order('created_at', { ascending: false })
           .limit(500),
+        canEditDatasheet ? loadMachines().catch(() => []) : Promise.resolve([]),
+        canEditDatasheet ? loadPackagingItems().catch(() => []) : Promise.resolve([]),
+        canEditDatasheet
+          ? loadProductSettings().catch(() => ({ brands: [], channels: [] }))
+          : Promise.resolve({ brands: [], channels: [] }),
       ]);
       if (batchRecRes.error) {
         toast.error(`Failed to load batch records: ${batchRecRes.error.message}`);
@@ -136,6 +167,14 @@ export default function ProductPositiveRelease() {
         batches: bats,
         batchRecords: batchRecRes.data || [],
       });
+      if (canEditDatasheet) {
+        setDsMeta({
+          machines: Array.isArray(machineRows) ? machineRows : [],
+          packagingItems: Array.isArray(itemRows) ? itemRows : [],
+          brands: activeNames(settingsDoc?.brands),
+          customers: activeNames(settingsDoc?.channels),
+        });
+      }
     } catch (err: any) {
       toast.error(err?.message || 'Failed to load positive release data.');
     } finally {
@@ -145,7 +184,7 @@ export default function ProductPositiveRelease() {
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [canEditDatasheet]);
 
   const persistReleases = async (next: PositiveReleaseRecord[]) => {
     const prev = releases;
@@ -1051,7 +1090,7 @@ export default function ProductPositiveRelease() {
           </Card>
         </TabsContent>
 
-        {/* Fixed Product Datasheet Tab (Read-Only synced from Product Master) */}
+        {/* Fixed Product Datasheet Tab (synced with Product Master; editable only by authorized QAQC accounts) */}
         <TabsContent value="datasheet" className="space-y-3 mt-3">
           <Card>
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
@@ -1060,7 +1099,9 @@ export default function ProductPositiveRelease() {
                   <Lock className="w-4 h-4 text-[#1D4ED8]" /> Fixed Product Master Datasheet
                 </CardTitle>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Read-only reference synced from Product Master (incl. SKU Barcode &amp; Carton Barcode). Every scanned QR is checked against this datasheet.
+                  {canEditDatasheet
+                    ? 'Editable by authorized QAQC editors. Changes sync directly with Product Master and are used for QR verification.'
+                    : 'Read-only reference synced from Product Master (incl. SKU Barcode & Carton Barcode). Every scanned QR is checked against this datasheet.'}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -1080,6 +1121,16 @@ export default function ProductPositiveRelease() {
                     <option key={b} value={b}>{b}</option>
                   ))}
                 </select>
+                {canEditDatasheet && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setDsDialog({ open: true, product: null })}
+                    className="h-8 text-xs bg-[#0F294A] hover:bg-[#193B68] text-white"
+                  >
+                    <Plus className="w-3.5 h-3.5 mr-1" /> Add Product
+                  </Button>
+                )}
               </div>
             </CardHeader>
             <CardContent className="p-0 overflow-x-auto">
@@ -1098,18 +1149,19 @@ export default function ProductPositiveRelease() {
                     <th className="text-left p-2.5">Carton Barcode</th>
                     <th className="text-left p-2.5">Customer</th>
                     <th className="text-left p-2.5">Status</th>
+                    {canEditDatasheet && <th className="text-right p-2.5">Actions</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y">
                   {loading ? (
                     <tr>
-                      <td colSpan={12} className="p-6 text-center text-slate-500">
+                      <td colSpan={canEditDatasheet ? 13 : 12} className="p-6 text-center text-slate-500">
                         Loading fixed datasheet...
                       </td>
                     </tr>
                   ) : filteredDatasheet.length === 0 ? (
                     <tr>
-                      <td colSpan={12} className="p-6 text-center text-slate-500">
+                      <td colSpan={canEditDatasheet ? 13 : 12} className="p-6 text-center text-slate-500">
                         No products match the filter.
                       </td>
                     </tr>
@@ -1150,6 +1202,20 @@ export default function ProductPositiveRelease() {
                             {productStatus(p)}
                           </Badge>
                         </td>
+                        {canEditDatasheet && (
+                          <td className="p-2.5 text-right whitespace-nowrap">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => setDsDialog({ open: true, product: p })}
+                              className="h-7 w-7 text-slate-500 hover:text-[#1D4ED8] hover:bg-[#EBF3FF]"
+                              title="Edit datasheet product"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </Button>
+                          </td>
+                        )}
                       </tr>
                     ))
                   )}
@@ -1245,6 +1311,22 @@ export default function ProductPositiveRelease() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {canEditDatasheet && (
+        <ProductDatasheetDialog
+          open={dsDialog.open}
+          onClose={() => setDsDialog({ open: false, product: null })}
+          product={dsDialog.product}
+          products={opts.products}
+          machines={dsMeta.machines}
+          brands={dsMeta.brands}
+          customers={dsMeta.customers}
+          packagingItems={dsMeta.packagingItems}
+          onSaved={async () => {
+            setDsDialog({ open: false, product: null });
+            await loadData();
+          }}
+        />
+      )}
     </div>
   );
 }

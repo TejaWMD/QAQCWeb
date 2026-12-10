@@ -16,7 +16,16 @@ import { dialogClass, primaryButton, subtleButton, inputClass, labelClass } from
 
 // Add or edit one product on the master datasheet.
 export default function ProductDatasheetDialog({
-  open, onClose, product, products = [], machines = [], brands = [], customers = [], packagingItems = [], onSaved,
+  open,
+  onClose,
+  product,
+  products = [],
+  machines = [],
+  brands = [],
+  customers = [],
+  packagingItems = [],
+  barcodeOnly = false,
+  onSaved,
 }) {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -33,7 +42,18 @@ export default function ProductDatasheetDialog({
   const set = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
 
   const save = async () => {
-    const payload = productPayload(form);
+    if (barcodeOnly && !product) {
+      setError("You can only edit SKU Barcode and Carton Barcode on existing products.");
+      return;
+    }
+    const effectiveForm = barcodeOnly && product
+      ? {
+          ...productToForm(product),
+          barcode: form.barcode,
+          carton_barcode: form.carton_barcode,
+        }
+      : form;
+    const payload = productPayload(effectiveForm);
     if (!payload.product_code) { setError("Item Code is required."); return; }
     if (!payload.product_name) { setError("Carton Description is required."); return; }
     const others = products.filter((row) => !row.deleted && row.id !== product?.id);
@@ -79,7 +99,18 @@ export default function ProductDatasheetDialog({
     <Dialog open={open} onOpenChange={(v) => !v && !saving && onClose()}>
       <DialogContent className={cn(dialogClass, "max-w-4xl")}>
         <DialogHeader>
-          <DialogTitle className="text-[#0F294A]">{product ? `Edit ${product.product_code}` : "Add Product"}</DialogTitle>
+          <DialogTitle className="text-[#0F294A]">
+            {product
+              ? barcodeOnly
+                ? `Edit Barcodes · ${product.product_code}`
+                : `Edit ${product.product_code}`
+              : "Add Product"}
+          </DialogTitle>
+          {barcodeOnly && (
+            <p className="text-xs text-[#1D4ED8] bg-[#EBF3FF] border border-[#BFDBFE] rounded-md px-3 py-1.5 mt-1">
+              Barcode-only access: you can only edit <strong>SKU Barcode</strong> and <strong>Carton Barcode</strong>.
+            </p>
+          )}
         </DialogHeader>
 
         <DatasheetFields
@@ -88,16 +119,21 @@ export default function ProductDatasheetDialog({
           brands={brands}
           customers={customers}
           machines={machines}
+          barcodeOnly={barcodeOnly}
         />
 
-        <div className="space-y-2">
-          <p className={labelClass}>Packaging per carton</p>
-          <PackagingPerCartonEditor value={form.packaging_per_carton || []} onChange={(v) => set("packaging_per_carton", v)} items={packagingItems} />
-        </div>
+        {!barcodeOnly && (
+          <>
+            <div className="space-y-2">
+              <p className={labelClass}>Packaging per carton</p>
+              <PackagingPerCartonEditor value={form.packaging_per_carton || []} onChange={(v) => set("packaging_per_carton", v)} items={packagingItems} />
+            </div>
 
-        <Field label="Notes">
-          <Input value={form.notes} onChange={(e) => set("notes", e.target.value)} className={inputClass} placeholder="Optional internal note" />
-        </Field>
+            <Field label="Notes">
+              <Input value={form.notes} onChange={(e) => set("notes", e.target.value)} className={inputClass} placeholder="Optional internal note" />
+            </Field>
+          </>
+        )}
 
         {error && <p className="text-sm text-rose-600">{error}</p>}
 

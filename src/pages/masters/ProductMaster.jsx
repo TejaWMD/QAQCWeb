@@ -14,7 +14,7 @@ import ProductImportWizard from "@/components/productmaster/ProductImportWizard"
 import MasterSettingsDialog from "@/components/productmaster/MasterSettingsDialog";
 import RecentlyDeletedProducts from "@/components/productmaster/RecentlyDeletedProducts";
 import {
-  activeNames, canManageProducts, loadProductSettings, productCompleteness, productStatus,
+  activeNames, canManageProducts, isBarcodeOnlyProductEditor, loadProductSettings, productCompleteness, productStatus,
 } from "@/lib/productMaster";
 import { deleteProduct, setProductStatus, usageSummary } from "@/lib/productLifecycle";
 import { loadMachines, loadPackagingItems } from "@/lib/planning";
@@ -28,6 +28,7 @@ export default function ProductMaster() {
   const { user } = useAuth();
   const { toast } = useToast();
   const admin = canManageProducts(user);
+  const barcodeOnly = isBarcodeOnlyProductEditor(user);
   const [searchParams, setSearchParams] = useSearchParams();
   const paramTab = searchParams.get("tab");
   const tab = VALID_TABS.includes(paramTab) ? paramTab : "products";
@@ -98,6 +99,7 @@ export default function ProductMaster() {
   const closeDialog = () => setDialog({ open: false, product: null });
 
   const toggleStatus = async (product) => {
+    if (!admin) return;
     const next = productStatus(product) === "Active" ? "Inactive" : "Active";
     setBusyId(product.id);
     try {
@@ -112,6 +114,7 @@ export default function ProductMaster() {
   };
 
   const remove = async (product) => {
+    if (!admin) return;
     setBusyId(product.id);
     try {
       const result = await deleteProduct({ product, user });
@@ -172,6 +175,7 @@ export default function ProductMaster() {
               brands={brands}
               customers={customers}
               canEdit={admin && !busyId}
+              canEditBarcodesOnly={barcodeOnly && !busyId}
               onEdit={(product) => setDialog({ open: true, product })}
               onToggleStatus={toggleStatus}
               onDelete={remove}
@@ -205,6 +209,7 @@ export default function ProductMaster() {
         brands={brands}
         customers={customers}
         packagingItems={packagingItems}
+        barcodeOnly={barcodeOnly}
         onSaved={async () => { closeDialog(); await load(); }}
       />
 

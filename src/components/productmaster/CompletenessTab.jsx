@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { AlertTriangle, Check, Download } from "lucide-react";
 import InlineCell from "@/components/productmaster/InlineCell";
 import {
-  auditFieldChanges, canEditProductField, downloadCsv, num, productCompleteness, productDisplayName, productPayload, productStatus, productToForm,
+  auditFieldChanges, canEditProductField, downloadCsv, isBarcodeOnlyProductEditor, num, productCompleteness, productDisplayName, productPayload, productStatus, productToForm,
 } from "@/lib/productMaster";
 import { inputClass, selectClass, subtleButton, panelClass } from "@/components/planning/styles";
 
@@ -31,6 +31,7 @@ export default function CompletenessTab({ products = [], brands = [], user, onRe
   );
 
   const saveField = async (product, field, value) => {
+    if (!canEditProductField(user, field)) return;
     try {
       const form = { ...productToForm(product), [field]: value };
       const payload = productPayload(form);
@@ -171,7 +172,12 @@ export default function CompletenessTab({ products = [], brands = [], user, onRe
         </table>
       </div>
 
-      <p className="text-xs text-[#64748B]">{filtered.length} of {products.length} product(s). QA may edit shelf life and barcodes; other fields are Admin only.</p>
+      <p className="text-xs text-[#64748B]">
+        {filtered.length} of {products.length} product(s).{" "}
+        {isBarcodeOnlyProductEditor(user)
+          ? "You can edit SKU Barcode and Carton Barcode only."
+          : "QA may edit shelf life and barcodes; other fields are Admin only."}
+      </p>
     </div>
   );
 }

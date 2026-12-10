@@ -17,7 +17,16 @@ const STATUS_STYLE = {
 const dash = (value) => (Number(value) > 0 ? value : "—");
 
 // The master datasheet: one row per Item Code.
-export default function ProductTable({ products = [], brands = [], customers = [], canEdit, onEdit, onToggleStatus, onDelete }) {
+export default function ProductTable({
+  products = [],
+  brands = [],
+  customers = [],
+  canEdit,
+  canEditBarcodesOnly = false,
+  onEdit,
+  onToggleStatus,
+  onDelete,
+}) {
   const [search, setSearch] = useState("");
   const [brand, setBrand] = useState("all");
   const [customer, setCustomer] = useState("all");
@@ -141,15 +150,21 @@ export default function ProductTable({ products = [], brands = [], customers = [
                     </button>
                   </td>
                   <td className="px-3 py-2 text-right whitespace-nowrap">
+                    {(canEdit || canEditBarcodesOnly) && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => onEdit?.(p)}
+                        className="text-[#64748B] hover:text-[#1D4ED8] hover:bg-[#EBF3FF]"
+                        title={canEdit ? "Edit" : "Edit SKU & Carton Barcode"}
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </Button>
+                    )}
                     {canEdit && (
-                      <>
-                        <Button variant="ghost" size="icon" onClick={() => onEdit?.(p)} className="text-[#64748B] hover:text-[#1D4ED8] hover:bg-[#EBF3FF]" title="Edit">
-                          <Pencil className="w-4 h-4" />
-                        </Button>
-                        <Button variant="ghost" size="icon" onClick={() => onDelete?.(p)} className="text-[#64748B] hover:text-rose-600 hover:bg-rose-600/10" title="Delete (moves to Recently Deleted)">
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
-                      </>
+                      <Button variant="ghost" size="icon" onClick={() => onDelete?.(p)} className="text-[#64748B] hover:text-rose-600 hover:bg-rose-600/10" title="Delete (moves to Recently Deleted)">
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
                     )}
                   </td>
                 </tr>

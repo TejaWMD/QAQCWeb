@@ -20,7 +20,14 @@ const toName = (item) => {
 const unique = (...lists) => [...new Set(lists.flat().map(toName).filter(Boolean))];
 
 // The datasheet fields; the calculated columns are shown but never typed in.
-export default function DatasheetFields({ form, set, brands = [], customers = [], machines = [] }) {
+export default function DatasheetFields({
+  form,
+  set,
+  brands = [],
+  customers = [],
+  machines = [],
+  barcodeOnly = false,
+}) {
   const [lineTypes, setLineTypes] = useState(DEFAULT_LINE_TYPES);
 
   useEffect(() => {
@@ -48,13 +55,13 @@ export default function DatasheetFields({ form, set, brands = [], customers = []
     <div className="space-y-4">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         <Field label="Item Code *">
-          <Input value={form.product_code} onChange={(e) => set("product_code", e.target.value)} className={inputClass} placeholder="RSPT350GX12" />
+          <Input value={form.product_code} onChange={(e) => set("product_code", e.target.value)} disabled={barcodeOnly} className={inputClass} placeholder="RSPT350GX12" />
         </Field>
         <Field label="Product Name">
-          <Input value={form.display_name || ""} onChange={(e) => set("display_name", e.target.value)} className={inputClass} placeholder="RASTO TRADITIONAL PASTA SAUCE 350G" />
+          <Input value={form.display_name || ""} onChange={(e) => set("display_name", e.target.value)} disabled={barcodeOnly} className={inputClass} placeholder="RASTO TRADITIONAL PASTA SAUCE 350G" />
         </Field>
         <Field label="Carton Description *">
-          <Input value={form.product_name} onChange={(e) => set("product_name", e.target.value)} className={inputClass} placeholder="RASTO TRADITIONAL PASTA SAUCE 350G X 12" />
+          <Input value={form.product_name} onChange={(e) => set("product_name", e.target.value)} disabled={barcodeOnly} className={inputClass} placeholder="RASTO TRADITIONAL PASTA SAUCE 350G X 12" />
         </Field>
       </div>
 
@@ -68,10 +75,11 @@ export default function DatasheetFields({ form, set, brands = [], customers = []
             searchPlaceholder="Search or type brand..."
             allowCustom
             clearable
+            disabled={barcodeOnly}
           />
         </Field>
         <Field label="Recipe">
-          <Input value={form.recipe_name || ""} onChange={(e) => set("recipe_name", e.target.value)} className={inputClass} placeholder="RASTO TRADITIONAL PASTA SAUCE" />
+          <Input value={form.recipe_name || ""} onChange={(e) => set("recipe_name", e.target.value)} disabled={barcodeOnly} className={inputClass} placeholder="RASTO TRADITIONAL PASTA SAUCE" />
         </Field>
         <Field label="Line Type">
           <SearchableSelect
@@ -82,22 +90,23 @@ export default function DatasheetFields({ form, set, brands = [], customers = []
             searchPlaceholder="Search or type line type..."
             allowCustom
             clearable
+            disabled={barcodeOnly}
           />
         </Field>
         <Field label="Cooking Time (hr)">
-          <Input type="number" min="0" step="0.25" value={form.cooking_time_hr} onChange={(e) => set("cooking_time_hr", e.target.value)} className={inputClass} placeholder="1.75" />
+          <Input type="number" min="0" step="0.25" value={form.cooking_time_hr} onChange={(e) => set("cooking_time_hr", e.target.value)} disabled={barcodeOnly} className={inputClass} placeholder="1.75" />
         </Field>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3">
         <Field label="Pcs per Carton">
-          <Input type="number" min="0" value={form.carton_size} onChange={(e) => set("carton_size", e.target.value)} className={inputClass} placeholder="12" />
+          <Input type="number" min="0" value={form.carton_size} onChange={(e) => set("carton_size", e.target.value)} disabled={barcodeOnly} className={inputClass} placeholder="12" />
         </Field>
         <Field label="Net Weight / Pc (kg)">
-          <Input type="number" min="0" step="0.001" value={form.net_weight_kg} onChange={(e) => set("net_weight_kg", e.target.value)} className={inputClass} placeholder="0.35" />
+          <Input type="number" min="0" step="0.001" value={form.net_weight_kg} onChange={(e) => set("net_weight_kg", e.target.value)} disabled={barcodeOnly} className={inputClass} placeholder="0.35" />
         </Field>
         <Field label="Batch Output (kg)">
-          <Input type="number" min="0" value={form.batch_output_kg} onChange={(e) => set("batch_output_kg", e.target.value)} className={inputClass} placeholder="608" />
+          <Input type="number" min="0" value={form.batch_output_kg} onChange={(e) => set("batch_output_kg", e.target.value)} disabled={barcodeOnly} className={inputClass} placeholder="608" />
         </Field>
         <Field label="Net Filling (kg/Ctn)">
           <div className="h-9 flex items-center px-3 rounded-md border border-[#E2E8F0] bg-[#F6F8FC] text-[#1D4ED8] font-semibold">{derived.net_filling_kg || "—"}</div>
@@ -109,10 +118,10 @@ export default function DatasheetFields({ form, set, brands = [], customers = []
 
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
         <Field label="Batch Code">
-          <Input value={form.batch_prefix} onChange={(e) => set("batch_prefix", e.target.value.toUpperCase().slice(0, 6))} className={inputClass} placeholder="RTP" />
+          <Input value={form.batch_prefix} onChange={(e) => set("batch_prefix", e.target.value.toUpperCase().slice(0, 6))} disabled={barcodeOnly} className={inputClass} placeholder="RTP" />
         </Field>
         <Field label="Shelf Life (Months)">
-          <Input type="number" min="0" value={form.shelf_life_months} onChange={(e) => set("shelf_life_months", e.target.value)} className={inputClass} placeholder="12" />
+          <Input type="number" min="0" value={form.shelf_life_months} onChange={(e) => set("shelf_life_months", e.target.value)} disabled={barcodeOnly} className={inputClass} placeholder="12" />
         </Field>
         <Field label="Customer">
           <SearchableSelect
@@ -122,11 +131,12 @@ export default function DatasheetFields({ form, set, brands = [], customers = []
             placeholder="Select or enter customer..."
             searchPlaceholder="Search or type customer..."
             allowCustom
+            disabled={barcodeOnly}
           />
         </Field>
         <Field label="Status">
-          <Select value={["Active", "Pending", "Inactive"].includes(form.status) ? form.status : "Active"} onValueChange={(v) => set("status", v)}>
-            <SelectTrigger className={selectClass}><SelectValue /></SelectTrigger>
+          <Select value={["Active", "Pending", "Inactive"].includes(form.status) ? form.status : "Active"} onValueChange={(v) => set("status", v)} disabled={barcodeOnly}>
+            <SelectTrigger className={selectClass} disabled={barcodeOnly}><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="Active">Active</SelectItem>
               <SelectItem value="Pending">Pending</SelectItem>
@@ -152,13 +162,14 @@ export default function DatasheetFields({ form, set, brands = [], customers = []
             searchPlaceholder="Search or type machine..."
             allowCustom
             clearable
+            disabled={barcodeOnly}
           />
         </Field>
       </div>
 
       <div>
         <Field label="Remarks">
-          <Input value={form.remarks} onChange={(e) => set("remarks", e.target.value)} className={inputClass} placeholder="No remarks" />
+          <Input value={form.remarks} onChange={(e) => set("remarks", e.target.value)} disabled={barcodeOnly} className={inputClass} placeholder="No remarks" />
         </Field>
       </div>
     </div>

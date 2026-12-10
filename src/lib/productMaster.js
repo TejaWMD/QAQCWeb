@@ -38,15 +38,36 @@ export const FIELD_LABELS = {
 };
 
 // Who may change what on the master.
-export const canManageProducts = (user) =>
-  isAdminUser(user) ||
-  canAccess(user, "product_master") ||
-  ["manager", "supervisor", "qa_officer"].includes(appRoleOf(user));
+export const FIXED_DATASHEET_EDITOR_EMAILS = [
+  "qaqcwestmalayangroup@gmail.com",
+  "wmgmogessh@gmail.com",
+];
+export const BARCODE_ONLY_EDITOR_EMAILS = ["rastomalayan@gmail.com"];
+export const BARCODE_ONLY_FIELDS = ["barcode", "carton_barcode"];
+
+const userEmailKey = (user) => String(user?.email || "").trim().toLowerCase();
+
+export const canEditFixedDatasheet = (user) =>
+  FIXED_DATASHEET_EDITOR_EMAILS.includes(userEmailKey(user));
+
+export const isBarcodeOnlyProductEditor = (user) =>
+  BARCODE_ONLY_EDITOR_EMAILS.includes(userEmailKey(user));
+
+export const canManageProducts = (user) => {
+  if (isBarcodeOnlyProductEditor(user)) return false;
+  return (
+    isAdminUser(user) ||
+    canAccess(user, "product_master") ||
+    ["manager", "supervisor", "qa_officer"].includes(appRoleOf(user))
+  );
+};
 export const canEditProductSensitive = (user) =>
   canManageProducts(user) || appRoleOf(user) === "qa_officer";
 export const SENSITIVE_FIELDS = ["shelf_life_months", "shelf_life_days", "barcode", "carton_barcode"];
-export const canEditProductField = (user, field) =>
-  canManageProducts(user) || (appRoleOf(user) === "qa_officer" && SENSITIVE_FIELDS.includes(field));
+export const canEditProductField = (user, field) => {
+  if (isBarcodeOnlyProductEditor(user)) return BARCODE_ONLY_FIELDS.includes(field);
+  return canManageProducts(user) || (appRoleOf(user) === "qa_officer" && SENSITIVE_FIELDS.includes(field));
+};
 
 export const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 export const round1 = (v) => Math.round(num(v) * 10) / 10;
