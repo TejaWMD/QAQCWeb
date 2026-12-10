@@ -11,6 +11,7 @@ interface StoredPortalMeta {
   department?: string;
   role?: string;
   role_label?: string;
+  is_superadmin?: boolean;
 }
 
 function readStoredPortalMeta(): StoredPortalMeta | null {
@@ -39,6 +40,8 @@ export interface SsoPayload {
   department?: string;
   avatar_initials?: string;
   phone?: string;
+  is_superadmin?: boolean;
+  accessible_apps?: string[];
   portal_url?: string;
   issued_at?: number;
 }
@@ -77,10 +80,11 @@ function normalizeUser(row: any, portalMeta?: StoredPortalMeta | null): UserProf
       .join('') ||
     'U';
 
-  const effectiveRole =
-    portalMeta?.role === 'admin'
-      ? 'admin'
-      : row.role || 'staff';
+  const isSuperAdmin =
+    portalMeta?.is_superadmin === true ||
+    portalMeta?.role === 'superadmin' ||
+    String(row.email || '').trim().toLowerCase() === 'wmgteja@gmail.com';
+  const effectiveRole = isSuperAdmin ? 'admin' : row.role || 'staff';
   const effectiveDept = String(portalMeta?.department || row.dept || '').trim();
 
   return {
@@ -237,6 +241,19 @@ export async function authenticateFromPortalSso(): Promise<PortalAuthResult> {
     }
 
     const cleanEmail = ssoPayload.email.trim().toLowerCase();
+    const isSuperAdmin =
+      ssoPayload.is_superadmin === true ||
+      ssoPayload.role === 'superadmin' ||
+      cleanEmail === 'wmgteja@gmail.com';
+    if (
+      !isSuperAdmin &&
+      Array.isArray(ssoPayload.accessible_apps) &&
+      !ssoPayload.accessible_apps.includes('qaqc')
+    ) {
+      clearStoredSessions();
+      return { status: 'not_registered', profile: null };
+    }
+
     const { data: row, error } = await supabase
       .from('users')
       .select('*')
@@ -259,6 +276,7 @@ export async function authenticateFromPortalSso(): Promise<PortalAuthResult> {
       department: ssoPayload.department || '',
       role: ssoPayload.role || '',
       role_label: ssoPayload.role_label || '',
+      is_superadmin: isSuperAdmin,
     };
     writeStoredPortalMeta(portalMeta);
 
