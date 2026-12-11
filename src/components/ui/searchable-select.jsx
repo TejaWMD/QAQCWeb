@@ -83,8 +83,8 @@ export function SearchableSelect({
           aria-expanded={open}
           disabled={disabled}
           className={cn(
-            "w-full justify-between font-normal h-9 px-3 bg-white border-[#E2E8F0] text-[#0F294A] hover:bg-[#F8FAFC] hover:text-[#0F294A]",
-            !value && "text-[#64748B]",
+            "w-full justify-between font-medium h-10 px-3.5 rounded-2xl bg-white border-[#efd5b6] text-[#51426e] hover:bg-[#fdf8f1] hover:text-[#51426e]",
+            !value && "text-[#aa907a]",
             className
           )}
         >
@@ -101,7 +101,7 @@ export function SearchableSelect({
                   e.stopPropagation();
                   onValueChange?.("");
                 }}
-                className="rounded p-0.5 text-[#94A3B8] hover:text-[#0F294A] hover:bg-[#E2E8F0]/60"
+                className="rounded-full p-0.5 text-[#aa907a] hover:text-[#51426e] hover:bg-[#efd5b6]/60"
               >
                 <X className="h-3.5 w-3.5" />
               </span>
@@ -112,20 +112,20 @@ export function SearchableSelect({
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        className="w-[--radix-popover-trigger-width] min-w-[240px] p-0 bg-white border-[#E2E8F0] text-[#0F294A] shadow-lg"
+        className="w-[--radix-popover-trigger-width] min-w-[220px] max-w-[calc(100vw-1.5rem)] p-0 bg-white border-2 border-[#efd5b6] text-[#51426e] shadow-xl rounded-2xl overflow-hidden"
       >
         <Command shouldFilter>
           <CommandInput
             value={query}
             onValueChange={setQuery}
             placeholder={searchPlaceholder}
-            className="text-[#0F294A]"
+            className="text-[#51426e]"
           />
           <CommandList
             onWheel={(e) => e.stopPropagation()}
             className="max-h-60 overflow-y-auto"
           >
-            <CommandEmpty className="py-4 text-center text-xs text-[#64748B]">
+            <CommandEmpty className="py-4 text-center text-xs text-[#aa907a]">
               {emptyText}
             </CommandEmpty>
             <CommandGroup>
@@ -134,18 +134,18 @@ export function SearchableSelect({
                   key={opt.value}
                   value={`${opt.label} ${opt.value} ${opt.sublabel || ""}`}
                   onSelect={() => pick(opt.value)}
-                  className="text-[#0F294A] cursor-pointer aria-selected:bg-[#EBF3FF] aria-selected:text-[#0F294A]"
+                  className="text-[#51426e] cursor-pointer aria-selected:bg-[#f9ca76]/45 aria-selected:text-[#51426e]"
                 >
                   <Check
                     className={cn(
-                      "mr-1.5 h-3.5 w-3.5 shrink-0 text-[#1D4ED8]",
+                      "mr-1.5 h-3.5 w-3.5 shrink-0 text-[#c48044]",
                       value === opt.value ? "opacity-100" : "opacity-0"
                     )}
                   />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm">{opt.label}</div>
                     {opt.sublabel && (
-                      <div className="truncate text-[11px] text-[#64748B]">
+                      <div className="truncate text-[11px] text-[#aa907a]">
                         {opt.sublabel}
                       </div>
                     )}
@@ -156,7 +156,7 @@ export function SearchableSelect({
                 <CommandItem
                   value={`__custom__${trimmedQuery}`}
                   onSelect={() => pick(trimmedQuery)}
-                  className="text-[#1D4ED8] cursor-pointer aria-selected:bg-[#EBF3FF]"
+                  className="text-[#c48044] font-semibold cursor-pointer aria-selected:bg-[#f9ca76]/45"
                 >
                   <Plus className="mr-1.5 h-3.5 w-3.5 shrink-0" />
                   <span className="truncate text-sm">Use "{trimmedQuery}"</span>

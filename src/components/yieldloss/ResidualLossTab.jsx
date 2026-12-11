@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { panelClass, inputClass, selectClass, subtleButton, labelClass } from "@/components/planning/styles";
+import { TableScrollBox } from "@/components/ui/TableScrollBox";
 import { loadOrders } from "@/lib/production";
 import { loadProducts } from "@/lib/planning";
 import { fmtDay } from "@/lib/labels";
@@ -235,7 +236,8 @@ export default function ResidualLossTab() {
       </div>
 
       {/* Table */}
-      <div className={`${panelClass} overflow-x-auto`}>
+      <div className={`${panelClass} overflow-hidden`}>
+        <TableScrollBox>
         <table className="w-full text-sm">
           <thead>
             <tr className="text-[#64748B] text-[10px] uppercase tracking-widest border-b border-[#E2E8F0]">
@@ -338,6 +340,7 @@ export default function ResidualLossTab() {
             )}
           </tbody>
         </table>
+        </TableScrollBox>
       </div>
     </div>
   );

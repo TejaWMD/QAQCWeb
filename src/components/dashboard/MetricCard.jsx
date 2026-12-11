@@ -34,14 +34,14 @@ export default function MetricCard({
 }) {
   const palette = TONE_STYLES[tone] || TONE_STYLES.marigold;
   return (
-    <div className={`bg-white rounded-3xl border-2 ${palette.ring} p-5 flex items-start justify-between gap-3 shadow-sm hover:-translate-y-1 hover:shadow-lg transition-all duration-200`}>
-      <div className="min-w-0">
-        <p className="text-sm font-bold text-[#5f4d43]">{label}</p>
-        <p className={`text-3xl font-extrabold mt-1.5 tracking-tight ${valueColor}`}>{value}</p>
-        <p className={`text-xs font-semibold mt-1.5 ${subtextColor}`}>{subtext}</p>
+    <div className={`bg-white rounded-2xl sm:rounded-3xl border-2 ${palette.ring} p-4 sm:p-5 flex items-start justify-between gap-3 shadow-sm hover:-translate-y-1 hover:shadow-lg transition-all duration-200 min-w-0`}>
+      <div className="min-w-0 flex-1">
+        <p className="text-xs sm:text-sm font-bold text-[#5f4d43] leading-snug">{label}</p>
+        <p className={`text-2xl sm:text-3xl font-extrabold mt-1.5 tracking-tight break-words leading-tight ${valueColor}`}>{value}</p>
+        <p className={`text-xs font-semibold mt-1.5 leading-snug ${subtextColor}`}>{subtext}</p>
       </div>
       {Icon && (
-        <div className={`w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0 shadow-sm ${palette.bubble}`}>
+        <div className={`w-10 h-10 sm:w-11 sm:h-11 rounded-2xl border flex items-center justify-center shrink-0 shadow-sm ${palette.bubble}`}>
           <Icon className="w-5 h-5" />
         </div>
       )}

@@ -4,6 +4,7 @@ import {
   ReferenceLine, ReferenceArea, ResponsiveContainer, ZAxis,
 } from "recharts";
 import { format } from "date-fns";
+import { useIsCompactScreen } from "@/lib/chartTheme";
 
 const MANPOWER_SPLIT = 35;
 const OT_HIGH = 60;
@@ -16,12 +17,13 @@ const zoneOf = (manpower, otHrs) => {
 };
 
 const colorOf = (manpower, otHrs) => {
-  if (otHrs > OT_HIGH) return "#ef4444";
-  if (otHrs < OT_LOW) return "#22c55e";
-  return "#f59e0b";
+  if (otHrs > OT_HIGH) return "#ec532f";
+  if (otHrs < OT_LOW) return "#8eba4e";
+  return "#fab247";
 };
 
-export default function WorkforceQuadrantChart({ data }) {
+export default function WorkforceQuadrantChart({ data = [] }) {
+  const isCompact = useIsCompactScreen();
   const points = (data || [])
     .map((d) => ({
       ...d,
@@ -36,43 +38,56 @@ export default function WorkforceQuadrantChart({ data }) {
 
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <ScatterChart margin={{ top: 16, right: 20, bottom: 24, left: 4 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+      <ScatterChart margin={{ top: 12, right: isCompact ? 10 : 20, bottom: 26, left: isCompact ? 0 : 6 }}>
+        <CartesianGrid strokeDasharray="3 3" stroke="#efd5b6" />
         <XAxis
-          type="number" dataKey="x" name="Manpower"
+          type="number"
+          dataKey="x"
+          name="Manpower"
           domain={[0, maxX]}
-          label={{ value: "Manpower (staff/day)", position: "insideBottom", offset: -14, fontSize: 11, fill: "#64748b" }}
-          tick={{ fontSize: 11, fill: "#64748b" }}
+          label={{
+            value: isCompact ? "Manpower" : "Manpower (staff/day)",
+            position: "insideBottom",
+            offset: -16,
+            fontSize: isCompact ? 10 : 11,
+            fill: "#aa907a",
+          }}
+          tick={{ fontSize: 10, fill: "#aa907a" }}
+          axisLine={{ stroke: "#bfbcb4" }}
         />
         <YAxis
-          type="number" dataKey="y" name="OT Hrs"
+          type="number"
+          dataKey="y"
+          name="OT Hrs"
+          width={isCompact ? 36 : 44}
           domain={[0, maxY]}
-          label={{ value: "OT Hrs/day", angle: -90, position: "insideLeft", offset: 12, fontSize: 11, fill: "#64748b" }}
-          tick={{ fontSize: 11, fill: "#64748b" }}
+          label={isCompact ? undefined : { value: "OT Hrs/day", angle: -90, position: "insideLeft", offset: 12, fontSize: 11, fill: "#aa907a" }}
+          tick={{ fontSize: 10, fill: "#aa907a" }}
+          axisLine={{ stroke: "#bfbcb4" }}
         />
-        <ZAxis range={[80, 80]} />
+        <ZAxis range={[64, 64]} />
 
-        {/* Quadrant shading */}
-        <ReferenceArea x1={MANPOWER_SPLIT} x2={maxX} y1={OT_HIGH} y2={maxY} fill="#fee2e2" fillOpacity={0.45} stroke="none" />
-        <ReferenceArea x1={0} x2={maxX} y1={0} y2={OT_LOW} fill="#dcfce7" fillOpacity={0.35} stroke="none" />
+        {/* Quadrant shading using brand palette */}
+        <ReferenceArea x1={MANPOWER_SPLIT} x2={maxX} y1={OT_HIGH} y2={maxY} fill="#ec532f" fillOpacity={0.12} stroke="none" />
+        <ReferenceArea x1={0} x2={maxX} y1={0} y2={OT_LOW} fill="#8eba4e" fillOpacity={0.14} stroke="none" />
 
         {/* Split lines */}
-        <ReferenceLine x={MANPOWER_SPLIT} stroke="#94a3b8" strokeDasharray="6 4" />
-        <ReferenceLine y={OT_HIGH} stroke="#ef4444" strokeDasharray="6 4" />
-        <ReferenceLine y={OT_LOW} stroke="#22c55e" strokeDasharray="6 4" />
+        <ReferenceLine x={MANPOWER_SPLIT} stroke="#aa907a" strokeDasharray="6 4" />
+        <ReferenceLine y={OT_HIGH} stroke="#ec532f" strokeDasharray="6 4" />
+        <ReferenceLine y={OT_LOW} stroke="#8eba4e" strokeDasharray="6 4" />
 
         <Tooltip
-          cursor={{ strokeDasharray: "3 3" }}
+          cursor={{ strokeDasharray: "3 3", stroke: "#c48044" }}
           content={({ active, payload }) => {
             if (!active || !payload || !payload.length) return null;
             const p = payload[0].payload;
             return (
-              <div className="bg-white border border-slate-200 rounded-lg shadow-lg px-3 py-2 text-xs">
-                <p className="font-semibold text-slate-800 mb-1">{p.dateLabel}</p>
-                <p className="text-slate-600">Manpower: <span className="font-medium text-slate-800">{p.manpower}</span></p>
-                <p className="text-slate-600">OT Hours: <span className="font-medium text-amber-700">{p.y} hrs</span></p>
-                <p className="text-slate-600">Sessions: <span className="font-medium text-slate-800">{p.count}</span></p>
-                <p className={`mt-1 font-medium ${p.y > OT_HIGH ? "text-red-600" : p.y < OT_LOW ? "text-green-600" : "text-amber-600"}`}>{zoneOf(p.x, p.y)}</p>
+              <div className="bg-white border-2 border-[#efd5b6] rounded-2xl shadow-xl px-3 py-2 text-xs max-w-[230px]">
+                <p className="font-bold text-[#51426e] mb-1">{p.dateLabel}</p>
+                <p className="text-[#aa907a]">Manpower: <span className="font-semibold text-[#51426e]">{p.manpower}</span></p>
+                <p className="text-[#aa907a]">OT Hours: <span className="font-semibold text-[#c48044]">{p.y} hrs</span></p>
+                <p className="text-[#aa907a]">Sessions: <span className="font-semibold text-[#51426e]">{p.count}</span></p>
+                <p className={`mt-1 font-semibold ${p.y > OT_HIGH ? "text-[#ec532f]" : p.y < OT_LOW ? "text-[#8eba4e]" : "text-[#c48044]"}`}>{zoneOf(p.x, p.y)}</p>
               </div>
             );
           }}
@@ -81,12 +96,12 @@ export default function WorkforceQuadrantChart({ data }) {
         <Scatter
           name="Daily OT"
           data={points}
-          fill="#f59e0b"
+          fill="#fab247"
           shape={(props) => {
             const { cx, cy, payload } = props;
             const color = colorOf(payload.x, payload.y);
             return (
-              <circle cx={cx} cy={cy} r={6} fill={color} fillOpacity={0.88} stroke="#fff" strokeWidth={1.5} />
+              <circle cx={cx} cy={cy} r={isCompact ? 5 : 6} fill={color} fillOpacity={0.9} stroke="#ffffff" strokeWidth={1.5} />
             );
           }}
         />

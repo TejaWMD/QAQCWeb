@@ -22,7 +22,7 @@ export default function KpiCard({ icon: Icon, title, value, valueSub, stats = []
         )}
         <span className="text-sm font-bold text-[#6e5c52] leading-tight">{title}</span>
       </div>
-      <div className="text-[#51426e] text-2xl sm:text-3xl font-extrabold leading-tight tracking-tight">{value}</div>
+      <div className="text-[#51426e] text-xl sm:text-2xl md:text-3xl font-extrabold leading-tight tracking-tight break-words">{value}</div>
       {valueSub && <div className="text-[#6e5c52] text-sm mt-1">{valueSub}</div>}
       {stats.length > 0 && (
         <div className="mt-3.5 flex flex-wrap gap-2">
@@ -50,7 +50,7 @@ export default function KpiCard({ icon: Icon, title, value, valueSub, stats = []
     </>
   );
 
-  const base = `bg-white rounded-3xl p-5 border-2 shadow-sm ${
+  const base = `bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-5 border-2 shadow-sm min-w-0 ${
     alert ? "border-[#ec532f]/55 ring-2 ring-[#ec532f]/15" : "border-[#efd5b6]"
   }`;
 

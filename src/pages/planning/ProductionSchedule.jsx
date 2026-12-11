@@ -46,25 +46,25 @@ export default function ProductionSchedule() {
         )}
       </div>
 
-      <div className="rounded-xl border border-[#E2E8F0] bg-white p-3 flex flex-wrap items-end gap-3">
-        <div className="space-y-1">
+      <div className="rounded-xl border border-[#E2E8F0] bg-white p-3.5 flex flex-wrap items-end gap-3">
+        <div className="space-y-1 w-full sm:w-auto">
           <label className={labelClass}>Date</label>
-          <Input type="date" value={date} onChange={(e) => setDate(e.target.value || todayStr())} className={inputClass} />
+          <Input type="date" value={date} onChange={(e) => setDate(e.target.value || todayStr())} className={`${inputClass} w-full sm:w-auto`} />
         </div>
-        <Button variant="outline" onClick={() => setDate(todayStr())} className={subtleButton}>
+        <Button variant="outline" onClick={() => setDate(todayStr())} className={`${subtleButton} w-full sm:w-auto`}>
           <CalendarDays className="w-4 h-4 mr-1.5" /> Today
         </Button>
-        <div className="space-y-1">
+        <div className="space-y-1 w-full sm:w-auto">
           <label className={labelClass}>Location</label>
           <Select value={location} onValueChange={setLocation}>
-            <SelectTrigger className={`${selectClass} w-44`}><SelectValue /></SelectTrigger>
+            <SelectTrigger className={`${selectClass} w-full sm:w-44`}><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All locations</SelectItem>
               {locations.map((l) => <SelectItem key={l} value={l}>{l}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>
-        <div className="ml-auto flex flex-wrap items-center gap-3 text-[11px] text-[#64748B]">
+        <div className="w-full sm:w-auto sm:ml-auto flex flex-wrap items-center gap-3 text-[11px] text-[#64748B]">
           <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-[#0F294A]/60" /> Planned</span>
           <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-amber-500/70" /> In progress</span>
           <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-emerald-500/60" /> Completed</span>

@@ -21,5 +21,6 @@ declare module '@/components/ui/*' {
   export const DialogTitle: ComponentType<any>;
   export const DialogDescription: ComponentType<any>;
   export const DialogFooter: ComponentType<any>;
+  export const TableScrollBox: ComponentType<any>;
   export default AnyComponent;
 }

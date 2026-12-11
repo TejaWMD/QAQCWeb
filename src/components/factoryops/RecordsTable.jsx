@@ -234,15 +234,15 @@ export default function RecordsTable({
 
   return (
     <div className="bg-white rounded-xl border border-[#E2E8F0]">
-      <div className="px-4 py-3 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h3 className="text-[#0F294A] text-sm font-semibold">{title}</h3>
-          {subtitle && <p className="text-xs text-[#64748B] mt-0.5">{subtitle}</p>}
+      <div className="px-4 py-3 border-b border-[#efd5b6] flex flex-wrap items-center justify-between gap-2.5">
+        <div className="min-w-0">
+          <h3 className="text-[#51426e] text-sm font-bold">{title}</h3>
+          {subtitle && <p className="text-xs text-[#aa907a] mt-0.5">{subtitle}</p>}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           {statuses && (
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="h-8 w-[140px] bg-white border-[#E2E8F0] text-[#0F294A] text-xs">
+              <SelectTrigger className="h-9 w-full sm:w-[150px] bg-white border-[#efd5b6] text-[#51426e] text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -260,7 +260,7 @@ export default function RecordsTable({
           )}
         </div>
       </div>
-      <div className="overflow-x-auto">
+      <div>
         <Table>
           <TableHeader>
             <TableRow className="border-[#E2E8F0] hover:bg-transparent">

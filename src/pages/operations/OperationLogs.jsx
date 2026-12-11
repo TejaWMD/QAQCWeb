@@ -18,6 +18,7 @@ import { groupByDate, formatDateHeader } from "@/lib/logGrouping";
 import { productionLines, matchesProductionLineFilter } from "@/lib/shiftLogConstants";
 import { canChangeRecord, isEffectiveAdmin } from "@/lib/permissions";
 import { useAuth } from "@/lib/AuthContext";
+import { TableScrollBox } from "@/components/ui/TableScrollBox";
 
 export default function OperationLogs() {
   const { user: currentUser } = useAuth();
@@ -215,10 +216,10 @@ export default function OperationLogs() {
               <SelectItem value="legacy">Legacy Records</SelectItem>
             </SelectContent>
           </Select>
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="flex-1 sm:w-36 bg-white" />
-            <span className="text-slate-400 text-sm shrink-0">to</span>
-            <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="flex-1 sm:w-36 bg-white" />
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
+            <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="w-full sm:w-36 bg-white" />
+            <span className="text-slate-400 text-sm shrink-0 hidden sm:inline">to</span>
+            <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="w-full sm:w-36 bg-white" />
           </div>
           {(dateFrom || dateTo || lineFilter || batchFilter) && (
             <Button variant="ghost" size="sm" onClick={() => { setDateFrom(""); setDateTo(""); setLineFilter(""); setBatchFilter(""); }} className="text-slate-500">
@@ -237,7 +238,7 @@ export default function OperationLogs() {
 
       {logs.length > 0 && (
         <>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4 mb-6">
             <MetricCard
               label="Avg Achievement"
               value={`${avgAchieve.toFixed(1)}%`}
@@ -261,7 +262,7 @@ export default function OperationLogs() {
               subtext={`OT Man-Hours: ${metrics.otHours.toFixed(1)} hrs`}
               icon={Clock} />
           </div>
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 mb-6">
             <OutputByLineChart data={lineData} />
             <LineAchievementChart data={lineData} />
             <OTEfficiencyChart data={lineData} />
@@ -275,7 +276,7 @@ export default function OperationLogs() {
         </div>
       ) : (
         <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-          <div className="overflow-auto max-h-[70vh]">
+          <TableScrollBox maxHeightClass="max-h-[min(65vh,560px)]">
             <table className="w-full text-sm whitespace-nowrap">
               <thead className="bg-slate-50 border-b border-slate-200">
                 <tr className="text-slate-500 text-left">
@@ -358,7 +359,7 @@ export default function OperationLogs() {
                 </tbody>
               ))}
             </table>
-          </div>
+          </TableScrollBox>
         </div>
       )}
 

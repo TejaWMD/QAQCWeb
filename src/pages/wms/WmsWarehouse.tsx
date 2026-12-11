@@ -13,6 +13,7 @@ import { playScanBeep } from '@/lib/scanFeedback';
 import { exportToXlsx } from '@/lib/excelUtils';
 import { CameraQRScanner } from '@/components/warehouse/QRScanner';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { TableScrollBox } from '@/components/ui/TableScrollBox';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -966,7 +967,8 @@ export default function WmsWarehouse() {
             </select>
           </div>
         </CardHeader>
-        <CardContent className="p-0 overflow-x-auto">
+        <CardContent className="p-0 overflow-hidden">
+          <TableScrollBox>
           <table className="w-full text-sm">
             <thead className="bg-slate-50 border-b text-xs text-slate-500">
               <tr>
@@ -1060,6 +1062,7 @@ export default function WmsWarehouse() {
               )}
             </tbody>
           </table>
+          </TableScrollBox>
         </CardContent>
       </Card>
 

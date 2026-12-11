@@ -32,13 +32,13 @@ const DialogContent = React.forwardRef(({ className = "", children = null, ...pr
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        "fixed left-[50%] top-[50%] z-50 flex flex-col w-[calc(100%-1.5rem)] max-w-lg max-h-[90dvh] overflow-y-auto translate-x-[-50%] translate-y-[-50%] gap-4 border-2 border-[#efd5b6] bg-white text-[#33274a] p-5 sm:p-6 shadow-2xl duration-200 rounded-3xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%]",
+        "fixed left-[50%] top-[50%] z-50 flex flex-col w-[calc(100vw-1.25rem)] max-w-lg max-h-[90dvh] overflow-y-auto overflow-x-hidden translate-x-[-50%] translate-y-[-50%] gap-4 border-2 border-[#efd5b6] bg-white text-[#33274a] p-4 sm:p-6 shadow-2xl duration-200 rounded-2xl sm:rounded-3xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%]",
         className
       )}
       {...props}>
       {children}
       <DialogPrimitive.Close
-        className="absolute right-3.5 top-3.5 sm:right-4 sm:top-4 z-10 rounded-full p-1.5 text-[#5f4d43] opacity-90 ring-offset-background transition-all hover:opacity-100 hover:bg-[#f6e7d3] hover:text-[#41335c] focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none">
+        className="absolute right-3 top-3 sm:right-4 sm:top-4 z-10 rounded-full p-1.5 text-[#5f4d43] opacity-90 ring-offset-background transition-all hover:opacity-100 hover:bg-[#efd5b6]/60 hover:text-[#51426e] focus:outline-none focus:ring-2 focus:ring-[#fab247] focus:ring-offset-2 disabled:pointer-events-none">
         <X className="h-4 w-4" />
         <span className="sr-only">Close</span>
       </DialogPrimitive.Close>

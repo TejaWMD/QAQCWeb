@@ -11,6 +11,7 @@ import {
   LabelList,
 } from "recharts";
 import { Maximize2, Minimize2 } from "lucide-react";
+import { useIsCompactScreen } from "@/lib/chartTheme";
 
 const fmt2 = (v) => (Number.isFinite(Number(v)) ? Number(v).toFixed(2) : "0.00");
 
@@ -28,21 +29,21 @@ function CustomTooltip({ active, payload }) {
   const met = d.actual >= d.theoretical;
 
   return (
-    <div className="bg-[#fffdf9] border border-[#bfbcb4] rounded-lg shadow-md px-3 py-2 text-xs space-y-1 max-w-[280px]">
-      <p className="font-semibold text-[#51426e] leading-snug">{d.product}</p>
+    <div className="bg-white border-2 border-[#efd5b6] rounded-2xl shadow-xl px-3 py-2 text-xs space-y-1 max-w-[260px]">
+      <p className="font-bold text-[#51426e] leading-snug">{d.product}</p>
       <div className="flex items-center justify-between gap-4 pt-0.5">
-        <span className="text-[#756256]">Theoretical UPM:</span>
+        <span className="text-[#aa907a]">Theoretical UPM:</span>
         <span className="font-semibold text-[#51426e] font-mono">{fmt2(d.theoretical)}</span>
       </div>
       <div className="flex items-center justify-between gap-4">
-        <span className="text-[#756256]">Actual UPM (avg, {d.runs} run{d.runs === 1 ? "" : "s"}):</span>
-        <span className={`font-semibold font-mono ${met ? "text-[#587c24]" : "text-[#ec532f]"}`}>
+        <span className="text-[#aa907a]">Actual UPM ({d.runs} run{d.runs === 1 ? "" : "s"}):</span>
+        <span className={`font-semibold font-mono ${met ? "text-[#8eba4e]" : "text-[#ec532f]"}`}>
           {fmt2(d.actual)}
         </span>
       </div>
       <div className="flex items-center justify-between gap-4 border-t border-[#efd5b6] pt-1">
-        <span className="text-[#756256]">Variance:</span>
-        <span className={`font-semibold font-mono ${met ? "text-[#587c24]" : "text-[#ec532f]"}`}>
+        <span className="text-[#aa907a]">Variance:</span>
+        <span className={`font-semibold font-mono ${met ? "text-[#8eba4e]" : "text-[#ec532f]"}`}>
           {diff >= 0 ? "+" : ""}{fmt2(diff)} ({pct.toFixed(1)}%)
         </span>
       </div>
@@ -51,6 +52,7 @@ function CustomTooltip({ active, payload }) {
 }
 
 export default function TheoreticalVsActualUpmChart({ data = [] }) {
+  const isCompact = useIsCompactScreen();
   const [filter, setFilter] = useState("all");
   const [expanded, setExpanded] = useState(false);
 
@@ -65,26 +67,26 @@ export default function TheoreticalVsActualUpmChart({ data = [] }) {
 
   const maxVal = visibleData.reduce((m, d) => Math.max(m, d.theoretical || 0, d.actual || 0), 0);
   const xDomainMax = Math.max(10, Math.ceil((maxVal * 1.18) / 5) * 5);
-  const chartHeight = Math.max(180, visibleData.length * 26 + 20);
+  const chartHeight = Math.max(180, visibleData.length * (isCompact ? 30 : 28) + 20);
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+    <div className="bg-white rounded-2xl border-2 border-[#efd5b6] p-4 sm:p-5 shadow-sm min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 mb-2">
         <div className="min-w-0">
           <h3 className="text-xs sm:text-sm font-bold tracking-wide text-[#51426e] uppercase">
             Theoretical vs Actual UPM by Product / SKU
           </h3>
-          <p className="text-[11px] text-[#756256] mt-0.5">
+          <p className="text-[11px] text-[#aa907a] mt-0.5">
             Units/min (UPM) avg per product vs Baseline Capacity threshold.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <div className="inline-flex items-center rounded-full bg-[#efd5b6]/50 border border-[#bfbcb4]/70 p-0.5 text-[11px]">
+          <div className="inline-flex flex-wrap items-center rounded-2xl sm:rounded-full bg-[#efd5b6]/50 border border-[#efd5b6] p-0.5 text-[11px] gap-0.5">
             <button
               type="button"
               onClick={() => setFilter("all")}
-              className={`px-2.5 py-0.5 rounded-full transition-colors ${
+              className={`px-2.5 py-1 rounded-full transition-colors ${
                 filter === "all" ? "bg-[#51426e] text-white font-semibold" : "text-[#51426e] hover:bg-[#efd5b6]"
               }`}
             >
@@ -93,8 +95,8 @@ export default function TheoreticalVsActualUpmChart({ data = [] }) {
             <button
               type="button"
               onClick={() => setFilter("below")}
-              className={`px-2.5 py-0.5 rounded-full transition-colors inline-flex items-center gap-1 ${
-                filter === "below" ? "bg-[#ec532f] text-white font-semibold" : "text-[#b93617] hover:bg-[#ec532f]/10"
+              className={`px-2.5 py-1 rounded-full transition-colors inline-flex items-center gap-1 ${
+                filter === "below" ? "bg-[#ec532f] text-white font-semibold" : "text-[#ec532f] hover:bg-[#ec532f]/10"
               }`}
             >
               <span className={`w-2 h-2 rounded-full ${filter === "below" ? "bg-white" : "bg-[#ec532f]"}`} />
@@ -103,8 +105,8 @@ export default function TheoreticalVsActualUpmChart({ data = [] }) {
             <button
               type="button"
               onClick={() => setFilter("met")}
-              className={`px-2.5 py-0.5 rounded-full transition-colors inline-flex items-center gap-1 ${
-                filter === "met" ? "bg-[#8eba4e] text-white font-semibold" : "text-[#4a6b1e] hover:bg-[#8eba4e]/15"
+              className={`px-2.5 py-1 rounded-full transition-colors inline-flex items-center gap-1 ${
+                filter === "met" ? "bg-[#8eba4e] text-white font-semibold" : "text-[#8eba4e] hover:bg-[#8eba4e]/15"
               }`}
             >
               <span className={`w-2 h-2 rounded-full ${filter === "met" ? "bg-white" : "bg-[#8eba4e]"}`} />
@@ -116,7 +118,7 @@ export default function TheoreticalVsActualUpmChart({ data = [] }) {
             <button
               type="button"
               onClick={() => setExpanded((v) => !v)}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#bfbcb4] bg-[#fffdf9] text-[11px] font-medium text-[#51426e] hover:bg-[#efd5b6]/50 transition-colors"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#efd5b6] bg-[#fdf8f1] text-[11px] font-semibold text-[#51426e] hover:bg-[#f9ca76]/45 transition-colors"
               title={expanded ? "Condense chart height" : "Expand all products"}
             >
               {expanded ? <Minimize2 className="w-3 h-3" /> : <Maximize2 className="w-3 h-3" />}
@@ -127,35 +129,35 @@ export default function TheoreticalVsActualUpmChart({ data = [] }) {
       </div>
 
       {visibleData.length === 0 ? (
-        <div className="h-[140px] flex items-center justify-center text-[#756256] text-xs">
+        <div className="h-[140px] flex items-center justify-center text-[#aa907a] text-xs text-center px-4">
           {data.length === 0
             ? "No logged products with Baseline Capacity Theoretical UPM data in this range."
             : "No products match this filter."}
         </div>
       ) : (
-        <div className={`mt-2 overflow-x-auto ${expanded ? "" : "max-h-[300px] overflow-y-auto pr-1"}`}>
-          <div className="min-w-[520px]" style={{ height: chartHeight }}>
+        <div className={`mt-2 overflow-x-auto ${expanded ? "" : "max-h-[320px] overflow-y-auto pr-1"}`}>
+          <div className="w-full min-w-[300px] sm:min-w-[480px]" style={{ height: chartHeight }}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
                 data={visibleData}
                 layout="vertical"
-                barGap={1}
+                barGap={2}
                 barCategoryGap="18%"
-                margin={{ top: 4, right: 44, left: 4, bottom: 4 }}
+                margin={{ top: 4, right: isCompact ? 38 : 44, left: 4, bottom: 4 }}
               >
                 <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#efd5b6" />
                 <XAxis
                   type="number"
                   domain={[0, xDomainMax]}
-                  tick={{ fontSize: 10, fill: "#756256" }}
+                  tick={{ fontSize: 10, fill: "#aa907a" }}
                   axisLine={{ stroke: "#bfbcb4" }}
                   tickLine={false}
                 />
                 <YAxis
                   type="category"
                   dataKey="product"
-                  width={210}
-                  tickFormatter={(v) => truncateLabel(v, 32)}
+                  width={isCompact ? 112 : 200}
+                  tickFormatter={(v) => truncateLabel(v, isCompact ? 16 : 30)}
                   tick={{ fontSize: 10, fill: "#51426e" }}
                   axisLine={false}
                   tickLine={false}
@@ -166,20 +168,20 @@ export default function TheoreticalVsActualUpmChart({ data = [] }) {
                   dataKey="theoretical"
                   name="Theoretical UPM"
                   fill="#bfbcb4"
-                  barSize={8}
+                  barSize={isCompact ? 7 : 8}
                   radius={[0, 3, 3, 0]}
                 >
                   <LabelList
                     dataKey="theoretical"
                     position="right"
                     formatter={fmt2}
-                    style={{ fontSize: 9, fill: "#756256", fontWeight: 500 }}
+                    style={{ fontSize: 9, fill: "#aa907a", fontWeight: 500 }}
                   />
                 </Bar>
                 <Bar
                   dataKey="actual"
                   name="Actual UPM"
-                  barSize={8}
+                  barSize={isCompact ? 7 : 8}
                   radius={[0, 3, 3, 0]}
                 >
                   {visibleData.map((entry) => (

@@ -9,40 +9,40 @@ import {
   Tooltip,
   Cell,
 } from "recharts";
+import { BRAND_TOOLTIP_PROPS, shortLabel, useIsCompactScreen } from "@/lib/chartTheme";
 
-export default function OTSpendByLineChart({ data }) {
+export default function OTSpendByLineChart({ data = [] }) {
+  const isCompact = useIsCompactScreen();
   const maxSpend = Math.max(...data.map((d) => d.spend), 0);
 
   return (
-    <div className="h-full w-full">
+    <div className="h-full w-full min-h-[200px]">
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 10, right: 16, left: 0, bottom: 0 }}>
+        <BarChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: isCompact ? 12 : 4 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="#efd5b6" vertical={false} />
           <XAxis
             dataKey="line"
-            tick={{ fontSize: 10, fill: "#756256" }}
+            interval={0}
+            angle={isCompact && data.length > 4 ? -28 : 0}
+            textAnchor={isCompact && data.length > 4 ? "end" : "middle"}
+            height={isCompact && data.length > 4 ? 42 : 26}
+            tickFormatter={(v) => shortLabel(v, isCompact ? 8 : 12)}
+            tick={{ fontSize: 10, fill: "#51426e" }}
             tickLine={false}
             axisLine={{ stroke: "#bfbcb4" }}
           />
           <YAxis
-            tick={{ fontSize: 11, fill: "#756256" }}
+            tick={{ fontSize: 10, fill: "#aa907a" }}
             tickLine={false}
             axisLine={false}
-            width={48}
+            width={isCompact ? 46 : 52}
             tickFormatter={(v) => `RM${v}`}
           />
           <Tooltip
-            contentStyle={{
-              borderRadius: 8,
-              border: "1px solid #bfbcb4",
-              backgroundColor: "#fffdf9",
-              fontSize: 12,
-              boxShadow: "0 4px 12px rgba(81,66,110,0.08)",
-            }}
-            labelStyle={{ color: "#51426e", fontWeight: 600 }}
+            {...BRAND_TOOLTIP_PROPS}
             formatter={(value) => [`RM ${Number(value).toFixed(2)}`, "OT Spend"]}
           />
-          <Bar dataKey="spend" radius={[4, 4, 0, 0]}>
+          <Bar dataKey="spend" maxBarSize={36} radius={[5, 5, 0, 0]}>
             {data.map((d, i) => (
               <Cell key={i} fill={d.spend === maxSpend && maxSpend > 0 ? "#ec532f" : "#fab247"} />
             ))}

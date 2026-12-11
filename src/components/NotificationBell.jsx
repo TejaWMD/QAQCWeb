@@ -178,7 +178,7 @@ export default function NotificationBell({ compact = false, suppressToasts = fal
       </PopoverTrigger>
       <PopoverContent
         align="end"
-        className="w-80 sm:w-96 p-0 bg-[#fffdf9] border border-[#bfbcb4] text-[#51426e] shadow-2xl"
+        className="w-[calc(100vw-1rem)] sm:w-96 p-0 bg-white border-2 border-[#efd5b6] text-[#51426e] shadow-2xl rounded-2xl overflow-hidden"
       >
         <div className="px-3.5 py-2.5 border-b border-[#efd5b6] bg-[#efd5b6]/40 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">

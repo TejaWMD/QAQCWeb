@@ -11,6 +11,7 @@ import { pcsPerCarton } from "@/lib/packingConfig";
 import { canAccess, canChangeRecord, isEffectiveAdmin } from "@/lib/permissions";
 import { useAuth } from "@/lib/AuthContext";
 import { logHistory } from "@/lib/historyLog";
+import { TableScrollBox } from "@/components/ui/TableScrollBox";
 
 function ComplexityBadge({ value }) {
   if (!value) return <span className="text-slate-400">—</span>;
@@ -226,7 +227,7 @@ export default function BaselineCapacity() {
               </div>
               <span className="text-xs text-slate-500">Avg Theo UPH: <span className="font-semibold text-sky-600">{Math.round(items.reduce((s, r) => s + (r.theoretical_uph || 0), 0) / items.length)}</span></span>
             </div>
-            <div className="overflow-auto max-h-[440px]">
+            <TableScrollBox maxHeightClass="max-h-[440px]">
               <table className="w-full text-sm whitespace-nowrap">
                 <thead className="border-b border-slate-200">
                   <tr className="text-slate-500 text-left">
@@ -284,7 +285,7 @@ export default function BaselineCapacity() {
                 )}
                 </tbody>
               </table>
-            </div>
+            </TableScrollBox>
           </div>
         )}
         {groups.length === 0 &&

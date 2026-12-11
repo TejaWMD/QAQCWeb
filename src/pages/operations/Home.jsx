@@ -19,6 +19,7 @@ import DowntimeByLineChart from "@/components/dashboard/DowntimeByLineChart";
 import DowntimeParetoChart from "@/components/dashboard/DowntimeParetoChart";
 import { buildEfficiencyData, buildDowntimeData } from "@/lib/dashboardMetrics";
 import { fmtDay } from "@/lib/labels";
+import { TableScrollBox } from "@/components/ui/TableScrollBox";
 
 export default function Home() {
   const [logs, setLogs] = useState([]);
@@ -293,17 +294,17 @@ export default function Home() {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="flex items-center gap-2 w-full sm:w-auto">
-                  <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="flex-1 sm:w-36 rounded-full bg-white" />
-                  <span className="text-slate-500 text-xs shrink-0">to</span>
-                  <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="flex-1 sm:w-36 rounded-full bg-white" />
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
+                  <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="w-full sm:w-36 rounded-full bg-white" />
+                  <span className="text-slate-500 text-xs shrink-0 hidden sm:inline">to</span>
+                  <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="w-full sm:w-36 rounded-full bg-white" />
                 </div>
               </>
             )}
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3 sm:gap-4 mb-6">
           <MetricCard
             label="Avg Achievement"
             value={`${avgAchieve.toFixed(1)}%`}
@@ -354,7 +355,7 @@ export default function Home() {
               <TheoreticalVsActualUpmChart data={skuUpmData} />
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-4 gap-4 mb-6">
               <ScrapBreakdownChart data={{ caps: metrics.caps, bottles: metrics.bottles, labels: metrics.labels, cartons: metrics.cartons, other: metrics.otherWaste }} />
               <LineEfficiencyChart data={efficiencyData} />
               <LineUpmBaselineChart data={lineUpmData} />
@@ -371,7 +372,7 @@ export default function Home() {
                 <h3 className="text-sm font-semibold text-slate-700">Recent Shift Logs</h3>
                 <span className="text-xs text-slate-400">{recentLogs.length} of {filtered.length} entries</span>
               </div>
-              <div className="overflow-x-auto">
+              <TableScrollBox>
                 <table className="w-full text-sm whitespace-nowrap">
                   <thead className="bg-slate-50 border-b border-slate-200">
                     <tr className="text-slate-500 text-left">
@@ -427,7 +428,7 @@ export default function Home() {
                   })}
                   </tbody>
                 </table>
-              </div>
+              </TableScrollBox>
             </div>
           </>
         }

@@ -33,7 +33,7 @@ export default function EcomPriceTable({
 
   return (
     <div className="hidden lg:block rounded-xl border border-[#1e293b] bg-[#111827] overflow-hidden">
-      <div className="max-h-[70vh] overflow-auto">
+      <div className="wmg-table-scroll max-h-[min(62vh,540px)] overflow-auto">
         <DragDropContext onDragEnd={onDragEnd}>
           <Droppable droppableId="ecom-price-table">
             {(provided) => (

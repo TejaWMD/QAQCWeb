@@ -231,7 +231,7 @@ export default function FactorySidebar({
       )}
       <aside
         data-wmg-sidebar="true"
-        className={`fixed inset-y-0 left-0 z-50 w-72 bg-gradient-to-b from-[#5d4c80] via-[#51426e] to-[#42345c] border-r border-[#3f3257]/60 shadow-xl transition-all duration-200 ease-out lg:sticky lg:top-0 lg:z-auto ${
+        className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[86vw] bg-gradient-to-b from-[#5d4c80] via-[#51426e] to-[#42345c] border-r border-[#3f3257]/60 shadow-xl transition-all duration-200 ease-out lg:sticky lg:top-0 lg:z-auto ${
           isCollapsed ? "lg:w-20" : "lg:w-72"
         } lg:h-screen lg:translate-x-0 shrink-0 ${
           mobileOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"

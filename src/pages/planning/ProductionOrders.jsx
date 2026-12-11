@@ -16,6 +16,7 @@ import {
   localDateStr, logProductionAudit,
 } from "@/lib/production";
 import { inputClass, selectClass, primaryButton, subtleButton, panelClass, labelClass } from "@/components/planning/styles";
+import { TableScrollBox } from "@/components/ui/TableScrollBox";
 import { num } from "@/lib/planning";
 
 const STATUS_STYLES = {
@@ -147,7 +148,8 @@ export default function ProductionOrders() {
           <div className="w-8 h-8 border-4 border-[#E2E8F0] border-t-[#0F294A] rounded-full animate-spin" />
         </div>
       ) : (
-        <div className={`${panelClass} overflow-x-auto`}>
+        <div className={`${panelClass} overflow-hidden`}>
+          <TableScrollBox>
           <table className="w-full text-sm">
             <thead>
               <tr className="text-[10px] uppercase tracking-widest text-[#64748B] border-b border-[#E2E8F0]">
@@ -255,6 +257,7 @@ export default function ProductionOrders() {
               )}
             </tbody>
           </table>
+          </TableScrollBox>
         </div>
       )}
 

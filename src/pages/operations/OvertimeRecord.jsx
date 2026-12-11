@@ -17,6 +17,7 @@ import WorkforceQuadrantChart from "@/components/overtime/WorkforceQuadrantChart
 import BatchBadge from "@/components/BatchBadge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { TableScrollBox } from "@/components/ui/TableScrollBox";
 
 export default function OvertimeRecord() {
   const [logs, setLogs] = useState([]);
@@ -251,7 +252,7 @@ export default function OvertimeRecord() {
               <div className="px-4 py-3 border-b border-slate-200">
                 <h3 className="text-sm font-semibold text-slate-700">Daily OT Summary</h3>
               </div>
-              <div className="overflow-auto max-h-72">
+              <TableScrollBox maxHeightClass="max-h-72">
                 <table className="w-full text-sm whitespace-nowrap">
                   <thead className="bg-slate-50 border-b border-slate-200 sticky top-0">
                     <tr className="text-slate-500 text-left">
@@ -287,32 +288,32 @@ export default function OvertimeRecord() {
                     })}
                   </tbody>
                 </table>
-              </div>
+              </TableScrollBox>
             </div>
-            <div className="lg:col-span-3 bg-white rounded-xl border border-slate-200 p-4">
-              <div className="flex items-center justify-between mb-2">
+            <div className="lg:col-span-3 bg-white rounded-xl border border-slate-200 p-4 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                 <h3 className="text-sm font-semibold text-slate-700">OT Spend Trend</h3>
               </div>
-              <div className="h-64">
+              <div className="h-60 sm:h-64">
                 <OTSpendTrendChart data={dailySummary} />
               </div>
             </div>
           </div>
 
-          <div className="bg-white rounded-xl border border-slate-200 p-4 mb-6">
-            <div className="flex items-center justify-between mb-2">
+          <div className="bg-white rounded-xl border border-slate-200 p-4 mb-6 min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
               <h3 className="text-sm font-semibold text-slate-700">OT Spend by Line</h3>
             </div>
-            <div className="h-64">
+            <div className="h-60 sm:h-64">
               <OTSpendByLineChart data={lineSummary} />
             </div>
           </div>
 
-          <div className="bg-white rounded-xl border border-slate-200 p-4">
-            <div className="flex items-center justify-between mb-2">
+          <div className="bg-white rounded-xl border border-slate-200 p-4 min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
               <h3 className="text-sm font-semibold text-slate-700">Workforce Efficiency Quadrant</h3>
             </div>
-            <div className="h-96">
+            <div className="h-72 sm:h-80 lg:h-96">
               <WorkforceQuadrantChart data={dailySummary} />
             </div>
           </div>

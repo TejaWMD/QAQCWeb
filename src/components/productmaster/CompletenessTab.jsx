@@ -10,6 +10,7 @@ import {
   auditFieldChanges, canEditProductField, downloadCsv, isBarcodeOnlyProductEditor, num, productCompleteness, productDisplayName, productPayload, productStatus, productToForm,
 } from "@/lib/productMaster";
 import { inputClass, selectClass, subtleButton, panelClass } from "@/components/planning/styles";
+import { TableScrollBox } from "@/components/ui/TableScrollBox";
 
 const Cell = ({ filled, children }) => (
   <span className={filled ? "text-[#64748B]" : "text-amber-700"}>{children}</span>
@@ -94,7 +95,8 @@ export default function CompletenessTab({ products = [], brands = [], user, onRe
         </div>
       </div>
 
-      <div className={`${panelClass} overflow-x-auto`}>
+      <div className={`${panelClass} overflow-hidden`}>
+        <TableScrollBox>
         <table className="w-full text-sm">
           <thead>
             <tr className="text-[10px] uppercase tracking-widest text-[#64748B] border-b border-[#E2E8F0]">
@@ -170,6 +172,7 @@ export default function CompletenessTab({ products = [], brands = [], user, onRe
             })}
           </tbody>
         </table>
+        </TableScrollBox>
       </div>
 
       <p className="text-xs text-[#64748B]">

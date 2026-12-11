@@ -151,16 +151,29 @@
     @apply border-border outline-ring/50;
   }
 
-  /* Bigger, effortless-to-read root typography scale */
+  /* Responsive, effortless-to-read root typography scale */
   html {
-    font-size: 16.5px;
+    font-size: 14.5px;
     overflow-x: clip;
     scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  @media (min-width: 640px) {
+    html {
+      font-size: 15.5px;
+    }
+  }
+
+  @media (min-width: 768px) {
+    html {
+      font-size: 16px;
+    }
   }
 
   @media (min-width: 1024px) {
     html {
-      font-size: 17px;
+      font-size: 16.5px;
     }
   }
 
@@ -181,21 +194,23 @@
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: #c48044 transparent;
+    scrollbar-color: #c48044 #f6e7d3;
   }
 
   *::-webkit-scrollbar {
-    width: 7px;
-    height: 7px;
+    width: 8px;
+    height: 8px;
   }
 
   *::-webkit-scrollbar-track {
-    background: transparent;
+    background: rgba(239, 213, 182, 0.35);
+    border-radius: 9999px;
   }
 
   *::-webkit-scrollbar-thumb {
-    background-color: rgba(170, 144, 122, 0.6);
+    background-color: rgba(170, 144, 122, 0.72);
     border-radius: 9999px;
+    border: 1.5px solid rgba(253, 248, 241, 0.8);
   }
 
   *::-webkit-scrollbar-thumb:hover {
@@ -228,38 +243,66 @@
 /* Standardized WMG Factory high-contrast warm bubbly palette across all modules
    Palette: #efd5b6 #fab247 #cdb550 #8eba4e #ec532f #f9ca76 #51426e #bfbcb4 #c48044 #aa907a #f5b26e */
 @layer utilities {
-  /* Comfortable readable font floor */
+  /* Comfortable readable font floor (compact on mobile so pills/tabs/cells stay crisp) */
   .text-\[10px\] {
-    font-size: 0.8rem !important;
+    font-size: 0.75rem !important;
     line-height: 1.3 !important;
   }
   .text-\[11px\] {
-    font-size: 0.85rem !important;
+    font-size: 0.8rem !important;
     line-height: 1.35 !important;
   }
   .text-xs {
-    font-size: 0.9rem !important;
-    line-height: 1.45 !important;
+    font-size: 0.84rem !important;
+    line-height: 1.4 !important;
   }
   .text-sm {
-    font-size: 0.975rem !important;
-    line-height: 1.5 !important;
+    font-size: 0.92rem !important;
+    line-height: 1.48 !important;
   }
 
-  /* Soft bubbly corner radii */
+  @media (min-width: 768px) {
+    .text-\[10px\] {
+      font-size: 0.78rem !important;
+    }
+    .text-\[11px\] {
+      font-size: 0.83rem !important;
+    }
+    .text-xs {
+      font-size: 0.88rem !important;
+    }
+    .text-sm {
+      font-size: 0.95rem !important;
+    }
+  }
+
+  /* Soft bubbly corner radii (graceful on mobile) */
   .rounded-xl {
-    border-radius: 1.2rem !important;
+    border-radius: 1rem !important;
   }
   .rounded-2xl {
-    border-radius: 1.5rem !important;
+    border-radius: 1.25rem !important;
+  }
+
+  @media (min-width: 640px) {
+    .rounded-xl {
+      border-radius: 1.15rem !important;
+    }
+    .rounded-2xl {
+      border-radius: 1.45rem !important;
+    }
   }
 
   /* Bright warm vanilla-cream canvas */
   .bg-gray-50,
   .bg-slate-50,
+  .bg-slate-50\/70,
+  .bg-slate-50\/10,
   .bg-\[\#F6F8FC\],
   .bg-\[\#F8FAFC\],
+  .bg-\[\#F8FAFC\]\/60,
   .bg-\[\#0a0e17\],
+  .bg-\[\#0b101b\],
   .bg-\[\#0b1120\],
   .bg-\[\#f7ecde\] {
     background-color: #fdf8f1 !important;
@@ -271,7 +314,11 @@
   .bg-\[\#0e131d\],
   .bg-\[\#0b1120\]\/60,
   .bg-\[\#0b1120\]\/40,
-  .bg-\[\#1e293b\]\/30 {
+  .bg-\[\#1e293b\],
+  .bg-\[\#1e293b\]\/30,
+  .bg-\[\#3a4560\]\/20,
+  .bg-\[\#E2E8F0\],
+  .bg-\[\#CBD5E1\] {
     background-color: #f6e7d3 !important;
   }
 
@@ -288,8 +335,11 @@
   /* Warm sunshine callouts */
   .bg-\[\#EBF3FF\],
   .bg-\[\#EBF3FF\]\/50,
+  .bg-\[\#EFF6FF\],
+  .bg-\[\#FFFBEB\],
   .bg-indigo-50,
   .bg-indigo-50\/50,
+  .bg-violet-50,
   .bg-\[\#0d1c2e\],
   .bg-\[\#2563eb\]\/20,
   .bg-\[\#2563eb\]\/25,
@@ -302,6 +352,11 @@
   .bg-\[\#0F294A\]\/60,
   .bg-indigo-600,
   .bg-\[\#2563eb\],
+  .bg-\[\#2563EB\],
+  .bg-blue-500,
+  .bg-blue-600,
+  .bg-cyan-500,
+  .bg-\[\#00e5ff\],
   .bg-gray-900,
   .bg-slate-900 {
     background-color: #51426e !important;
@@ -310,32 +365,62 @@
 
   .hover\:bg-\[\#193B68\]:hover,
   .hover\:bg-indigo-700:hover,
-  .hover\:bg-\[\#1d4ed8\]:hover {
+  .hover\:bg-\[\#1d4ed8\]:hover,
+  .hover\:bg-\[\#132238\]:hover,
+  .hover\:bg-\[\#334155\]:hover,
+  .hover\:bg-slate-800:hover,
+  .hover\:bg-sky-700:hover,
+  .hover\:bg-blue-700:hover {
     background-color: #41335c !important;
     color: #ffffff !important;
   }
 
   /* Active tab trigger pills */
-  .data-\[state\=active\]\:bg-\[\#0F294A\][data-state="active"] {
+  .data-\[state\=active\]\:bg-\[\#0F294A\][data-state="active"],
+  .data-\[state\=active\]\:bg-\[\#2563eb\][data-state="active"] {
     background-color: #51426e !important;
     color: #ffffff !important;
+  }
+  .data-\[state\=active\]\:bg-\[\#EBF3FF\][data-state="active"] {
+    background-color: rgba(249, 202, 118, 0.48) !important;
+    color: #51426e !important;
+  }
+  .data-\[state\=active\]\:text-\[\#1D4ED8\][data-state="active"] {
+    color: #51426e !important;
   }
 
   /* Lively warm hover highlights */
   .hover\:bg-slate-50:hover,
+  .hover\:bg-slate-50\/10:hover,
+  .hover\:bg-slate-100:hover,
   .hover\:bg-\[\#F1F5F9\]:hover,
   .hover\:bg-\[\#F8FAFC\]:hover,
+  .hover\:bg-\[\#EBF3FF\]:hover,
+  .hover\:bg-\[\#EFF6FF\]:hover,
+  .hover\:bg-\[\#E2E8F0\]\/60:hover,
+  .hover\:bg-blue-50:hover,
+  .hover\:bg-sky-50:hover,
+  .hover\:bg-sky-50\/70:hover,
+  .hover\:bg-sky-100:hover,
+  .hover\:bg-indigo-50:hover,
+  .hover\:bg-cyan-500\/10:hover,
+  .hover\:bg-cyan-500\/30:hover,
+  .hover\:bg-\[\#2563eb\]\/30:hover,
   .hover\:bg-gray-50:hover,
+  .hover\:bg-\[\#1e2740\]:hover,
   .hover\:bg-\[\#1e293b\]:hover,
   .hover\:bg-\[\#1e293b\]\/30:hover,
   .hover\:bg-\[\#1e293b\]\/60:hover,
   .hover\:bg-white\/\[0\.02\]:hover,
   .group:hover .group-hover\:bg-slate-50 {
-    background-color: rgba(249, 202, 118, 0.25) !important;
+    background-color: rgba(249, 202, 118, 0.28) !important;
   }
 
   /* HIGH-CONTRAST HEADINGS & PRIMARY TEXT (#41335c / #51426e — WCAG AAA) */
   .text-\[\#0F294A\],
+  .text-\[\#0B1F38\],
+  .text-\[\#1E293B\],
+  .text-\[\#0a0e17\],
   .text-slate-900,
   .text-slate-800,
   .text-gray-900,
@@ -347,6 +432,8 @@
 
   /* HIGH-CONTRAST BODY TEXT (#33274a — ~12:1 on white) */
   .text-\[\#334155\],
+  .text-\[\#475569\],
+  .text-\[\#3a465c\],
   .text-slate-700,
   .text-gray-700,
   .text-indigo-800,
@@ -375,125 +462,198 @@
 
   /* HIGH-CONTRAST LINKS & ACCENTS (deep spiced terracotta / plum) */
   .text-\[\#1D4ED8\],
+  .text-\[\#2563EB\],
+  .text-\[\#60a5fa\],
   .text-indigo-700,
   .text-indigo-600,
   .text-\[\#00e5ff\],
   .text-cyan-200,
   .text-cyan-300,
   .text-cyan-400,
-  .text-cyan-700 {
-    color: #a65f24 !important;
+  .text-cyan-400\/70,
+  .text-cyan-700,
+  .hover\:text-\[\#1D4ED8\]:hover,
+  .hover\:text-\[\#93c5fd\]:hover,
+  .hover\:text-cyan-200:hover,
+  .hover\:text-cyan-300:hover,
+  .hover\:text-sky-600:hover,
+  .hover\:text-sky-700:hover {
+    color: #c48044 !important;
   }
 
   /* Warm, neat borders */
   .border-\[\#E2E8F0\],
+  .border-\[\#E2E8F0\]\/80,
+  .border-\[\#F1F5F9\],
+  .border-\[\#CBD5E1\],
   .border-\[\#BFD7FF\],
+  .border-\[\#BFDBFE\],
   .border-\[\#adc2db\],
+  .border-slate-300,
   .border-slate-200,
+  .border-slate-200\/70,
   .border-slate-100,
+  .border-slate-400\/70,
+  .border-slate-600,
+  .border-slate-600\/40,
+  .border-slate-600\/50,
   .border-gray-200,
   .border-gray-100,
+  .border-indigo-300,
   .border-indigo-200,
   .border-indigo-100,
   .border-\[\#1e2740\],
+  .border-\[\#1e2740\]\/70,
+  .border-\[\#1e2740\]\/80,
   .border-\[\#1e293b\],
+  .border-\[\#1e293b\]\/60,
+  .border-\[\#1e293b\]\/70,
   .border-\[\#293548\],
+  .border-\[\#3a4560\],
   .border-slate-800,
   .border-slate-700,
   .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
   .divide-slate-200 > :not([hidden]) ~ :not([hidden]),
   .divide-\[\#1e2740\] > :not([hidden]) ~ :not([hidden]),
   .divide-\[\#1e293b\] > :not([hidden]) ~ :not([hidden]) {
-    border-color: #e6d6c3 !important;
+    border-color: #efd5b6 !important;
+  }
+
+  .divide-red-100 > :not([hidden]) ~ :not([hidden]) {
+    border-color: rgba(236, 83, 47, 0.25) !important;
   }
 
   /* Semantic Status Badges — high-contrast dark text on lively brand tints */
-  /* Amber / Marigold / Olive Gold (#fab247, #f9ca76, #cdb550, #f5b26e) */
-  .bg-amber-50, .bg-amber-100, .bg-amber-500\/15, .bg-amber-500\/10, .bg-orange-500\/15, .bg-\[\#ff9f43\]\/15 {
+  /* Amber / Marigold / Olive Gold / Apricot (#fab247, #f9ca76, #cdb550, #f5b26e) */
+  .bg-amber-50, .bg-amber-50\/40, .bg-amber-100, .bg-amber-400\/30, .bg-amber-500\/15, .bg-amber-500\/10, .bg-orange-500\/15, .bg-\[\#ff9f43\]\/10, .bg-\[\#ff9f43\]\/15, .bg-\[\#ff9f43\]\/20 {
     background-color: rgba(249, 202, 118, 0.42) !important;
   }
-  .text-amber-900, .text-amber-800, .text-amber-700, .text-amber-600, .text-amber-500, .text-amber-400, .text-amber-300, .text-amber-200, .text-amber-100, .text-orange-400, .text-orange-300, .text-\[\#ff9f43\] {
+  .bg-amber-500, .bg-amber-500\/70, .bg-orange-500, .bg-\[\#ff9f43\] {
+    background-color: #fab247 !important;
+    color: #33274a !important;
+  }
+  .bg-amber-600, .bg-amber-700, .bg-orange-600 {
+    background-color: #c48044 !important;
+    color: #ffffff !important;
+  }
+  .hover\:bg-amber-50:hover {
+    background-color: rgba(249, 202, 118, 0.45) !important;
+  }
+  .hover\:bg-amber-500:hover, .hover\:bg-orange-500:hover {
+    background-color: #f5b26e !important;
+  }
+  .hover\:bg-amber-700:hover {
+    background-color: #c48044 !important;
+  }
+  .text-amber-900, .text-amber-800, .text-amber-700, .text-amber-600, .text-amber-500, .text-amber-400, .text-amber-400\/90, .text-amber-300, .text-amber-200, .text-amber-200\/90, .text-amber-100, .text-orange-400, .text-orange-300, .text-\[\#ff9f43\], .text-\[\#D97706\], .hover\:text-amber-700:hover {
     color: #87470a !important;
   }
-  .border-amber-300, .border-amber-200, .border-amber-500\/30, .border-amber-500\/35, .border-amber-400\/70, .border-orange-500\/30 {
+  .border-amber-300, .border-amber-200, .border-amber-500\/30, .border-amber-500\/35, .border-amber-400\/70, .border-orange-500\/30, .border-orange-500\/35, .border-\[\#ff9f43\]\/30, .border-\[\#ff9f43\]\/40 {
     border-color: rgba(250, 178, 71, 0.65) !important;
   }
 
   /* Green / Leaf Green (#8eba4e) */
-  .bg-emerald-50, .bg-emerald-100, .bg-green-50, .bg-green-100, .bg-emerald-500\/15, .bg-emerald-500\/10, .bg-\[\#00ff9d\]\/15, .bg-\[\#00ff9d\]\/10 {
+  .bg-emerald-50, .bg-emerald-50\/50, .bg-emerald-50\/70, .bg-emerald-100, .bg-green-50, .bg-green-100, .bg-\[\#ECFDF5\], .bg-emerald-500\/15, .bg-emerald-500\/10, .bg-\[\#00ff9d\]\/15, .bg-\[\#00ff9d\]\/10 {
     background-color: rgba(142, 186, 78, 0.24) !important;
   }
-  .text-emerald-900, .text-emerald-800, .text-emerald-700, .text-emerald-600, .text-emerald-500, .text-emerald-400, .text-emerald-300, .text-emerald-200, .text-green-800, .text-green-700, .text-green-600, .text-teal-700, .text-\[\#00ff9d\] {
+  .text-emerald-900, .text-emerald-800, .text-emerald-700, .text-emerald-600, .text-emerald-500, .text-emerald-400, .text-emerald-400\/90, .text-emerald-300, .text-emerald-200, .text-green-800, .text-green-700, .text-green-600, .text-teal-700, .text-\[\#059669\], .text-\[\#065F46\], .text-\[\#00ff9d\] {
     color: #3a5f14 !important;
   }
-  .border-emerald-300, .border-green-200, .border-emerald-500\/30, .border-emerald-500\/35, .border-emerald-400\/70, .border-\[\#00ff9d\]\/25 {
-    border-color: rgba(142, 186, 78, 0.58) !important;
+  .border-emerald-200, .border-emerald-300, .border-emerald-500, .border-emerald-600, .border-green-200, .border-\[\#A7F3D0\], .border-emerald-500\/30, .border-emerald-500\/35, .border-emerald-400\/70, .border-\[\#00ff9d\]\/25, .hover\:border-emerald-300:hover {
+    border-color: rgba(142, 186, 78, 0.65) !important;
   }
-  .bg-emerald-500 {
+  .bg-emerald-500, .bg-emerald-500\/60, .bg-emerald-600, .bg-emerald-700, .bg-green-600 {
     background-color: #8eba4e !important;
+    color: #ffffff !important;
+  }
+  .hover\:bg-emerald-50:hover, .hover\:bg-emerald-100:hover {
+    background-color: rgba(142, 186, 78, 0.30) !important;
+  }
+  .hover\:bg-emerald-500:hover, .hover\:bg-emerald-600:hover, .hover\:bg-emerald-700:hover, .hover\:bg-\[\#00e08a\]:hover {
+    background-color: #769f3b !important;
+    color: #ffffff !important;
   }
 
   /* Red / Vermilion (#ec532f) */
-  .bg-rose-50, .bg-rose-100, .bg-red-50, .bg-red-100, .bg-rose-500\/15, .bg-rose-500\/20, .bg-rose-600\/10, .bg-\[\#ff4d4d\]\/10, .bg-\[\#ff4d4d\]\/15 {
+  .bg-rose-50, .bg-rose-50\/20, .bg-rose-50\/40, .bg-rose-50\/50, .bg-rose-50\/80, .bg-rose-100, .bg-red-50, .bg-red-100, .bg-red-100\/50, .bg-red-100\/70, .bg-rose-500\/10, .bg-rose-500\/15, .bg-rose-500\/20, .bg-rose-500\/25, .bg-rose-600\/5, .bg-rose-600\/10, .bg-rose-600\/15, .bg-\[\#ff4d4d\]\/10, .bg-\[\#ff4d4d\]\/15 {
     background-color: rgba(236, 83, 47, 0.16) !important;
   }
-  .text-rose-900, .text-rose-800, .text-rose-700, .text-rose-600, .text-rose-500, .text-rose-400, .text-rose-300, .text-rose-200, .text-red-800, .text-red-700, .text-red-600, .text-red-500, .text-red-400, .text-red-300, .text-red-50, .text-\[\#ff4d4d\] {
+  .text-rose-900, .text-rose-800, .text-rose-700, .text-rose-600, .text-rose-500, .text-rose-400, .text-rose-400\/90, .text-rose-300, .text-rose-200, .text-rose-200\/90, .text-red-800, .text-red-700, .text-red-600, .text-red-500, .text-red-400, .text-red-300, .text-red-50, .text-\[\#ff4d4d\], .text-\[\#ff8a8a\], .hover\:text-red-500:hover, .hover\:text-red-600:hover, .hover\:text-red-700:hover, .hover\:text-rose-300:hover, .hover\:text-rose-400:hover, .hover\:text-rose-600:hover, .hover\:text-rose-700:hover {
     color: #b83214 !important;
   }
-  .border-rose-300, .border-red-200, .border-rose-500\/30, .border-\[\#ff4d4d\]\/60, .border-\[\#ff4d4d\]\/70, .border-\[\#ff4d4d\]\/25 {
-    border-color: rgba(236, 83, 47, 0.5) !important;
+  .border-rose-200, .border-rose-300, .border-rose-600, .border-red-200, .border-red-300, .border-rose-500\/30, .border-rose-500\/35, .border-\[\#ff4d4d\]\/60, .border-\[\#ff4d4d\]\/70, .border-\[\#ff4d4d\]\/25, .hover\:border-rose-300:hover {
+    border-color: rgba(236, 83, 47, 0.52) !important;
   }
-  .bg-\[\#ff4d4d\] {
+  .bg-\[\#ff4d4d\], .bg-rose-500, .bg-rose-600, .bg-rose-700, .bg-red-600 {
     background-color: #ec532f !important;
     color: #ffffff !important;
   }
-  .hover\:bg-\[\#e63b3b\]:hover {
+  .hover\:bg-rose-50:hover, .hover\:bg-rose-100:hover, .hover\:bg-red-100:hover, .hover\:bg-red-100\/50:hover, .hover\:bg-red-100\/70:hover, .hover\:bg-rose-500\/15:hover, .hover\:bg-rose-500\/25:hover, .hover\:bg-rose-600\/10:hover {
+    background-color: rgba(236, 83, 47, 0.22) !important;
+  }
+  .hover\:bg-\[\#e63b3b\]:hover, .hover\:bg-\[\#d93b3b\]:hover, .hover\:bg-rose-500:hover, .hover\:bg-rose-600:hover, .hover\:bg-rose-700:hover {
     background-color: #d44220 !important;
+    color: #ffffff !important;
+  }
+  .ring-red-400, .ring-rose-400, .ring-\[\#E11D48\] {
+    --tw-ring-color: rgba(236, 83, 47, 0.55) !important;
   }
 
   /* Info / Sky / Blue / Cyan -> Crisp Deep Plum (#51426e) on sunshine marigold tint */
-  .bg-sky-50, .bg-sky-100, .bg-blue-50, .bg-blue-100, .bg-sky-500\/15, .bg-sky-500\/10, .bg-blue-500\/15, .bg-cyan-500\/15, .bg-cyan-500\/20, .bg-\[\#00e5ff\]\/10, .bg-\[\#00e5ff\]\/15 {
-    background-color: rgba(250, 178, 71, 0.25) !important;
+  .bg-sky-50, .bg-sky-50\/70, .bg-sky-100, .bg-blue-50, .bg-blue-100, .bg-sky-500\/15, .bg-sky-500\/10, .bg-blue-500\/15, .bg-cyan-500\/10, .bg-cyan-500\/15, .bg-cyan-500\/20, .bg-cyan-500\/30, .bg-\[\#00e5ff\]\/10, .bg-\[\#00e5ff\]\/15 {
+    background-color: rgba(250, 178, 71, 0.26) !important;
   }
   .text-sky-900, .text-sky-800, .text-sky-700, .text-sky-600, .text-sky-500, .text-sky-400, .text-sky-300, .text-blue-800, .text-blue-700, .text-blue-600, .text-blue-400, .text-blue-300 {
     color: #51426e !important;
   }
-  .border-sky-200, .border-blue-200, .border-sky-500\/30, .border-sky-500\/35, .border-blue-500\/30, .border-cyan-400\/50, .border-cyan-400\/60, .border-cyan-500\/30, .border-cyan-500\/40, .border-\[\#00e5ff\]\/25, .border-\[\#00e5ff\]\/40 {
-    border-color: rgba(196, 128, 68, 0.5) !important;
+  .border-sky-200, .border-sky-300, .border-sky-400\/70, .border-sky-500, .border-blue-200, .border-\[\#3b82f6\]\/40, .border-\[\#2563EB\], .border-\[\#1D4ED8\]\/50, .border-\[\#0F294A\], .border-sky-500\/30, .border-sky-500\/35, .border-blue-500\/30, .border-cyan-400\/50, .border-cyan-400\/60, .border-cyan-500\/30, .border-cyan-500\/40, .border-\[\#00e5ff\]\/25, .border-\[\#00e5ff\]\/30, .border-\[\#00e5ff\]\/40 {
+    border-color: rgba(196, 128, 68, 0.55) !important;
   }
-  .bg-sky-600 {
+  .bg-sky-600, .bg-sky-700 {
     background-color: #51426e !important;
     color: #ffffff !important;
   }
-  .hover\:bg-sky-700:hover {
-    background-color: #41335c !important;
+  .ring-cyan-400, .ring-cyan-500\/50, .ring-\[\#00e5ff\]\/35, .ring-\[\#3b82f6\]\/40 {
+    --tw-ring-color: rgba(250, 178, 71, 0.55) !important;
+  }
+  .ring-slate-500 {
+    --tw-ring-color: rgba(170, 144, 122, 0.55) !important;
   }
 
   /* Violet / Purple / Fuchsia -> Deep Plum (#51426e) */
-  .bg-violet-500\/15, .bg-violet-500\/10 {
+  .bg-violet-500\/15, .bg-violet-500\/10, .bg-purple-500\/15, .bg-fuchsia-500\/15 {
     background-color: rgba(81, 66, 110, 0.14) !important;
   }
   .text-violet-600, .text-violet-400, .text-violet-300, .text-purple-300, .text-fuchsia-300 {
     color: #51426e !important;
   }
-  .border-violet-500\/30, .border-violet-500\/35, .border-violet-400\/70 {
+  .border-violet-500\/30, .border-violet-500\/35, .border-violet-400\/70, .border-purple-500\/30, .border-fuchsia-500\/30 {
     border-color: rgba(81, 66, 110, 0.42) !important;
   }
 
   /* Neutral pill & legacy dark-chip backgrounds */
   .bg-slate-200,
+  .bg-slate-400,
   .bg-slate-700,
   .bg-slate-700\/40,
   .bg-slate-800,
   .bg-slate-800\/60,
   .bg-\[\#1e2740\] {
-    background-color: #f3e0c6 !important;
+    background-color: #efd5b6 !important;
     color: #41335c !important;
   }
 
   /* Active border highlights */
   .border-\[\#1D4ED8\],
-  .border-cyan-400 {
+  .border-cyan-400,
+  .hover\:border-cyan-400:hover,
+  .hover\:border-cyan-400\/60:hover,
+  .hover\:border-indigo-300:hover,
+  .hover\:border-\[\#BFD7FF\]:hover,
+  .hover\:border-slate-300:hover,
+  .hover\:border-slate-700:hover,
+  .hover\:border-\[\#293548\]:hover,
+  .hover\:border-\[\#334155\]:hover {
     border-color: #c48044 !important;
   }
 }
@@ -533,16 +693,155 @@ select:focus,
 }
 
 /* Crisp readable table headers & airy rows */
-table thead th {
+table:not(.rdp-table) thead th {
   background-color: #f6e7d3;
   color: #41335c !important;
-  font-size: 0.84rem;
+  font-size: 0.8rem;
   letter-spacing: 0.02em;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  box-shadow: inset 0 -1px 0 #efd5b6;
 }
 
-table tbody td {
-  padding-top: 0.75rem;
-  padding-bottom: 0.75rem;
+table:not(.rdp-table) tbody td {
+  padding-top: 0.65rem;
+  padding-bottom: 0.65rem;
+}
+
+/* =========================================================================
+   BOUNDED-HEIGHT & EASY SIDEWAYS TABLE SCROLLING (ALL SCREENS)
+   Any scrollable table wrapper gets capped height so users never have to
+   scroll down 100 rows just to reach the horizontal scrollbar or headers.
+   ========================================================================= */
+.wmg-table-scroll,
+div.overflow-x-auto:has(> table:not(.rdp-table)),
+div.overflow-auto:has(> table:not(.rdp-table)) {
+  max-height: min(62vh, 540px);
+  overflow-x: auto !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: auto;
+  scrollbar-color: #c48044 #f6e7d3;
+}
+
+/* Dialog / modal tables get a slightly tighter vertical cap so buttons stay visible */
+[role="dialog"] .wmg-table-scroll,
+[role="dialog"] div.overflow-x-auto:has(> table:not(.rdp-table)),
+[role="dialog"] div.overflow-auto:has(> table:not(.rdp-table)) {
+  max-height: min(46vh, 380px);
+}
+
+.wmg-table-scroll::-webkit-scrollbar,
+div.overflow-x-auto:has(> table:not(.rdp-table))::-webkit-scrollbar,
+div.overflow-auto:has(> table:not(.rdp-table))::-webkit-scrollbar {
+  width: 10px;
+  height: 11px;
+}
+
+.wmg-table-scroll::-webkit-scrollbar-track,
+div.overflow-x-auto:has(> table:not(.rdp-table))::-webkit-scrollbar-track,
+div.overflow-auto:has(> table:not(.rdp-table))::-webkit-scrollbar-track {
+  background: #f6e7d3;
+  border-radius: 9999px;
+}
+
+.wmg-table-scroll::-webkit-scrollbar-thumb,
+div.overflow-x-auto:has(> table:not(.rdp-table))::-webkit-scrollbar-thumb,
+div.overflow-auto:has(> table:not(.rdp-table))::-webkit-scrollbar-thumb {
+  background-color: #c48044;
+  border-radius: 9999px;
+  border: 2px solid #f6e7d3;
+}
+
+.wmg-table-scroll::-webkit-scrollbar-thumb:hover,
+div.overflow-x-auto:has(> table:not(.rdp-table))::-webkit-scrollbar-thumb:hover,
+div.overflow-auto:has(> table:not(.rdp-table))::-webkit-scrollbar-thumb:hover {
+  background-color: #51426e;
+}
+
+/* Synced top horizontal scrollbar on wide tables */
+.wmg-top-xbar {
+  scrollbar-width: auto;
+  scrollbar-color: #c48044 #f6e7d3;
+}
+.wmg-top-xbar::-webkit-scrollbar {
+  height: 10px;
+}
+.wmg-top-xbar::-webkit-scrollbar-track {
+  background: #f6e7d3;
+  border-radius: 9999px;
+}
+.wmg-top-xbar::-webkit-scrollbar-thumb {
+  background-color: #c48044;
+  border-radius: 9999px;
+  border: 2px solid #f6e7d3;
+}
+.wmg-top-xbar::-webkit-scrollbar-thumb:hover {
+  background-color: #51426e;
+}
+
+/* Hide scrollbars cleanly where desired (e.g. horizontal pill tabs on mobile) */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* =========================================================================
+   BRAND-PALETTE SONNER TOASTS (No default green/blue/red overrides)
+   ========================================================================= */
+[data-sonner-toaster] [data-sonner-toast] {
+  background: #ffffff !important;
+  color: #51426e !important;
+  border: 2px solid #efd5b6 !important;
+  border-radius: 1.1rem !important;
+  box-shadow: 0 12px 28px -8px rgba(81, 66, 110, 0.18) !important;
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-type="success"] {
+  background: #f8fbf2 !important;
+  border-color: #8eba4e !important;
+  color: #3a5f14 !important;
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-type="error"] {
+  background: #fff6f3 !important;
+  border-color: #ec532f !important;
+  color: #b83214 !important;
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-type="warning"] {
+  background: #fffaf0 !important;
+  border-color: #fab247 !important;
+  color: #87470a !important;
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-type="info"] {
+  background: #fdf8f1 !important;
+  border-color: #c48044 !important;
+  color: #51426e !important;
+}
+
+/* Ensure Recharts tooltips & charts never overflow mobile viewports */
+.recharts-wrapper {
+  max-width: 100%;
+}
+.recharts-tooltip-wrapper {
+  z-index: 30;
+  max-width: calc(100vw - 2rem);
+}
+
+/* Prevent horizontal overflow on small mobile modals/popovers */
+@media (max-width: 639px) {
+  [role="dialog"],
+  [role="alertdialog"] {
+    max-width: calc(100vw - 1.25rem) !important;
+  }
 }
 
 /* =========================================================================
@@ -576,6 +875,7 @@ select.text-white,
 /* 3. Any standalone text-white inside main workspace, dialogs, or popovers (without a solid bg of its own) */
 main .text-white:not([class*="bg-"]),
 [role="dialog"] .text-white:not([class*="bg-"]),
+[role="alertdialog"] .text-white:not([class*="bg-"]),
 [data-radix-popper-content-wrapper] .text-white:not([class*="bg-"]) {
   color: #41335c !important;
 }
@@ -583,6 +883,7 @@ main .text-white:not([class*="bg-"]),
 /* 4. Neutral hover:text-white inside main workspace / dialogs */
 main .hover\:text-white:hover:not([class*="bg-"]),
 [role="dialog"] .hover\:text-white:hover:not([class*="bg-"]),
+[role="alertdialog"] .hover\:text-white:hover:not([class*="bg-"]),
 .bg-transparent.hover\:text-white:hover {
   color: #41335c !important;
 }
@@ -592,6 +893,10 @@ main .hover\:text-white:hover:not([class*="bg-"]),
 .bg-\[\#51426e\] .text-white,
 .bg-\[\#0F294A\],
 .bg-\[\#0F294A\] .text-white,
+.bg-\[\#2563EB\],
+.bg-\[\#2563EB\] .text-white,
+.bg-\[\#00e5ff\],
+.bg-\[\#00e5ff\] .text-white,
 .bg-\[\#ec532f\],
 .bg-\[\#ec532f\] .text-white,
 .bg-\[\#ff4d4d\],
@@ -604,22 +909,40 @@ main .hover\:text-white:hover:not([class*="bg-"]),
 .bg-gray-900 .text-white,
 .bg-slate-900,
 .bg-slate-900 .text-white,
+.bg-emerald-500,
+.bg-emerald-500 .text-white,
 .bg-emerald-600,
 .bg-emerald-600 .text-white,
+.bg-emerald-700,
+.bg-emerald-700 .text-white,
 .bg-green-600,
 .bg-green-600 .text-white,
+.bg-rose-500,
+.bg-rose-500 .text-white,
 .bg-rose-600,
 .bg-rose-600 .text-white,
+.bg-rose-700,
+.bg-rose-700 .text-white,
 .bg-red-600,
 .bg-red-600 .text-white,
 .bg-sky-600,
 .bg-sky-600 .text-white,
+.bg-sky-700,
+.bg-sky-700 .text-white,
+.bg-blue-500,
+.bg-blue-500 .text-white,
 .bg-blue-600,
 .bg-blue-600 .text-white,
+.bg-cyan-500,
+.bg-cyan-500 .text-white,
 .bg-indigo-600,
 .bg-indigo-600 .text-white,
 .bg-amber-600,
 .bg-amber-600 .text-white,
+.bg-amber-700,
+.bg-amber-700 .text-white,
+.bg-orange-600,
+.bg-orange-600 .text-white,
 .bg-primary,
 .bg-primary .text-white,
 .bg-destructive,

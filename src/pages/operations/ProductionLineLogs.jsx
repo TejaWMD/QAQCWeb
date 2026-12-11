@@ -57,7 +57,7 @@ export default function ProductionLineLogs() {
     <div className="min-h-screen bg-[#F6F8FC] w-full">
       <Tabs value={tab} onValueChange={onTabChange} className="w-full">
         <div className="px-4 sm:px-6 pt-4 sm:pt-6 flex flex-wrap items-center justify-between gap-3">
-          <TabsList className="bg-[#F1F5F9] border border-[#E2E8F0] h-auto p-1 flex gap-1 w-full sm:w-max max-w-full overflow-x-auto">
+          <TabsList className="bg-[#efd5b6]/55 border border-[#efd5b6] h-auto p-1 flex justify-start gap-1 w-full sm:w-max max-w-full overflow-x-auto no-scrollbar">
             {TABS.map((t) => (
               <TabsTrigger
                 key={t.value}

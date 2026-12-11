@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
 import { AlertTriangle, Wrench } from "lucide-react";
+import { TableScrollBox } from "@/components/ui/TableScrollBox";
 import {
   SLOT_MINUTES, atMinuteOfDay, fmtQty, fmtTime, localDateStr, minuteOfDay,
 } from "@/lib/production";
@@ -89,12 +90,13 @@ export default function ScheduleGrid({ machines = [], orders = [], dateStr, canM
   }
 
   return (
-    <div className="rounded-xl border border-[#E2E8F0] bg-white overflow-auto max-h-[72vh]">
+    <div className="rounded-2xl border-2 border-[#efd5b6] bg-white overflow-hidden shadow-sm">
+      <TableScrollBox maxHeightClass="max-h-[68vh]">
       <div className="flex min-w-max">
-        <div className="w-24 shrink-0 sticky left-0 z-30 bg-[#F8FAFC] border-r border-[#E2E8F0]">
-          <div className="h-11 sticky top-0 z-30 bg-[#F8FAFC] border-b border-[#E2E8F0] px-2 flex items-center justify-between">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">Time</span>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]">Tank</span>
+        <div className="w-16 sm:w-24 shrink-0 sticky left-0 z-30 bg-[#fdf8f1] border-r border-[#efd5b6]">
+          <div className="h-11 sticky top-0 z-30 bg-[#fdf8f1] border-b border-[#efd5b6] px-1.5 sm:px-2 flex items-center justify-between">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#51426e]">Time</span>
+            <span className="hidden sm:inline text-[10px] font-bold uppercase tracking-wider text-[#aa907a]">Tank</span>
           </div>
           <div className="py-3">
             <div className="relative" style={{ height: TOTAL_PX }}>
@@ -198,6 +200,7 @@ export default function ScheduleGrid({ machines = [], orders = [], dateStr, canM
           );
         })}
       </div>
+      </TableScrollBox>
     </div>
   );
 }

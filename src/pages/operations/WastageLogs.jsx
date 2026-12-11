@@ -5,6 +5,7 @@ import { groupByDate, formatDateHeader } from "@/lib/logGrouping";
 import { wasteComponents } from "@/lib/shiftLogConstants";
 import WastageBreakdownChart from "@/components/wastage/WastageBreakdownChart";
 import WastageTrendChart from "@/components/wastage/WastageTrendChart";
+import { TableScrollBox } from "@/components/ui/TableScrollBox";
 
 const wasteColumns = wasteComponents.map((c) => ({ key: `${c.key}_waste`, label: c.label }));
 
@@ -141,7 +142,7 @@ export default function WastageLogs() {
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-6">
             <div className="bg-white rounded-xl border border-slate-200 px-4 py-3">
               <p className="text-xs text-slate-500">Total Wastage</p>
               <p className="text-xl font-bold text-red-500">{totalWaste.toLocaleString()} Pcs</p>
@@ -161,17 +162,17 @@ export default function WastageLogs() {
               <h3 className="text-sm font-semibold text-slate-700 mb-2">Wastage by Component</h3>
               <WastageBreakdownChart data={componentTotals} />
             </div>
-            <div className="lg:col-span-3 bg-white rounded-xl border border-slate-200 p-4">
-              <div className="flex items-center justify-between mb-2">
+            <div className="lg:col-span-3 bg-white rounded-xl border border-slate-200 p-4 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2">
                 <h3 className="text-sm font-semibold text-slate-700">Daily Wastage Trend</h3>
                 <span className="text-xs text-slate-400">Highest day in red</span>
               </div>
-              <div className="h-64"><WastageTrendChart data={dailyTrend} /></div>
+              <div className="h-60 sm:h-64"><WastageTrendChart data={dailyTrend} /></div>
             </div>
           </div>
 
           <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-            <div className="overflow-x-auto">
+            <TableScrollBox>
               <table className="w-full text-sm whitespace-nowrap">
                 <thead className="bg-slate-50 border-b border-slate-200">
                   <tr className="text-slate-500 text-left">
@@ -216,7 +217,7 @@ export default function WastageLogs() {
                   </tbody>
                 ))}
               </table>
-            </div>
+            </TableScrollBox>
           </div>
         </>
       )}

@@ -7,6 +7,7 @@ import {
   PRODUCT_CSV_HEADERS, downloadCsv, num, productDisplayName, productExportRow, productStatus,
 } from "@/lib/productMaster";
 import { inputClass, selectClass, subtleButton, panelClass } from "@/components/planning/styles";
+import { TableScrollBox } from "@/components/ui/TableScrollBox";
 
 const STATUS_STYLE = {
   Active: "bg-emerald-50 text-emerald-700 border-emerald-300",
@@ -90,7 +91,8 @@ export default function ProductTable({
         </div>
       </div>
 
-      <div className={`${panelClass} overflow-x-auto`}>
+      <div className={`${panelClass} overflow-hidden`}>
+        <TableScrollBox>
         <table className="w-full text-sm">
           <thead>
             <tr className="text-[10px] uppercase tracking-widest text-[#64748B] border-b border-[#E2E8F0]">
@@ -172,6 +174,7 @@ export default function ProductTable({
             )}
           </tbody>
         </table>
+        </TableScrollBox>
       </div>
 
       <p className="text-xs text-[#64748B]">{filtered.length} of {products.length} product(s).</p>

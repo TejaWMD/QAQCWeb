@@ -27,7 +27,7 @@ export default function CriticalAttentionTable({ items, onOpen }) {
       </div>
 
       {/* Mobile card list */}
-      <div className="md:hidden divide-y divide-[#efd5b6]">
+      <div className="md:hidden divide-y divide-[#efd5b6] max-h-[60vh] overflow-y-auto">
         {items.length === 0 && (
           <p className="text-center text-[#6e5c52] text-sm py-9 px-4 font-medium">
             All clear for this filter.
@@ -57,7 +57,7 @@ export default function CriticalAttentionTable({ items, onOpen }) {
       </div>
 
       {/* Desktop table */}
-      <div className="hidden md:block overflow-x-auto">
+      <div className="hidden md:block">
         <Table>
           <TableHeader>
             <TableRow className="border-[#efd5b6] hover:bg-transparent">

@@ -74,7 +74,7 @@ export default function EcommerceHub() {
         <h2 className="text-lg font-semibold text-white">E-commerce</h2>
       </div>
 
-      <div className="flex flex-wrap items-center gap-6 border-b border-[#1e293b]">
+      <div className="flex items-center gap-4 sm:gap-6 overflow-x-auto no-scrollbar border-b border-[#efd5b6]">
         {availableTabs.map((item) => {
           const active = tab === item.key;
           return (

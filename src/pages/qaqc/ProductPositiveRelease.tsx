@@ -27,6 +27,7 @@ import {
   saveQaSection,
 } from '@/lib/qaHaccpStore';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { TableScrollBox } from '@/components/ui/TableScrollBox';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -964,7 +965,8 @@ export default function ProductPositiveRelease() {
                 className="w-full sm:w-64 h-8 text-xs"
               />
             </CardHeader>
-            <CardContent className="p-0 overflow-x-auto">
+            <CardContent className="p-0 overflow-hidden">
+              <TableScrollBox>
               <table className="w-full text-sm">
                 <thead className="bg-slate-50 border-b text-xs text-slate-500">
                   <tr>
@@ -1086,6 +1088,7 @@ export default function ProductPositiveRelease() {
                   )}
                 </tbody>
               </table>
+              </TableScrollBox>
             </CardContent>
           </Card>
         </TabsContent>
@@ -1104,12 +1107,12 @@ export default function ProductPositiveRelease() {
                     : 'Read-only reference synced from Product Master (incl. SKU Barcode & Carton Barcode). Every scanned QR is checked against this datasheet.'}
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                 <Input
                   value={dsSearch}
                   onChange={(e) => setDsSearch(e.target.value)}
                   placeholder="Search code, product name, barcode..."
-                  className="w-60 h-8 text-xs"
+                  className="w-full sm:w-60 h-8 text-xs"
                 />
                 <select
                   value={dsBrand}
@@ -1133,7 +1136,8 @@ export default function ProductPositiveRelease() {
                 )}
               </div>
             </CardHeader>
-            <CardContent className="p-0 overflow-x-auto">
+            <CardContent className="p-0 overflow-hidden">
+              <TableScrollBox>
               <table className="w-full text-xs">
                 <thead className="bg-slate-50 border-b text-[10px] uppercase tracking-wider text-slate-500">
                   <tr>
@@ -1221,6 +1225,7 @@ export default function ProductPositiveRelease() {
                   )}
                 </tbody>
               </table>
+              </TableScrollBox>
             </CardContent>
           </Card>
         </TabsContent>
