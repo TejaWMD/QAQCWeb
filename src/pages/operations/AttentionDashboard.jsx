@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
-import { appRoleOf, appRoleLabel } from "@/lib/permissions";
 import { sweepOverdue } from "@/lib/overdue";
 import { Button } from "@/components/ui/button";
 import { ClipboardList, ClipboardCheck, AlertTriangle } from "lucide-react";
@@ -168,27 +167,17 @@ export default function AttentionDashboard() {
     );
   }
 
-  const role = appRoleOf(user);
-  const firstName = String(user?.full_name || user?.name || "").trim().split(/\s+/)[0] || "Team";
+  const fullName = String(user?.full_name || user?.name || "").trim() || "Team";
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-  const prettyToday = new Date().toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 
   return (
     <div className="min-h-screen bg-[#fdf8f1] p-4 sm:p-6 space-y-5">
       <div className="bg-white rounded-3xl border-2 border-[#efd5b6] px-5 py-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
         <div>
           <h1 className="text-xl sm:text-2xl font-extrabold text-[#41335c] leading-tight">
-            {greeting}, {firstName}
+            {greeting}, {fullName}
           </h1>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="px-3.5 py-1.5 rounded-full bg-[#f9ca76]/45 text-[#41335c] border border-[#fab247]/60 text-xs font-extrabold">
-            {prettyToday}
-          </span>
-          <span className="px-3.5 py-1.5 rounded-full bg-[#51426e] text-white text-xs font-extrabold shadow-sm">
-            {role === "admin" ? "Admin" : role ? appRoleLabel(role) : "Custom"}
-          </span>
         </div>
       </div>
 
