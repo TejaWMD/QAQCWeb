@@ -25,6 +25,7 @@ import { loadProductOptions } from "@/lib/masterOptions";
 import {
   DEFAULT_EMPLOYEES,
   calculateNationalityOt,
+  canAddEmployees,
   canManageEmployees,
   loadEmployees,
 } from "@/lib/employeeList";
@@ -71,6 +72,7 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
   const { toast } = useToast();
   const navigate = useNavigate();
   const canEditEmployees = canManageEmployees(user);
+  const canAddEmployee = canAddEmployees(user);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
     shift_date: todayStr(),
@@ -503,7 +505,7 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
                     (IDN: OT &gt; 8pm · NI: OT &gt; 5pm)
                   </span>
                 </Label>
-                {canEditEmployees && (
+                {canAddEmployee && (
                   <Button
                     type="button"
                     variant="outline"
@@ -511,7 +513,7 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
                     onClick={() => setEmployeeDialogOpen(true)}
                     className="min-h-[36px] sm:min-h-[30px] text-xs text-[#0F294A] border-[#E2E8F0] hover:bg-slate-50"
                   >
-                    <Users className="w-3.5 h-3.5 mr-1.5" /> Manage Employees
+                    <Users className="w-3.5 h-3.5 mr-1.5" /> {canEditEmployees ? "Manage Employees" : "Add Employee"}
                   </Button>
                 )}
               </div>
@@ -887,7 +889,9 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
       <Dialog open={employeeDialogOpen} onOpenChange={setEmployeeDialogOpen}>
         <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] sm:max-w-4xl max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="text-[#0F294A]">Manage Employees</DialogTitle>
+            <DialogTitle className="text-[#0F294A]">
+              {canEditEmployees ? "Manage Employees" : "Add Employee"}
+            </DialogTitle>
           </DialogHeader>
           <EmployeeListManager
             embedded

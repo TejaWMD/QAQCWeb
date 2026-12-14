@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/AuthContext";
 import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
@@ -8,9 +8,14 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Badge } from "@/components/ui/badge";
 import { TableScrollBox } from "@/components/ui/TableScrollBox";
 import { Download, Pencil, Plus, Search, Trash2, Users } from "lucide-react";
+import { base44 } from "@/api/base44Client";
 import {
+  EMPLOYEE_CONFIG_KEY,
+  addEmployee,
+  canAddEmployees,
   canManageEmployees,
   loadEmployees,
+  normalizeEmployeeNameKey,
   saveEmployees,
 } from "@/lib/employeeList";
 import { downloadCsv } from "@/lib/warehouse";
@@ -24,6 +29,7 @@ export default function EmployeeListManager({ embedded = false, onChanged } = {}
   const { user } = useAuth();
   const { toast } = useToast();
   const canEdit = canManageEmployees(user);
+  const canAdd = canAddEmployees(user);
 
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -51,8 +57,25 @@ export default function EmployeeListManager({ embedded = false, onChanged } = {}
     }
   };
 
+  const onChangedRef = useRef(onChanged);
+  useEffect(() => {
+    onChangedRef.current = onChanged;
+  }, [onChanged]);
+
   useEffect(() => {
     load();
+    const unsub = base44.entities.FormConfig.subscribe((payload) => {
+      const changedKey = payload?.new?.key || payload?.old?.key;
+      if (!changedKey || changedKey === EMPLOYEE_CONFIG_KEY) {
+        loadEmployees({ force: true })
+          .then((list) => {
+            setEmployees(list);
+            onChangedRef.current?.(list);
+          })
+          .catch(() => {});
+      }
+    });
+    return () => unsub?.();
   }, []);
 
   const filtered = useMemo(() => {
@@ -74,12 +97,14 @@ export default function EmployeeListManager({ embedded = false, onChanged } = {}
   }, [employees]);
 
   const openAdd = () => {
+    if (!canAdd) return;
     setEditing(null);
     setForm({ name: "", nationality: "I", active: true });
     setDialogOpen(true);
   };
 
   const openEdit = (emp) => {
+    if (!canEdit) return;
     setEditing(emp);
     setForm({
       name: emp.name || "",
@@ -90,7 +115,8 @@ export default function EmployeeListManager({ embedded = false, onChanged } = {}
   };
 
   const handleSave = async () => {
-    const trimmed = form.name.trim();
+    if (editing ? !canEdit : !canAdd) return;
+    const trimmed = form.name.trim().replace(/\s+/g, " ");
     if (!trimmed) {
       toast({ title: "Employee name required", variant: "destructive" });
       return;
@@ -98,7 +124,7 @@ export default function EmployeeListManager({ embedded = false, onChanged } = {}
     const duplicate = employees.find(
       (e) =>
         e.id !== editing?.id &&
-        String(e.name || "").trim().toLowerCase() === trimmed.toLowerCase()
+        normalizeEmployeeNameKey(e.name) === normalizeEmployeeNameKey(trimmed)
     );
     if (duplicate) {
       toast({
@@ -111,26 +137,18 @@ export default function EmployeeListManager({ embedded = false, onChanged } = {}
 
     setSaving(true);
     try {
-      let next;
-      let detail;
+      let saved;
       if (editing) {
-        next = employees.map((e) =>
+        const next = employees.map((e) =>
           e.id === editing.id
             ? { ...e, name: trimmed, nationality: form.nationality, active: form.active }
             : e
         );
-        detail = `Edited employee "${trimmed}" (${form.nationality === "I" ? "Indonesian" : "Non-Indonesian"})`;
+        const detail = `Edited employee "${trimmed}" (${form.nationality === "I" ? "Indonesian" : "Non-Indonesian"})`;
+        saved = await saveEmployees(next, user, detail);
       } else {
-        const added = {
-          id: `emp-${Date.now()}`,
-          name: trimmed,
-          nationality: form.nationality,
-          active: true,
-        };
-        next = [...employees, added];
-        detail = `Added employee "${trimmed}" (${form.nationality === "I" ? "Indonesian" : "Non-Indonesian"})`;
+        saved = await addEmployee({ name: trimmed, nationality: form.nationality }, user);
       }
-      const saved = await saveEmployees(next, user, detail);
       setEmployees(saved);
       setDialogOpen(false);
       onChanged?.(saved);
@@ -147,6 +165,7 @@ export default function EmployeeListManager({ embedded = false, onChanged } = {}
   };
 
   const handleDelete = async (emp) => {
+    if (!canEdit) return;
     if (!window.confirm(`Remove "${emp.name}" from the Employee Name List?`)) return;
     setSaving(true);
     try {
@@ -202,7 +221,7 @@ export default function EmployeeListManager({ embedded = false, onChanged } = {}
           <Button variant="outline" size="sm" onClick={exportCsv} className="flex-1 sm:flex-none min-h-[44px] sm:min-h-[36px] bg-white border-[#E2E8F0] text-[#0F294A]">
             <Download className="w-4 h-4 mr-1.5" /> Export CSV
           </Button>
-          {canEdit && (
+          {canAdd && (
             <Button size="sm" onClick={openAdd} className="flex-1 sm:flex-none min-h-[44px] sm:min-h-[36px] bg-[#0F294A] hover:bg-[#193B68] text-white">
               <Plus className="w-4 h-4 mr-1.5" /> Add Employee
             </Button>
@@ -337,12 +356,6 @@ export default function EmployeeListManager({ embedded = false, onChanged } = {}
           </table>
         </TableScrollBox>
       </div>
-
-      {!canEdit && (
-        <p className="text-xs text-[#64748B]">
-          View-only · Packaging Supervisors, Production Managers, and Admins can edit.
-        </p>
-      )}
 
       {/* Add / Edit Employee Dialog */}
       <Dialog open={dialogOpen} onOpenChange={(v) => !v && !saving && setDialogOpen(false)}>

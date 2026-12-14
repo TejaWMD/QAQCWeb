@@ -129,6 +129,10 @@ const writeLocal = (list) => {
   }
 };
 
+export const EMPLOYEE_ADD_ONLY_EMAILS = ["rajanblon55@gmail.com"];
+
+const userEmailKey = (user) => String(user?.email || "").trim().toLowerCase();
+
 // Packaging Supervisor, Production Manager / MD, and Admins can add & edit employee names.
 export const canManageEmployees = (user) => {
   if (!user) return false;
@@ -138,6 +142,15 @@ export const canManageEmployees = (user) => {
   const label = `${user.role_label || ""} ${user.dept || ""}`.toLowerCase();
   return /packaging\s*supervisor|\bsupervisor\b/.test(label);
 };
+
+// Users who can add new employees (full managers plus explicitly allowed add-only emails).
+export const canAddEmployees = (user) => {
+  if (!user) return false;
+  if (canManageEmployees(user)) return true;
+  return EMPLOYEE_ADD_ONLY_EMAILS.includes(userEmailKey(user));
+};
+
+export const normalizeEmployeeNameKey = (v) => normName(v);
 
 export const getCachedEmployees = () => cachedEmployees || readLocal() || DEFAULT_EMPLOYEES;
 
@@ -166,29 +179,37 @@ export async function loadEmployees({ force = false } = {}) {
   return fallback;
 }
 
-export async function saveEmployees(list, user, auditDetail = "Employee list updated") {
+async function persistEmployeeList(list, user, auditDetail, existingRecord = undefined) {
   const normalized = normalizeList(list);
-  cachedEmployees = normalized;
-  lastLoadedAt = Date.now();
-  writeLocal(normalized);
+  let existing = existingRecord;
+  if (existing === undefined) {
+    const res = await base44.entities.FormConfig.filter({ key: EMPLOYEE_CONFIG_KEY }, { limit: 1, throwOnError: true });
+    existing = (res?.items || res || [])[0] || null;
+  }
 
-  const res = await base44.entities.FormConfig.filter({ key: EMPLOYEE_CONFIG_KEY }, { limit: 1, throwOnError: true });
-  const existing = (res?.items || res || [])[0];
+  const actor = actingUserName(user);
   const recordPayload = {
     key: EMPLOYEE_CONFIG_KEY,
     required: { ...(existing?.required || {}), employees: normalized },
+    updated_by: actor,
+    ...(existing?.id ? {} : { created_by: actor }),
   };
+
   if (existing?.id) {
     await base44.entities.FormConfig.update(existing.id, recordPayload);
   } else {
     await base44.entities.FormConfig.create(recordPayload);
   }
 
+  cachedEmployees = normalized;
+  lastLoadedAt = Date.now();
+  writeLocal(normalized);
+
   try {
     await base44.entities.AuditLog.create({
       event_time: new Date().toISOString(),
       event_stamp: eventStamp(),
-      user_name: actingUserName(user),
+      user_name: actor,
       module: "Daily Packaging Data",
       action: "Updated",
       record_id: EMPLOYEE_CONFIG_KEY,
@@ -200,6 +221,44 @@ export async function saveEmployees(list, user, auditDetail = "Employee list upd
     // Non-blocking audit log
   }
   return normalized;
+}
+
+export async function saveEmployees(list, user, auditDetail = "Employee list updated") {
+  if (!canManageEmployees(user)) {
+    throw new Error("You do not have permission to edit the employee list.");
+  }
+  return persistEmployeeList(list, user, auditDetail);
+}
+
+export async function addEmployee({ name, nationality = "I" }, user) {
+  if (!canAddEmployees(user)) {
+    throw new Error("You do not have permission to add employees.");
+  }
+  const trimmed = String(name || "").trim().replace(/\s+/g, " ");
+  if (!trimmed) {
+    throw new Error("Employee name is required.");
+  }
+
+  const res = await base44.entities.FormConfig.filter({ key: EMPLOYEE_CONFIG_KEY }, { limit: 1, throwOnError: true });
+  const existing = (res?.items || res || [])[0] || null;
+  const remote = existing?.required?.employees ?? existing?.payload;
+  const currentList = Array.isArray(remote) && remote.length > 0 ? normalizeList(remote) : DEFAULT_EMPLOYEES;
+
+  const key = normName(trimmed);
+  if (currentList.some((e) => normName(e.name) === key)) {
+    throw new Error(`"${trimmed}" already exists in the employee list.`);
+  }
+
+  const nat = normalizeNationality(nationality);
+  const added = {
+    id: `emp-${Date.now()}`,
+    name: trimmed,
+    nationality: nat,
+    active: true,
+  };
+  const next = [...currentList, added];
+  const detail = `Added employee "${trimmed}" (${nat === "I" ? "Indonesian" : "Non-Indonesian"})`;
+  return persistEmployeeList(next, user, detail, existing);
 }
 
 // ---- OT calculation by nationality -----------------------------------------
