@@ -10,13 +10,12 @@ export default function LineEfficiencyChart({ data = [] }) {
 
   return (
     <div className="bg-white rounded-2xl border-2 border-[#efd5b6] p-4 sm:p-5 flex flex-col shadow-sm min-w-0">
-      <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1">
-        <h3 className="font-bold text-[#51426e] text-sm sm:text-base">Line Efficiency Rate</h3>
+      <div className="flex flex-wrap items-center justify-between gap-1.5 mb-3">
+        <h3 className="font-bold text-[#51426e] text-sm sm:text-base">Line Efficiency (%)</h3>
         <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#f9ca76]/35 text-[#51426e] border border-[#fab247]/50">
           Target {EFFICIENCY_TARGET}%
         </span>
       </div>
-      <p className="text-xs text-[#aa907a] mb-3">Actual vs target (%)</p>
       <div className="flex-1 min-h-[190px] w-full">
         {data.length === 0 ? (
           <div className="h-[190px] flex items-center justify-center text-[#aa907a] text-sm">No output recorded yet</div>

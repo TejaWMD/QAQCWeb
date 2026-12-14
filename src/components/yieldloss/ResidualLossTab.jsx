@@ -157,79 +157,79 @@ export default function ResidualLossTab() {
   if (loading) {
     return (
       <div className={`${panelClass} p-8 text-center text-sm text-[#64748B]`}>
-        Calculating residual product loss from Production Schedule &amp; Daily Packaging Data…
+        Calculating residual product loss…
       </div>
     );
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
 
       {/* KPI Summary */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-        <div className={`${panelClass} p-3`}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div className={`${panelClass} p-3.5 sm:p-4`}>
           <p className={labelClass}>Matched batches</p>
-          <p className="text-xl font-bold text-[#0F294A]">{summary.matchedCount}</p>
+          <p className="text-xl font-bold text-[#0F294A] mt-0.5">{summary.matchedCount}</p>
         </div>
-        <div className={`${panelClass} p-3`}>
+        <div className={`${panelClass} p-3.5 sm:p-4`}>
           <p className={labelClass}>Planned output</p>
-          <p className="text-xl font-bold text-[#0F294A]">{fmtCtn(summary.plannedCartons)} ctn</p>
+          <p className="text-xl font-bold text-[#0F294A] mt-0.5">{fmtCtn(summary.plannedCartons)} ctn</p>
         </div>
-        <div className={`${panelClass} p-3`}>
+        <div className={`${panelClass} p-3.5 sm:p-4`}>
           <p className={labelClass}>Actual produced</p>
-          <p className="text-xl font-bold text-emerald-700">{fmtCtn(summary.actualCartons)} ctn</p>
+          <p className="text-xl font-bold text-emerald-700 mt-0.5">{fmtCtn(summary.actualCartons)} ctn</p>
         </div>
-        <div className={`${panelClass} p-3`}>
+        <div className={`${panelClass} p-3.5 sm:p-4`}>
           <p className={labelClass}>Residual loss (ctns)</p>
-          <p className={`text-xl font-bold ${summary.lossCartons < 0 ? "text-rose-600" : "text-emerald-700"}`}>
+          <p className={`text-xl font-bold mt-0.5 ${summary.lossCartons < 0 ? "text-rose-600" : "text-emerald-700"}`}>
             {summary.lossCartons > 0 ? "+" : ""}{fmtCtn(summary.lossCartons)} ctn
           </p>
         </div>
-        <div className={`${panelClass} p-3`}>
+        <div className={`${panelClass} p-3.5 sm:p-4 sm:col-span-2 lg:col-span-1`}>
           <p className={labelClass}>Residual loss %</p>
-          <p className={`text-xl font-bold ${summary.lossPct < -2 ? "text-rose-600" : summary.lossPct < 0 ? "text-amber-700" : "text-emerald-700"}`}>
+          <p className={`text-xl font-bold mt-0.5 ${summary.lossPct < -2 ? "text-rose-600" : summary.lossPct < 0 ? "text-amber-700" : "text-emerald-700"}`}>
             {summary.lossPct > 0 ? "+" : ""}{fmtPct(summary.lossPct)}
           </p>
         </div>
       </div>
 
       {/* Filters */}
-      <div className={`${panelClass} p-3 flex flex-wrap items-end gap-2.5`}>
-        <div className="flex-1 min-w-[200px]">
+      <div className={`${panelClass} p-3.5 sm:p-4 grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-end gap-3`}>
+        <div className="sm:col-span-2 lg:flex-1 lg:min-w-[200px]">
           <label className={labelClass}>Search</label>
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Batch #, order #, product, line..."
-            className={`${inputClass} mt-1`}
+            className={`${inputClass} mt-1.5 w-full`}
           />
         </div>
-        <div className="w-44">
+        <div className="w-full lg:w-44">
           <label className={labelClass}>Match status</label>
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className={`${selectClass} mt-1`}><SelectValue /></SelectTrigger>
+            <SelectTrigger className={`${selectClass} mt-1.5 w-full`}><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="Matched">Matched batches only</SelectItem>
-              <SelectItem value="Scheduled">All scheduled batches</SelectItem>
+              <SelectItem value="Matched">Matched only</SelectItem>
+              <SelectItem value="Scheduled">All scheduled</SelectItem>
               <SelectItem value="Pending packaging">Pending packaging</SelectItem>
-              <SelectItem value="Unscheduled">Packaging without schedule</SelectItem>
+              <SelectItem value="Unscheduled">Unscheduled</SelectItem>
               <SelectItem value="all">All batches</SelectItem>
             </SelectContent>
           </Select>
         </div>
-        <div>
+        <div className="w-full lg:w-auto">
           <label className={labelClass}>From</label>
-          <Input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className={`${inputClass} mt-1`} />
+          <Input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className={`${inputClass} mt-1.5 w-full`} />
         </div>
-        <div>
+        <div className="w-full lg:w-auto">
           <label className={labelClass}>To</label>
-          <Input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className={`${inputClass} mt-1`} />
+          <Input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className={`${inputClass} mt-1.5 w-full`} />
         </div>
-        <div className="flex gap-2 ml-auto">
-          <Button variant="outline" onClick={() => load(true)} disabled={refreshing} className={subtleButton}>
+        <div className="flex flex-col sm:flex-row gap-2 sm:col-span-2 lg:ml-auto">
+          <Button variant="outline" onClick={() => load(true)} disabled={refreshing} className={`${subtleButton} w-full sm:w-auto`}>
             <RefreshCw className={`w-4 h-4 mr-1.5 ${refreshing ? "animate-spin" : ""}`} /> Refresh
           </Button>
-          <Button variant="outline" onClick={exportCsv} className={subtleButton}>
+          <Button variant="outline" onClick={exportCsv} className={`${subtleButton} w-full sm:w-auto`}>
             <Download className="w-4 h-4 mr-1.5" /> Export CSV
           </Button>
         </div>
@@ -238,19 +238,19 @@ export default function ResidualLossTab() {
       {/* Table */}
       <div className={`${panelClass} overflow-hidden`}>
         <TableScrollBox>
-        <table className="w-full text-sm">
+        <table className="w-full min-w-[920px] text-sm">
           <thead>
-            <tr className="text-[#64748B] text-[10px] uppercase tracking-widest border-b border-[#E2E8F0]">
-              <th className="px-3 py-2 text-left font-semibold">Batch #</th>
-              <th className="px-3 py-2 text-left font-semibold">Order / Date</th>
-              <th className="px-3 py-2 text-left font-semibold">Product</th>
-              <th className="px-3 py-2 text-left font-semibold">Tank / Line</th>
-              <th className="px-3 py-2 text-right font-semibold">Planned (ctn)</th>
-              <th className="px-3 py-2 text-right font-semibold">Actual (ctn)</th>
-              <th className="px-3 py-2 text-right font-semibold">Residual Loss (ctn)</th>
-              <th className="px-3 py-2 text-right font-semibold">Loss (kg)</th>
-              <th className="px-3 py-2 text-right font-semibold">Loss %</th>
-              <th className="px-3 py-2 text-left font-semibold">Status</th>
+            <tr className="text-[#64748B] text-[11px] uppercase tracking-wider border-b border-[#E2E8F0] whitespace-nowrap">
+              <th className="px-3 py-2.5 text-left font-semibold">Batch #</th>
+              <th className="px-3 py-2.5 text-left font-semibold">Order / Date</th>
+              <th className="px-3 py-2.5 text-left font-semibold">Product</th>
+              <th className="px-3 py-2.5 text-left font-semibold">Tank / Line</th>
+              <th className="px-3 py-2.5 text-right font-semibold">Planned (ctn)</th>
+              <th className="px-3 py-2.5 text-right font-semibold">Actual (ctn)</th>
+              <th className="px-3 py-2.5 text-right font-semibold">Loss (ctn)</th>
+              <th className="px-3 py-2.5 text-right font-semibold">Loss (kg)</th>
+              <th className="px-3 py-2.5 text-right font-semibold">Loss %</th>
+              <th className="px-3 py-2.5 text-left font-semibold">Status</th>
             </tr>
           </thead>
           <tbody>
@@ -258,8 +258,8 @@ export default function ResidualLossTab() {
               <tr>
                 <td colSpan={10} className="px-3 py-8 text-center text-[#64748B]">
                   {rows.length === 0
-                    ? "No scheduled or packaged batch numbers found yet. Schedule a production order and record Daily Packaging Data with the same batch number."
-                    : "No batches match the current filter. Try switching Match status to 'All scheduled batches' or 'All batches'."}
+                    ? "No batches found yet. Schedule an order and log packaging with the same batch #."
+                    : "No batches match these filters."}
                 </td>
               </tr>
             ) : (
@@ -291,10 +291,10 @@ export default function ResidualLossTab() {
                         <div className="text-[10px] text-[#94A3B8]">{r.packaging_lines.join(", ")}</div>
                       )}
                     </td>
-                    <td className="px-3 py-2 text-right font-mono text-[#0F294A]">
+                    <td className="px-3 py-2.5 text-right font-mono text-[#0F294A] whitespace-nowrap">
                       {r.planned_cartons > 0 ? fmtCtn(r.planned_cartons) : "—"}
                     </td>
-                    <td className="px-3 py-2 text-right font-mono text-[#334155]">
+                    <td className="px-3 py-2.5 text-right font-mono text-[#334155] whitespace-nowrap">
                       {r.log_count > 0 ? (
                         <>
                           <div>{fmtCtn(r.actual_cartons)}</div>
@@ -304,14 +304,14 @@ export default function ResidualLossTab() {
                         </>
                       ) : "—"}
                     </td>
-                    <td className={`px-3 py-2 text-right font-mono font-semibold ${
+                    <td className={`px-3 py-2.5 text-right font-mono font-semibold whitespace-nowrap ${
                       isLoss ? "text-rose-600" : isSurplus ? "text-emerald-700" : "text-[#64748B]"
                     }`}>
                       {r.residual_loss_cartons != null
                         ? `${r.residual_loss_cartons > 0 ? "+" : ""}${fmtCtn(r.residual_loss_cartons)}`
                         : "—"}
                     </td>
-                    <td className={`px-3 py-2 text-right font-mono text-xs font-medium ${
+                    <td className={`px-3 py-2.5 text-right font-mono text-xs font-medium whitespace-nowrap ${
                       r.residual_loss_kg != null && r.residual_loss_kg < 0
                         ? "text-rose-600"
                         : r.residual_loss_kg != null && r.residual_loss_kg > 0
@@ -320,7 +320,7 @@ export default function ResidualLossTab() {
                     }`}>
                       {r.residual_loss_kg != null ? fmtSignedKg(r.residual_loss_kg) : "—"}
                     </td>
-                    <td className={`px-3 py-2 text-right font-semibold ${
+                    <td className={`px-3 py-2.5 text-right font-semibold whitespace-nowrap ${
                       r.residual_loss_pct != null && r.residual_loss_pct < -2
                         ? "text-rose-600"
                         : r.residual_loss_pct != null && r.residual_loss_pct < 0
@@ -329,7 +329,7 @@ export default function ResidualLossTab() {
                     }`}>
                       {r.residual_loss_pct != null ? `${r.residual_loss_pct > 0 ? "+" : ""}${r.residual_loss_pct}%` : "—"}
                     </td>
-                    <td className="px-3 py-2">
+                    <td className="px-3 py-2.5 whitespace-nowrap">
                       <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap ${STATUS_BADGE[r.match_status] || ""}`}>
                         {r.match_status}
                       </span>

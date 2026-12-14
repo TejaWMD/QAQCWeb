@@ -88,20 +88,17 @@ export default function ProductionOrders() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F8FC] p-4 md:p-6 space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-[#0F294A] text-lg font-semibold">Production Orders</h2>
-          <p className="text-[#64748B] text-sm mt-1">Orders built from Product Master, scheduled onto Machine (Tank) from Master Data.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
+    <div className="min-h-screen bg-[#F6F8FC] p-4 sm:p-6 space-y-4 sm:space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <h2 className="text-[#0F294A] text-lg sm:text-xl font-semibold">Production Orders</h2>
+        <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
           {canEditProductionSettings(user) && (
-            <Button variant="outline" onClick={() => setSettingsOpen(true)} className={subtleButton}>
+            <Button variant="outline" onClick={() => setSettingsOpen(true)} className={`${subtleButton} w-full sm:w-auto`}>
               <Settings className="w-4 h-4 mr-1.5" /> Settings
             </Button>
           )}
           {canPlanOrders(user) && (
-            <Button onClick={() => setGenerateOpen(true)} className={primaryButton}>
+            <Button onClick={() => setGenerateOpen(true)} className={`${primaryButton} w-full sm:w-auto`}>
               <Plus className="w-4 h-4 mr-1.5" /> Generate Order
             </Button>
           )}
@@ -110,30 +107,30 @@ export default function ProductionOrders() {
 
       <div className="flex flex-wrap gap-2 text-xs">
         {["Planned", "In Progress", "Completed"].map((s) => (
-          <span key={s} className={`px-2.5 py-1 rounded-full border ${STATUS_STYLES[s]}`}>{counting(s)} {s.toLowerCase()}</span>
+          <span key={s} className={`px-3 py-1 rounded-full border font-medium ${STATUS_STYLES[s]}`}>{counting(s)} {s.toLowerCase()}</span>
         ))}
       </div>
 
-      <div className={`${panelClass} p-3`}>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="space-y-1">
+      <div className={`${panelClass} p-3.5 sm:p-4`}>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+          <div className="space-y-1.5">
             <label className={labelClass}>Planned date</label>
-            <Input type="date" value={dateFilter} onChange={(e) => setDateFilter(e.target.value)} className={inputClass} />
+            <Input type="date" value={dateFilter} onChange={(e) => setDateFilter(e.target.value)} className={`${inputClass} w-full`} />
           </div>
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <label className={labelClass}>Machine (Tank)</label>
             <Select value={machineFilter} onValueChange={setMachineFilter}>
-              <SelectTrigger className={selectClass}><SelectValue /></SelectTrigger>
+              <SelectTrigger className={`${selectClass} w-full`}><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All machines / tanks</SelectItem>
                 {machines.map((m) => <SelectItem key={m.id} value={m.name}>{m.name}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <label className={labelClass}>Status</label>
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className={selectClass}><SelectValue /></SelectTrigger>
+              <SelectTrigger className={`${selectClass} w-full`}><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All statuses</SelectItem>
                 {ORDER_STATUSES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
@@ -150,26 +147,26 @@ export default function ProductionOrders() {
       ) : (
         <div className={`${panelClass} overflow-hidden`}>
           <TableScrollBox>
-          <table className="w-full text-sm">
+          <table className="w-full min-w-[920px] text-sm">
             <thead>
-              <tr className="text-[10px] uppercase tracking-widest text-[#64748B] border-b border-[#E2E8F0]">
-                <th className="text-left font-semibold px-3 py-2">Order</th>
-                <th className="text-left font-semibold px-3 py-2">Product</th>
-                <th className="text-right font-semibold px-3 py-2">Cartons</th>
-                <th className="text-right font-semibold px-3 py-2">Batches</th>
-                <th className="text-left font-semibold px-3 py-2">Batch #</th>
-                <th className="text-left font-semibold px-3 py-2">Machine (Tank)</th>
-                <th className="text-left font-semibold px-3 py-2">Planned</th>
-                <th className="text-left font-semibold px-3 py-2">Status</th>
-                <th className="text-left font-semibold px-3 py-2">Stock</th>
-                <th className="px-3 py-2" />
+              <tr className="text-[11px] uppercase tracking-wider text-[#64748B] border-b border-[#E2E8F0] whitespace-nowrap">
+                <th className="text-left font-semibold px-3 py-2.5">Order</th>
+                <th className="text-left font-semibold px-3 py-2.5">Product</th>
+                <th className="text-right font-semibold px-3 py-2.5">Cartons</th>
+                <th className="text-right font-semibold px-3 py-2.5">Batches</th>
+                <th className="text-left font-semibold px-3 py-2.5">Batch #</th>
+                <th className="text-left font-semibold px-3 py-2.5">Machine (Tank)</th>
+                <th className="text-left font-semibold px-3 py-2.5">Planned</th>
+                <th className="text-left font-semibold px-3 py-2.5">Status</th>
+                <th className="text-left font-semibold px-3 py-2.5">Stock</th>
+                <th className="px-3 py-2.5" />
               </tr>
             </thead>
             <tbody>
               {rows.length === 0 ? (
                 <tr>
                   <td colSpan={10} className="px-3 py-8 text-center text-[#64748B]">
-                    {active.length === 0 ? "No orders yet. Generate the first one." : "No orders match these filters."}
+                    {active.length === 0 ? "No orders yet." : "No matching orders."}
                   </td>
                 </tr>
               ) : (
@@ -198,13 +195,13 @@ export default function ProductionOrders() {
                         <span className="block text-[#0F294A] font-semibold text-xs truncate">{o.product_code || "—"}</span>
                         <span className="block text-[#64748B] text-[11px] truncate">{o.product_name}</span>
                       </td>
-                      <td className="px-3 py-2 text-right text-[#64748B]">
+                      <td className="px-3 py-2.5 text-right text-[#64748B] whitespace-nowrap">
                         {fmtQty(o.quantity_cartons)}
                         {num(o.produced_cartons) > 0 && (
                           <span className="block text-[10px] text-emerald-700">{fmtQty(o.produced_cartons)} produced</span>
                         )}
                       </td>
-                      <td className="px-3 py-2 text-right text-[#64748B]">{o.batches || 1}</td>
+                      <td className="px-3 py-2.5 text-right text-[#64748B] whitespace-nowrap">{o.batches || 1}</td>
                       <td className="px-3 py-2 whitespace-nowrap">
                         {(o.batch_codes || []).length > 0 ? (
                           <div className="flex flex-wrap gap-1 max-w-[180px]">
@@ -228,10 +225,10 @@ export default function ProductionOrders() {
                           <span className="block text-[10px] text-[#1D4ED8]">Delivery: {fmtDay(o.due_date)}</span>
                         )}
                       </td>
-                      <td className="px-3 py-2">
+                      <td className="px-3 py-2.5 whitespace-nowrap">
                         <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${STATUS_STYLES[o.status] || STATUS_STYLES.Planned}`}>{o.status}</span>
                       </td>
-                      <td className="px-3 py-2">
+                      <td className="px-3 py-2.5 whitespace-nowrap">
                         {(materialShort > 0 || packagingShort > 0) ? (
                           <span className="inline-flex items-center gap-1 text-[10px] text-rose-600">
                             <AlertTriangle className="w-3 h-3" />
@@ -239,14 +236,14 @@ export default function ProductionOrders() {
                           </span>
                         ) : <span className="text-[10px] text-[#64748B]">ok</span>}
                       </td>
-                      <td className="px-3 py-2 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                      <td className="px-3 py-2.5 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                         {canRunOrders(user) && o.status === "Planned" && (
-                          <Button size="sm" variant="ghost" disabled={busyId === o.id} onClick={() => quickRun(o, false)} className="text-[#1D4ED8] hover:bg-[#EBF3FF]">
+                          <Button size="sm" variant="ghost" disabled={busyId === o.id} onClick={() => quickRun(o, false)} className="min-h-[36px] text-[#1D4ED8] hover:bg-[#EBF3FF]">
                             <Play className="w-3.5 h-3.5 mr-1" /> Start
                           </Button>
                         )}
                         {canRunOrders(user) && o.status === "In Progress" && (
-                          <Button size="sm" variant="ghost" disabled={busyId === o.id} onClick={() => quickRun(o, true)} className="text-emerald-700 hover:bg-emerald-50">
+                          <Button size="sm" variant="ghost" disabled={busyId === o.id} onClick={() => quickRun(o, true)} className="min-h-[36px] text-emerald-700 hover:bg-emerald-50">
                             <CheckCircle2 className="w-3.5 h-3.5 mr-1" /> Finish
                           </Button>
                         )}

@@ -3,7 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import Field from "@/components/planning/Field";
-import { dialogClass, inputClass, primaryButton, subtleButton, labelClass } from "@/components/planning/styles";
+import { dialogClass, inputClass, primaryButton, subtleButton } from "@/components/planning/styles";
 import { useAuth } from "@/lib/AuthContext";
 import { useToast } from "@/components/ui/use-toast";
 import { num } from "@/lib/planning";
@@ -69,8 +69,8 @@ export default function YieldLossSettingsDialog({ open, onClose, settings, onSav
           <DialogTitle className="text-[#0F294A]">Rework Settings</DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-3">
-          <Field label="Max rework % per batch" hint="Flag rework lots exceeding this percentage of batch output">
+        <div className="space-y-3.5">
+          <Field label="Max rework % per batch" hint="Flag lots above this % of batch output">
             <Input type="number" min="0" step="0.1" value={form?.max_rework_pct ?? ""} onChange={(e) => set("max_rework_pct", e.target.value)} className={inputClass} />
           </Field>
 
@@ -78,17 +78,17 @@ export default function YieldLossSettingsDialog({ open, onClose, settings, onSav
             <textarea
               value={form?.rework_reasons_text || ""}
               onChange={(e) => set("rework_reasons_text", e.target.value)}
-              className="w-full min-h-[160px] rounded-md border border-[#E2E8F0] bg-[#F6F8FC] text-[#0F294A] text-sm p-2"
+              className="w-full min-h-[160px] rounded-xl border border-[#efd5b6] bg-white text-[#51426e] text-sm p-3"
             />
           </Field>
         </div>
 
-        <p className={labelClass}>Only QA and Admin can change these values. Every change is written to the Audit Trail Log.</p>
+        <p className="text-xs text-[#64748B]">QA &amp; Admin only · Changes are audit-logged.</p>
         {error && <p className="text-sm text-rose-600">{error}</p>}
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} className={subtleButton}>Cancel</Button>
-          <Button onClick={save} disabled={saving} className={primaryButton}>{saving ? "Saving..." : "Save settings"}</Button>
+          <Button variant="outline" onClick={onClose} className={`${subtleButton} w-full sm:w-auto`}>Cancel</Button>
+          <Button onClick={save} disabled={saving} className={`${primaryButton} w-full sm:w-auto`}>{saving ? "Saving..." : "Save settings"}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

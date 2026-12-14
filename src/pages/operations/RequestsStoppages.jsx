@@ -266,7 +266,7 @@ export default function RequestsStoppages() {
   };
 
   const purgeDemo = async () => {
-    if (!window.confirm("Delete ALL demo / test downtime records? This cannot be undone.")) return;
+    if (!window.confirm("Delete all demo downtime records? This cannot be undone.")) return;
     setPurgingDemo(true);
     try {
       await base44.entities.Downtime.deleteMany({ is_demo: true });
@@ -281,16 +281,16 @@ export default function RequestsStoppages() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F8FC] p-4 md:p-6 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-[#0F294A] text-lg font-semibold">Requests &amp; Stoppages</h2>
-        <div className="flex flex-wrap items-center gap-2">
+    <div className="min-h-screen bg-[#F6F8FC] p-4 sm:p-6 space-y-4 sm:space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <h2 className="text-[#0F294A] text-xl font-bold">Requests &amp; Stoppages</h2>
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           {isEffectiveAdmin(user) && downtime.some((d) => d.is_demo) && (
             <Button
               variant="outline"
               disabled={purgingDemo}
               onClick={purgeDemo}
-              className="bg-white border-amber-300 text-amber-700 hover:bg-amber-50 hover:text-amber-700"
+              className="flex-1 sm:flex-none min-h-[44px] sm:min-h-[40px] bg-white border-amber-300 text-amber-700 hover:bg-amber-50 hover:text-amber-700"
             >
               <Trash2 className="w-4 h-4 mr-1.5" /> Clear Demo
             </Button>
@@ -299,13 +299,13 @@ export default function RequestsStoppages() {
             <Button
               variant="outline"
               onClick={() => setSettingsOpen(true)}
-              className="bg-white border-[#E2E8F0] text-[#334155] hover:bg-[#F1F5F9]"
+              className="flex-1 sm:flex-none min-h-[44px] sm:min-h-[40px] bg-white border-[#E2E8F0] text-[#334155] hover:bg-[#F1F5F9]"
             >
               <Settings2 className="w-4 h-4 mr-1.5" /> Form Settings
             </Button>
           )}
           {!purchaseView && (
-            <Button onClick={() => { setEditing(null); setFormOpen(true); }} className="bg-[#0F294A] hover:bg-[#193B68] text-white">
+            <Button onClick={() => { setEditing(null); setFormOpen(true); }} className="flex-1 sm:flex-none min-h-[44px] sm:min-h-[40px] bg-[#0F294A] hover:bg-[#193B68] text-white">
               <Plus className="w-4 h-4 mr-1.5" /> New Request
             </Button>
           )}
@@ -319,7 +319,7 @@ export default function RequestsStoppages() {
             return (
               <div
                 key={alert.id}
-                className={`rounded-xl border px-4 py-2.5 flex items-start justify-between gap-3 text-xs ${
+                className={`rounded-xl border px-3.5 py-3 sm:px-4 sm:py-2.5 flex items-start justify-between gap-3 text-xs ${
                   approved
                     ? "bg-emerald-50 border-emerald-200 text-emerald-900"
                     : "bg-rose-50 border-rose-200 text-rose-900"
@@ -346,10 +346,10 @@ export default function RequestsStoppages() {
                       toast.error(err?.message || "Failed to dismiss notification.");
                     }
                   }}
-                  title="Dismiss notification"
-                  className="p-1 rounded hover:bg-white/10 shrink-0"
+                  title="Dismiss"
+                  className="min-h-[36px] min-w-[36px] sm:min-h-[28px] sm:min-w-[28px] inline-flex items-center justify-center rounded-md hover:bg-black/5 shrink-0 -mr-1 -mt-1"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                 </button>
               </div>
             );
@@ -358,26 +358,26 @@ export default function RequestsStoppages() {
       )}
 
       <Tabs defaultValue="all">
-        <TabsList className="bg-white border border-[#E2E8F0]">
-          <TabsTrigger value="all" className="data-[state=active]:bg-[#EBF3FF] data-[state=active]:text-[#1D4ED8] text-[#64748B]">
-            {purchaseView ? `Approved Item / Material Requests (${rows.length})` : `All Requests (${rows.length})`}
+        <TabsList className={`bg-white border border-[#E2E8F0] h-auto p-1 ${reviewer ? "grid grid-cols-2 w-full sm:w-auto sm:inline-flex" : "inline-flex"}`}>
+          <TabsTrigger value="all" className="min-h-[40px] sm:min-h-[34px] text-xs sm:text-sm data-[state=active]:bg-[#EBF3FF] data-[state=active]:text-[#1D4ED8] text-[#64748B]">
+            {purchaseView ? `Approved Items (${rows.length})` : `All (${rows.length})`}
           </TabsTrigger>
           {reviewer && (
-            <TabsTrigger value="incoming" className="data-[state=active]:bg-[#EBF3FF] data-[state=active]:text-[#1D4ED8] text-[#64748B]">
-              Incoming Requests ({incoming.length})
+            <TabsTrigger value="incoming" className="min-h-[40px] sm:min-h-[34px] text-xs sm:text-sm data-[state=active]:bg-[#EBF3FF] data-[state=active]:text-[#1D4ED8] text-[#64748B]">
+              Incoming ({incoming.length})
             </TabsTrigger>
           )}
         </TabsList>
-        <TabsContent value="all" className="space-y-3 mt-3">
-          <div className="flex flex-wrap items-center gap-2">
+        <TabsContent value="all" className="space-y-3 sm:space-y-4 mt-3 sm:mt-4">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 sm:gap-2">
             {purchaseView ? (
-              <span className="inline-flex items-center h-8 px-3 rounded-md border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs font-medium">
-                Purchase Dept View · Approved Item / Material Requests Only
+              <span className="inline-flex items-center min-h-[36px] px-3 py-1.5 rounded-md border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs font-medium">
+                Purchase View · Approved Items Only
               </span>
             ) : (
               <>
                 <Select value={typeFilter} onValueChange={setTypeFilter}>
-                  <SelectTrigger className="h-8 w-[190px] bg-white border-[#E2E8F0] text-[#0F294A] text-xs">
+                  <SelectTrigger className="min-h-[44px] sm:min-h-[36px] w-full sm:w-[190px] bg-white border-[#E2E8F0] text-[#0F294A] text-xs">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -388,7 +388,7 @@ export default function RequestsStoppages() {
                   </SelectContent>
                 </Select>
                 <Select value={statusFilter} onValueChange={setStatusFilter}>
-                  <SelectTrigger className="h-8 w-[170px] bg-white border-[#E2E8F0] text-[#0F294A] text-xs">
+                  <SelectTrigger className="min-h-[44px] sm:min-h-[36px] w-full sm:w-[170px] bg-white border-[#E2E8F0] text-[#0F294A] text-xs">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -401,7 +401,7 @@ export default function RequestsStoppages() {
               </>
             )}
             <Select value={evidenceFilter} onValueChange={setEvidenceFilter}>
-              <SelectTrigger className="h-8 w-[160px] bg-white border-[#E2E8F0] text-[#0F294A] text-xs">
+              <SelectTrigger className="min-h-[44px] sm:min-h-[36px] w-full sm:w-[160px] bg-white border-[#E2E8F0] text-[#0F294A] text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

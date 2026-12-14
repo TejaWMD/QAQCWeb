@@ -188,81 +188,94 @@ export default function OperationLogs() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F8FC] p-4 sm:p-6 w-full">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between mb-6 gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-[#0F294A] mb-0.5">Operation Record</h2>
-          <p className="text-[#64748B] text-sm">Shift log output and process records.</p>
+    <div className="min-h-screen bg-[#F6F8FC] p-4 sm:p-6 space-y-4 sm:space-y-5 w-full">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <h2 className="text-xl sm:text-2xl font-bold text-[#0F294A]">Operation Record</h2>
+        <Button
+          onClick={() => { setEditLog(null); setModalOpen(true); }}
+          className="bg-[#0F294A] hover:bg-[#193B68] text-white font-semibold min-h-[44px] sm:min-h-[40px] w-full sm:w-auto"
+        >
+          <Plus className="w-4 h-4" /> Add Record
+        </Button>
+      </div>
+
+      <div className="bg-white rounded-xl border border-slate-200 p-3 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5">
+        <Select value={lineFilter || "all"} onValueChange={(v) => setLineFilter(v === "all" ? "" : v)}>
+          <SelectTrigger className="w-full sm:w-52 bg-white">
+            <SelectValue placeholder="All Lines" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Lines</SelectItem>
+            {availableLines.map((l) => (
+              <SelectItem key={l} value={l}>{l}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={batchFilter || "all"} onValueChange={(v) => setBatchFilter(v === "all" ? "" : v)}>
+          <SelectTrigger className="w-full sm:w-44 bg-white">
+            <SelectValue placeholder="All Batches" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Batches</SelectItem>
+            <SelectItem value="current">New Records</SelectItem>
+            <SelectItem value="legacy">Legacy Records</SelectItem>
+          </SelectContent>
+        </Select>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
+          <Input
+            type="date"
+            aria-label="From date"
+            value={dateFrom}
+            onChange={(e) => setDateFrom(e.target.value)}
+            className="w-full sm:w-40 bg-white"
+          />
+          <span className="text-slate-400 text-xs shrink-0 hidden sm:inline">to</span>
+          <Input
+            type="date"
+            aria-label="To date"
+            value={dateTo}
+            onChange={(e) => setDateTo(e.target.value)}
+            className="w-full sm:w-40 bg-white"
+          />
         </div>
-        <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
-          <Select value={lineFilter || "all"} onValueChange={(v) => setLineFilter(v === "all" ? "" : v)}>
-            <SelectTrigger className="w-full sm:w-52 bg-white">
-              <SelectValue placeholder="All Lines" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Lines</SelectItem>
-              {availableLines.map((l) => (
-                <SelectItem key={l} value={l}>{l}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={batchFilter || "all"} onValueChange={(v) => setBatchFilter(v === "all" ? "" : v)}>
-            <SelectTrigger className="w-full sm:w-44 bg-white">
-              <SelectValue placeholder="All Batches" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Batches</SelectItem>
-              <SelectItem value="current">New Records</SelectItem>
-              <SelectItem value="legacy">Legacy Records</SelectItem>
-            </SelectContent>
-          </Select>
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
-            <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="w-full sm:w-36 bg-white" />
-            <span className="text-slate-400 text-sm shrink-0 hidden sm:inline">to</span>
-            <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="w-full sm:w-36 bg-white" />
-          </div>
-          {(dateFrom || dateTo || lineFilter || batchFilter) && (
-            <Button variant="ghost" size="sm" onClick={() => { setDateFrom(""); setDateTo(""); setLineFilter(""); setBatchFilter(""); }} className="text-slate-500">
-              Clear
-            </Button>
-          )}
+        {(dateFrom || dateTo || lineFilter || batchFilter) && (
           <Button
-            size="sm"
-            onClick={() => { setEditLog(null); setModalOpen(true); }}
-            className="bg-[#0F294A] hover:bg-[#193B68] text-white font-semibold"
+            variant="ghost"
+            onClick={() => { setDateFrom(""); setDateTo(""); setLineFilter(""); setBatchFilter(""); }}
+            className="text-slate-500 min-h-[44px] sm:min-h-[40px] w-full sm:w-auto"
           >
-            <Plus className="w-4 h-4 mr-1" /> Add Operation Record
+            Clear
           </Button>
-        </div>
+        )}
       </div>
 
       {logs.length > 0 && (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4 mb-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
             <MetricCard
               label="Avg Achievement"
               value={`${avgAchieve.toFixed(1)}%`}
-              subtext={avgAchieve >= 90 ? `↑ +${(avgAchieve - 90).toFixed(1)}% vs target (90%)` : `↓ ${(90 - avgAchieve).toFixed(1)}% vs target (90%)`}
+              subtext={avgAchieve >= 90 ? `↑ +${(avgAchieve - 90).toFixed(1)}% vs 90% target` : `↓ ${(90 - avgAchieve).toFixed(1)}% vs 90% target`}
               icon={TrendingUp}
               subtextColor={avgAchieve >= 90 ? "text-green-600" : "text-red-500"} />
             <MetricCard
               label="Good Output"
               value={metrics.good.toLocaleString()}
-              subtext={`Target: ${metrics.planned.toLocaleString()} Pcs`}
+              subtext={`Target: ${metrics.planned.toLocaleString()} pcs`}
               icon={Package} />
             <MetricCard
-              label="Rejected / Wasted"
-              value={`${metrics.rejected.toLocaleString()} Pcs`}
-              subtext={`${logs.length} sessions recorded`}
+              label="Rejected"
+              value={`${metrics.rejected.toLocaleString()} pcs`}
+              subtext={`${logs.length} session${logs.length === 1 ? "" : "s"}`}
               icon={Trash2}
               valueColor="text-red-500" />
             <MetricCard
               label="Total OT Spend"
               value={`RM ${metrics.otSpend.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
-              subtext={`OT Man-Hours: ${metrics.otHours.toFixed(1)} hrs`}
+              subtext={`${metrics.otHours.toFixed(1)} man-hrs`}
               icon={Clock} />
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 mb-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4 [&>*]:min-w-0">
             <OutputByLineChart data={lineData} />
             <LineAchievementChart data={lineData} />
             <OTEfficiencyChart data={lineData} />
@@ -271,8 +284,8 @@ export default function OperationLogs() {
       )}
 
       {logs.length === 0 ? (
-        <div className="bg-slate-50 rounded-xl border border-slate-200 p-12 text-center">
-          <p className="text-slate-500">No operation records yet. A record is created here whenever a shift log is submitted.</p>
+        <div className="bg-slate-50 rounded-xl border border-slate-200 p-8 sm:p-12 text-center">
+          <p className="text-sm text-slate-500">No operation records yet.</p>
         </div>
       ) : (
         <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
@@ -289,13 +302,13 @@ export default function OperationLogs() {
                   <th className="px-3 py-3 font-medium sticky top-0 z-20 bg-slate-50">End</th>
                   <th className="px-3 py-3 font-medium text-right sticky top-0 z-20 bg-slate-50">OT Hrs</th>
                   <th className="px-3 py-3 font-medium text-right sticky top-0 z-20 bg-slate-50">OT Man-Hrs</th>
-                  <th className="px-3 py-3 font-medium text-right sticky top-0 z-20 bg-slate-50">Actual Unit Per Minute / Carton Per Minute</th>
+                  <th className="px-3 py-3 font-medium text-right sticky top-0 z-20 bg-slate-50">Actual UPM</th>
                   <th className="px-3 py-3 font-medium text-right sticky top-0 z-20 bg-slate-50">OT Spend</th>
-                  <th className="px-3 py-3 font-medium text-right sticky top-0 z-20 bg-slate-50">Pcs / Carton</th>
-                  <th className="px-3 py-3 font-medium text-right sticky top-0 z-20 bg-slate-50">Planned Cartons</th>
+                  <th className="px-3 py-3 font-medium text-right sticky top-0 z-20 bg-slate-50">Pcs / Ctn</th>
+                  <th className="px-3 py-3 font-medium text-right sticky top-0 z-20 bg-slate-50">Planned Ctn</th>
                   <th className="px-3 py-3 font-medium text-right sticky top-0 z-20 bg-slate-50">Planned Qty</th>
                   <th className="px-3 py-3 font-medium text-right sticky top-0 z-20 bg-slate-50">Good Output</th>
-                  <th className="px-3 py-3 font-medium text-right sticky top-0 z-20 bg-slate-50">Rejected/Wasted</th>
+                  <th className="px-3 py-3 font-medium text-right sticky top-0 z-20 bg-slate-50">Rejected</th>
                   <th className="px-3 py-3 font-medium text-right sticky top-0 z-20 bg-slate-50">Yield %</th>
                   <th className="px-3 py-3 font-medium text-right sticky top-0 z-20 bg-slate-50">Variance</th>
                   <th className="px-3 py-3 font-medium text-right sticky top-0 z-20 bg-slate-50">Achieve %</th>
@@ -318,10 +331,10 @@ export default function OperationLogs() {
                   {group.items.map((log) => {
                   const m = metricsById.get(log.id) || calculateOTMetrics(log);
                   return (
-                    <tr key={log.id} className="hover:bg-slate-50">
+                    <tr key={log.id} className="group hover:bg-slate-50">
                       <td className="px-3 py-3"><BatchBadge value={log.record_batch} /></td>
                       <td className="px-3 py-3 text-slate-700">{log.production_line}</td>
-                      <td className="px-3 py-3 text-slate-700 sticky left-0 z-10 bg-white border-r border-slate-200">{log.product_sku}</td>
+                      <td className="px-3 py-3 text-slate-700 max-w-[150px] sm:max-w-xs truncate sticky left-0 z-10 bg-white group-hover:bg-slate-50 border-r border-slate-200" title={log.product_sku || ""}>{log.product_sku}</td>
                       <td className="px-3 py-3 text-right text-slate-700">{log.staff_count || 0}</td>
                       <td className="px-3 py-3 text-slate-600">{log.staff_name || "—"}</td>
                       <td className="px-3 py-3 text-slate-600">{fmtTime(log.ot_start)}</td>
@@ -341,14 +354,14 @@ export default function OperationLogs() {
                       <td className="px-3 py-3 text-right text-slate-700">{m.good_output_per_man_hour.toFixed(1)}</td>
                       <td className="px-3 py-3 text-right text-slate-700">{log.downtime_min || 0}</td>
                       <td className="px-3 py-3 text-right text-slate-700">{m.net_productive_ot_hours.toFixed(2)}</td>
-                      <td className="px-3 py-3 text-right whitespace-nowrap">
+                      <td className="px-3 py-2 text-right whitespace-nowrap">
                         {canChangeRecord(currentUser, log) && (
-                          <Button variant="ghost" size="sm" onClick={() => handleEdit(log)} className="text-slate-400 hover:text-sky-600 mr-1">
+                          <Button variant="ghost" size="icon" aria-label="Edit record" onClick={() => handleEdit(log)} className="h-9 w-9 sm:h-8 sm:w-8 text-slate-400 hover:text-sky-600 mr-1">
                             <Pencil className="w-4 h-4" />
                           </Button>
                         )}
                         {isAdmin && (
-                          <Button variant="ghost" size="sm" onClick={() => handleDelete(log.id)} className="text-slate-400 hover:text-red-500">
+                          <Button variant="ghost" size="icon" aria-label="Delete record" onClick={() => handleDelete(log.id)} className="h-9 w-9 sm:h-8 sm:w-8 text-slate-400 hover:text-red-500">
                             <Trash2 className="w-4 h-4" />
                           </Button>
                         )}

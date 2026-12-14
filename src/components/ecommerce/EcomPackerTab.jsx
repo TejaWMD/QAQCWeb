@@ -20,13 +20,14 @@ import { PlatformBadge } from './EcomRecordsTable';
 function StepCard({ title, onBack, children }) {
   return (
     <div className="w-full rounded-xl bg-[#111827] border border-[#1e293b] overflow-hidden">
-      <div className="px-4 py-3 bg-[#0e131d] border-b border-[#1e293b] flex items-center gap-3">
+      <div className="px-4 py-2.5 sm:py-3 bg-[#0e131d] border-b border-[#1e293b] flex items-center gap-2">
         {onBack && (
           <button
             type="button"
             onClick={onBack}
-            className="p-1.5 -ml-1 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition"
+            className="min-w-[44px] min-h-[44px] -ml-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 flex items-center justify-center shrink-0 transition"
             title="Back"
+            aria-label="Back"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
@@ -63,7 +64,7 @@ export default function EcomPackerTab() {
     try {
       const existing = await ecommerceService.findActiveOrderByCode(code);
       if (!existing) {
-        setError('Order not found. Ask a runner to build this order first.');
+        setError('Order not found. Build this order first.');
         return;
       }
       const orderItems = await ecommerceService.listOrderItems(existing.id);
@@ -71,7 +72,7 @@ export default function EcomPackerTab() {
       setItems(orderItems);
       setStep('reviewing');
     } catch (err) {
-      setError(err?.message || 'Failed to load order. Please try again.');
+      setError(err?.message || 'Failed to load order.');
     } finally {
       setPacking(false);
     }
@@ -146,7 +147,7 @@ export default function EcomPackerTab() {
               setError('');
               setStep('scanning');
             }}
-            className="mt-5 w-full max-w-xs bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-3 rounded-xl flex items-center justify-center gap-2 active:scale-[0.98] transition"
+            className="mt-5 w-full max-w-xs min-h-[48px] bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-3 rounded-xl flex items-center justify-center gap-2 active:scale-[0.98] transition"
           >
             <ScanLine className="w-5 h-5" />
             Start Scanning
@@ -197,17 +198,17 @@ export default function EcomPackerTab() {
           )}
 
           <div className="bg-[#0e131d] border border-[#1e293b] rounded-xl p-4">
-            <div className="flex items-center justify-between">
-              <div>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
                 <p className="text-xs text-slate-400">Order Code</p>
-                <p className="font-bold font-mono text-base text-white mt-0.5">{order?.order_code}</p>
+                <p className="font-bold font-mono text-base text-white mt-0.5 break-all">{order?.order_code}</p>
                 <div className="mt-1.5">
                   <PlatformBadge platform={order?.platform} />
                 </div>
               </div>
-              <div className="text-right">
+              <div className="text-right shrink-0">
                 <p className="text-xs text-slate-400">Items</p>
-                <p className="font-bold text-2xl text-emerald-300">{items.length}</p>
+                <p className="font-bold text-2xl text-emerald-300 tabular-nums">{items.length}</p>
               </div>
             </div>
             {order.runner_name && (
@@ -239,35 +240,35 @@ export default function EcomPackerTab() {
             </div>
           )}
 
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
               Items to Verify
             </p>
             {items.length === 0 ? (
-              <p className="text-sm text-slate-400 text-center py-6">No items recorded on this order.</p>
+              <p className="text-sm text-slate-400 text-center py-6">No items in this order.</p>
             ) : (
               items.map((item) => (
                 <div
                   key={item.id}
-                  className="bg-[#0e131d] border border-[#1e293b] rounded-xl p-3 flex items-center gap-3"
+                  className="bg-[#0e131d] border border-[#1e293b] rounded-xl p-3.5 flex items-center gap-3"
                 >
-                  <div className="w-8 h-8 rounded-lg bg-emerald-500/15 flex items-center justify-center flex-shrink-0">
+                  <div className="w-9 h-9 rounded-lg bg-emerald-500/15 flex items-center justify-center flex-shrink-0">
                     <Package className="w-4 h-4 text-emerald-400" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-sm text-white truncate">{item.item_name}</p>
-                    <div className="flex items-center flex-wrap gap-2 mt-0.5">
+                    <p className="font-semibold text-sm text-white break-words leading-snug">{item.item_name}</p>
+                    <div className="flex items-center flex-wrap gap-x-2.5 gap-y-1 mt-1">
                       {item.batch_number && (
                         <span className="text-xs text-slate-400 font-mono">
                           Batch: {item.batch_number}
                         </span>
                       )}
                       {item.expiry_date && (
-                        <span className="text-xs text-slate-400">Exp: {item.expiry_date}</span>
+                        <span className="text-xs text-slate-400 whitespace-nowrap">Exp: {item.expiry_date}</span>
                       )}
                     </div>
                   </div>
-                  <span className="px-2.5 py-1 rounded-lg bg-cyan-500/15 text-cyan-300 font-semibold text-sm">
+                  <span className="px-2.5 py-1 rounded-lg bg-cyan-500/15 text-cyan-300 font-semibold text-sm shrink-0 tabular-nums">
                     ×{item.quantity}
                   </span>
                 </div>
@@ -280,7 +281,7 @@ export default function EcomPackerTab() {
               type="button"
               onClick={markPacked}
               disabled={packing || assignmentMismatch}
-              className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-3.5 rounded-xl flex items-center justify-center gap-2 active:scale-[0.98] transition disabled:opacity-50"
+              className="w-full min-h-[48px] bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-3.5 rounded-xl flex items-center justify-center gap-2 active:scale-[0.98] transition disabled:opacity-50"
             >
               <PackageCheck className="w-5 h-5" />
               {packing ? 'Marking...' : 'Mark as Packed'}
@@ -289,7 +290,7 @@ export default function EcomPackerTab() {
           <button
             type="button"
             onClick={resetFlow}
-            className="w-full text-slate-400 hover:text-slate-200 font-medium py-2.5 text-sm transition"
+            className="w-full min-h-[44px] text-slate-400 hover:text-slate-200 font-medium py-2.5 text-sm transition"
           >
             Pack Another Order
           </button>
@@ -301,20 +302,19 @@ export default function EcomPackerTab() {
   if (step === 'done') {
     return (
       <StepCard title="Order Packed" onBack={resetFlow}>
-        <div className="flex flex-col items-center justify-center py-10 text-center">
-          <div className="w-20 h-20 rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center mb-4">
-            <CheckCircle2 className="w-10 h-10 text-emerald-400" />
+        <div className="flex flex-col items-center justify-center py-8 sm:py-10 text-center">
+          <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center mb-4">
+            <CheckCircle2 className="w-9 h-9 sm:w-10 sm:h-10 text-emerald-400" />
           </div>
-          <h3 className="text-xl font-bold text-white">Packed Successfully</h3>
-          <p className="text-sm text-slate-300 mt-1">
-            Order <span className="font-semibold font-mono text-emerald-300">{order?.order_code}</span>{' '}
-            has been marked as packed.
+          <h3 className="text-xl font-bold text-white">Packed</h3>
+          <p className="text-sm font-semibold font-mono text-emerald-300 mt-1 break-all">
+            {order?.order_code}
           </p>
-          <p className="text-xs text-slate-400 mt-2">Packed by {actorName || 'User'}</p>
+          <p className="text-xs text-slate-400 mt-1.5">Packed by {actorName || 'User'}</p>
           <button
             type="button"
             onClick={resetFlow}
-            className="mt-6 w-full max-w-xs bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-3.5 rounded-xl active:scale-[0.98] transition"
+            className="mt-6 w-full max-w-xs min-h-[48px] bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-3.5 rounded-xl active:scale-[0.98] transition"
           >
             Pack Another Order
           </button>

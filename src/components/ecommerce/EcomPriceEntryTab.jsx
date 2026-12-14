@@ -282,17 +282,17 @@ export default function EcomPriceEntryTab({ canViewCost }) {
   return (
     <div className="space-y-4">
       <div className="rounded-xl bg-[#111827] border border-[#1e293b] p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h3 className="text-sm font-semibold text-white">Price Entry</h3>
+            <h3 className="text-sm font-semibold text-white">Price List</h3>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {editMode ? (
               <>
                 <button
                   type="button"
                   onClick={cancelEdit}
-                  className="h-9 px-3 rounded-lg bg-[#131926] border border-[#1e293b] text-slate-300 hover:text-white text-xs font-medium flex items-center gap-1.5 transition"
+                  className="flex-1 sm:flex-none min-h-[44px] sm:min-h-[36px] px-3.5 rounded-lg bg-[#131926] border border-[#1e293b] text-slate-300 hover:text-white text-xs font-medium flex items-center justify-center gap-1.5 transition"
                 >
                   <X className="w-4 h-4" />
                   Cancel
@@ -301,7 +301,7 @@ export default function EcomPriceEntryTab({ canViewCost }) {
                   type="button"
                   onClick={saveAll}
                   disabled={saving}
-                  className="h-9 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium flex items-center gap-1.5 disabled:opacity-50 transition"
+                  className="flex-1 sm:flex-none min-h-[44px] sm:min-h-[36px] px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium flex items-center justify-center gap-1.5 disabled:opacity-50 transition"
                 >
                   <Save className="w-4 h-4" />
                   {saving ? 'Saving...' : 'Save'}
@@ -312,7 +312,7 @@ export default function EcomPriceEntryTab({ canViewCost }) {
                 <button
                   type="button"
                   onClick={() => setShowAdd((v) => !v)}
-                  className="h-9 px-3 rounded-lg bg-[#131926] border border-[#1e293b] text-slate-200 hover:bg-[#1e2740] text-xs font-medium flex items-center gap-1.5 transition"
+                  className="flex-1 sm:flex-none min-h-[44px] sm:min-h-[36px] px-3.5 rounded-lg bg-[#131926] border border-[#1e293b] text-slate-200 hover:bg-[#1e2740] text-xs font-medium flex items-center justify-center gap-1.5 transition"
                 >
                   {showAdd ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
                   {showAdd ? 'Close' : 'Add Product'}
@@ -321,7 +321,7 @@ export default function EcomPriceEntryTab({ canViewCost }) {
                   type="button"
                   onClick={() => setEditMode(true)}
                   disabled={products.length === 0}
-                  className="h-9 px-3.5 rounded-lg bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-medium flex items-center gap-1.5 disabled:opacity-50 transition"
+                  className="flex-1 sm:flex-none min-h-[44px] sm:min-h-[36px] px-4 rounded-lg bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-medium flex items-center justify-center gap-1.5 disabled:opacity-50 transition"
                 >
                   <Pencil className="w-4 h-4" />
                   Edit
@@ -337,8 +337,8 @@ export default function EcomPriceEntryTab({ canViewCost }) {
               type="text"
               value={newProduct.item_name}
               onChange={(e) => setNewProduct({ ...newProduct, item_name: e.target.value })}
-              placeholder="Product name (must match scanned QR item name)"
-              className="w-full px-3 py-2 rounded-lg bg-[#0a0e17] border border-[#1e293b] text-slate-100 placeholder:text-slate-500 text-sm"
+              placeholder="Product name (exact QR item name)"
+              className="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 rounded-lg bg-[#0a0e17] border border-[#1e293b] text-slate-100 placeholder:text-slate-500 text-sm"
             />
             <div className={`grid ${canViewCost ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2'} gap-3`}>
               <div>
@@ -350,7 +350,7 @@ export default function EcomPriceEntryTab({ canViewCost }) {
                   value={newProduct.shopee_price}
                   onChange={(e) => setNewProduct({ ...newProduct, shopee_price: e.target.value })}
                   placeholder="0.00"
-                  className="w-full mt-1 px-3 py-2 rounded-lg bg-[#0a0e17] border border-[#1e293b] text-slate-100 text-sm text-right"
+                  className="w-full min-h-[44px] sm:min-h-[40px] mt-1 px-3 py-2 rounded-lg bg-[#0a0e17] border border-[#1e293b] text-slate-100 text-sm text-right"
                 />
               </div>
               <div>
@@ -362,7 +362,7 @@ export default function EcomPriceEntryTab({ canViewCost }) {
                   value={newProduct.tiktok_price}
                   onChange={(e) => setNewProduct({ ...newProduct, tiktok_price: e.target.value })}
                   placeholder="0.00"
-                  className="w-full mt-1 px-3 py-2 rounded-lg bg-[#0a0e17] border border-[#1e293b] text-slate-100 text-sm text-right"
+                  className="w-full min-h-[44px] sm:min-h-[40px] mt-1 px-3 py-2 rounded-lg bg-[#0a0e17] border border-[#1e293b] text-slate-100 text-sm text-right"
                 />
               </div>
               {canViewCost && (
@@ -375,7 +375,7 @@ export default function EcomPriceEntryTab({ canViewCost }) {
                     value={newProduct.cost}
                     onChange={(e) => setNewProduct({ ...newProduct, cost: e.target.value })}
                     placeholder="0.00"
-                    className="w-full mt-1 px-3 py-2 rounded-lg bg-[#0a0e17] border border-[#1e293b] text-slate-100 text-sm text-right"
+                    className="w-full min-h-[44px] sm:min-h-[40px] mt-1 px-3 py-2 rounded-lg bg-[#0a0e17] border border-[#1e293b] text-slate-100 text-sm text-right"
                   />
                 </div>
               )}
@@ -384,9 +384,9 @@ export default function EcomPriceEntryTab({ canViewCost }) {
               type="button"
               onClick={addProduct}
               disabled={adding || !newProduct.item_name.trim()}
-              className="w-full sm:w-auto px-5 py-2 rounded-lg bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-sm font-medium disabled:opacity-50 transition"
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-5 py-2 rounded-lg bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-sm font-medium disabled:opacity-50 transition"
             >
-              {adding ? 'Adding...' : 'Save New Product'}
+              {adding ? 'Adding...' : 'Save Product'}
             </button>
           </div>
         )}
@@ -414,17 +414,17 @@ export default function EcomPriceEntryTab({ canViewCost }) {
                   without price
                 </p>
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 {unmatchedNames.map((name) => (
-                  <div key={name} className="flex items-center justify-between gap-2">
-                    <span className="text-sm text-amber-100 break-words leading-tight flex-1">
+                  <div key={name} className="flex items-center justify-between gap-2.5">
+                    <span className="text-sm text-amber-100 break-words leading-tight flex-1 min-w-0">
                       {name}
                     </span>
                     <button
                       type="button"
                       onClick={() => quickAddFromItem(name)}
                       disabled={adding}
-                      className="text-xs text-cyan-300 hover:text-cyan-200 font-semibold hover:underline disabled:opacity-50 flex-shrink-0"
+                      className="min-h-[36px] px-3 py-1.5 rounded-lg bg-cyan-500/15 border border-cyan-500/30 text-xs text-cyan-300 hover:bg-cyan-500/25 font-semibold disabled:opacity-50 flex-shrink-0 transition"
                     >
                       + Add
                     </button>
@@ -446,15 +446,15 @@ export default function EcomPriceEntryTab({ canViewCost }) {
 
           <div className="lg:hidden">
             {products.length === 0 && unmatchedNames.length === 0 ? (
-              <div className="rounded-xl bg-[#111827] border border-[#1e293b] text-center py-16 text-slate-400">
+              <div className="rounded-xl bg-[#111827] border border-[#1e293b] text-center py-14 text-slate-400">
                 <Package className="w-12 h-12 mx-auto mb-3 opacity-30" />
-                <p className="text-sm">No products yet. Tap Add Product to create one.</p>
+                <p className="text-sm">No products yet.</p>
               </div>
             ) : (
               <DragDropContext onDragEnd={onCardsDragEnd}>
                 <Droppable droppableId="ecom-price-cards">
                   {(provided) => (
-                    <div ref={provided.innerRef} {...provided.droppableProps} className="space-y-2">
+                    <div ref={provided.innerRef} {...provided.droppableProps} className="space-y-3">
                       {products.map((product, index) => (
                         <Draggable key={product.id} draggableId={product.id} index={index}>
                           {(dragProvided, snapshot) => (
@@ -462,7 +462,7 @@ export default function EcomPriceEntryTab({ canViewCost }) {
                               ref={dragProvided.innerRef}
                               {...dragProvided.draggableProps}
                               style={dragProvided.draggableProps.style}
-                              className={`bg-[#111827] border border-[#1e293b] rounded-xl p-3 ${
+                              className={`bg-[#111827] border border-[#1e293b] rounded-xl p-3.5 ${
                                 snapshot.isDragging ? 'ring-2 ring-cyan-400 shadow-lg' : ''
                               }`}
                             >
@@ -470,8 +470,9 @@ export default function EcomPriceEntryTab({ canViewCost }) {
                                 <button
                                   type="button"
                                   {...dragProvided.dragHandleProps}
-                                  className="p-1.5 rounded-md text-slate-400 hover:bg-[#1e2740] cursor-grab active:cursor-grabbing touch-none mt-0.5"
+                                  className="min-w-[36px] min-h-[36px] -ml-1 rounded-md text-slate-400 hover:bg-[#1e2740] cursor-grab active:cursor-grabbing touch-none flex items-center justify-center shrink-0"
                                   title="Drag to reorder"
+                                  aria-label="Drag to reorder"
                                 >
                                   <GripVertical className="w-4 h-4" />
                                 </button>
@@ -485,10 +486,10 @@ export default function EcomPriceEntryTab({ canViewCost }) {
                                           handleFieldChange(product.id, 'item_name', e.target.value)
                                         }
                                         placeholder="Product name"
-                                        className="text-sm font-medium text-white flex-1 px-2.5 py-1.5 rounded-md bg-[#0a0e17] border border-[#1e293b]"
+                                        className="text-sm font-medium text-white flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-lg bg-[#0a0e17] border border-[#1e293b]"
                                       />
                                     ) : (
-                                      <p className="text-sm font-medium text-white break-words leading-tight flex-1">
+                                      <p className="text-sm font-medium text-white break-words leading-snug flex-1 pt-1.5">
                                         {product.item_name}
                                       </p>
                                     )}
@@ -496,14 +497,23 @@ export default function EcomPriceEntryTab({ canViewCost }) {
                                       <button
                                         type="button"
                                         onClick={() => deleteProduct(product.id)}
-                                        className="p-1.5 rounded-lg text-rose-400 hover:bg-rose-500/15 flex-shrink-0"
+                                        aria-label="Delete product"
+                                        className="min-w-[40px] min-h-[40px] -mr-1.5 rounded-lg text-rose-400 hover:bg-rose-500/15 flex items-center justify-center flex-shrink-0"
                                       >
                                         <Trash2 className="w-4 h-4" />
                                       </button>
                                     )}
                                   </div>
                                   <div
-                                    className={`grid ${canViewCost ? 'grid-cols-3' : 'grid-cols-2'} gap-2`}
+                                    className={`grid ${
+                                      editMode
+                                        ? canViewCost
+                                          ? 'grid-cols-1 sm:grid-cols-3'
+                                          : 'grid-cols-2'
+                                        : canViewCost
+                                          ? 'grid-cols-3'
+                                          : 'grid-cols-2'
+                                    } gap-2.5`}
                                   >
                                     {[
                                       'shopee_price',
@@ -523,7 +533,7 @@ export default function EcomPriceEntryTab({ canViewCost }) {
                                             ? 'text-amber-400'
                                             : 'text-slate-300';
                                       return (
-                                        <div key={field}>
+                                        <div key={field} className="min-w-0">
                                           <label className={`text-xs font-medium ${labelColor}`}>
                                             {label}
                                           </label>
@@ -537,10 +547,10 @@ export default function EcomPriceEntryTab({ canViewCost }) {
                                                 handleFieldChange(product.id, field, e.target.value)
                                               }
                                               placeholder="0.00"
-                                              className="w-full mt-0.5 px-2 py-1.5 rounded-lg bg-[#0a0e17] border border-[#1e293b] text-slate-100 text-sm text-right"
+                                              className="w-full min-h-[44px] mt-1 px-2.5 py-2 rounded-lg bg-[#0a0e17] border border-[#1e293b] text-slate-100 text-sm text-right"
                                             />
                                           ) : (
-                                            <p className="text-sm font-semibold text-slate-100 mt-0.5 tabular-nums">
+                                            <p className="text-sm font-semibold text-slate-100 mt-0.5 tabular-nums whitespace-nowrap">
                                               {fmt(product[field])}
                                             </p>
                                           )}

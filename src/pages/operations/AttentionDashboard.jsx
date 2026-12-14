@@ -172,13 +172,11 @@ export default function AttentionDashboard() {
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 
   return (
-    <div className="min-h-screen bg-[#fdf8f1] p-4 sm:p-6 space-y-5">
-      <div className="bg-white rounded-3xl border-2 border-[#efd5b6] px-5 py-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-[#41335c] leading-tight">
-            {greeting}, {fullName}
-          </h1>
-        </div>
+    <div className="min-h-screen bg-[#fdf8f1] p-4 sm:p-6 space-y-4 sm:space-y-5">
+      <div className="bg-white rounded-2xl sm:rounded-3xl border-2 border-[#efd5b6] px-4 sm:px-5 py-3.5 sm:py-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+        <h1 className="text-xl sm:text-2xl font-extrabold text-[#41335c] leading-tight">
+          {greeting}, {fullName}
+        </h1>
       </div>
 
       <DashboardFilterBar
@@ -191,15 +189,21 @@ export default function AttentionDashboard() {
       />
 
       {view.activeHolds > 0 && (
-        <div className="bg-[#ec532f]/12 border border-[#ec532f]/50 rounded-2xl px-4 py-3 flex flex-wrap items-center gap-3">
-          <AlertTriangle className="w-5 h-5 text-[#ec532f] shrink-0" />
-          <div className="flex-1 min-w-[200px]">
-            <h3 className="text-[#c93b1a] text-sm font-semibold">Quality Alert</h3>
-            <p className="text-[#51426e] text-xs mt-0.5">
-              {view.activeHolds} active hold{view.activeHolds === 1 ? "" : "s"}
-            </p>
+        <div className="bg-[#ec532f]/12 border border-[#ec532f]/50 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-3">
+          <div className="flex items-center gap-3 flex-1 min-w-0">
+            <AlertTriangle className="w-5 h-5 text-[#ec532f] shrink-0" />
+            <div className="min-w-0">
+              <h3 className="text-[#c93b1a] text-sm font-semibold">Quality Alert</h3>
+              <p className="text-[#51426e] text-xs mt-0.5">
+                {view.activeHolds} active hold{view.activeHolds === 1 ? "" : "s"}
+              </p>
+            </div>
           </div>
-          <Button size="sm" onClick={() => navigate("/qa-haccp?tab=holds")} className="bg-[#ec532f] hover:bg-[#d44220] text-white">
+          <Button
+            size="sm"
+            onClick={() => navigate("/qa-haccp?tab=holds")}
+            className="bg-[#ec532f] hover:bg-[#d44220] text-white min-h-[44px] sm:min-h-[36px] w-full sm:w-auto shrink-0"
+          >
             Review
           </Button>
         </div>
@@ -209,7 +213,7 @@ export default function AttentionDashboard() {
 
       <LossTodayTile />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
         <KpiCard
           icon={ClipboardCheck}
           title="Quality & CAPA"

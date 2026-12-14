@@ -130,18 +130,18 @@ export default function IncompleteRecordEditModal({ record, open, onClose, onSav
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-2xl max-h-[90dvh] overflow-y-auto">
+      <DialogContent className="sm:max-w-2xl max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-slate-800">Edit Shift Log</DialogTitle>
         </DialogHeader>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5 sm:gap-3">
           <Field label="Date">
-            <Input type="date" value={form.shift_date} onChange={(e) => set("shift_date", e.target.value)} />
+            <Input type="date" value={form.shift_date} onChange={(e) => set("shift_date", e.target.value)} className="min-h-[44px] sm:min-h-[40px]" />
           </Field>
           <Field label="Shift">
             <Select value={form.shift_type} onValueChange={(v) => set("shift_type", v)}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger className="min-h-[44px] sm:min-h-[40px]"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="Morning">Morning</SelectItem>
                 <SelectItem value="Night">Night</SelectItem>
@@ -176,7 +176,7 @@ export default function IncompleteRecordEditModal({ record, open, onClose, onSav
             />
           </Field>
           <Field label="Product Type / Size">
-            <Input value={form.product_type} onChange={(e) => set("product_type", e.target.value)} placeholder="e.g. 1L, 200g" />
+            <Input value={form.product_type} onChange={(e) => set("product_type", e.target.value)} placeholder="e.g. 1L, 200g" className="min-h-[44px] sm:min-h-[40px]" />
           </Field>
           <Field label="Lot # (Batch)" required>
             <SearchableSelect
@@ -189,19 +189,19 @@ export default function IncompleteRecordEditModal({ record, open, onClose, onSav
             />
           </Field>
           <Field label="Staff Count" required>
-            <Input type="number" min="1" value={form.staff_count} onChange={(e) => set("staff_count", e.target.value)} />
+            <Input type="number" min="1" value={form.staff_count} onChange={(e) => set("staff_count", e.target.value)} className="min-h-[44px] sm:min-h-[40px]" />
           </Field>
           <Field label="Start Time">
-            <Input type="time" value={form.start_time} onChange={(e) => set("start_time", e.target.value)} />
+            <Input type="time" value={form.start_time} onChange={(e) => set("start_time", e.target.value)} className="min-h-[44px] sm:min-h-[40px]" />
           </Field>
           <Field label="End Time">
-            <Input type="time" value={form.end_time} onChange={(e) => set("end_time", e.target.value)} />
+            <Input type="time" value={form.end_time} onChange={(e) => set("end_time", e.target.value)} className="min-h-[44px] sm:min-h-[40px]" />
           </Field>
           <Field label="Planned Qty">
-            <Input type="number" value={form.planned_qty} onChange={(e) => set("planned_qty", e.target.value)} />
+            <Input type="number" value={form.planned_qty} onChange={(e) => set("planned_qty", e.target.value)} className="min-h-[44px] sm:min-h-[40px]" />
           </Field>
           <Field label="Actual Output">
-            <Input type="number" value={form.actual_output} onChange={(e) => set("actual_output", e.target.value)} />
+            <Input type="number" value={form.actual_output} onChange={(e) => set("actual_output", e.target.value)} className="min-h-[44px] sm:min-h-[40px]" />
           </Field>
         </div>
 
@@ -209,36 +209,36 @@ export default function IncompleteRecordEditModal({ record, open, onClose, onSav
           <div className="space-y-2">
             {staffNames.map((name, i) => (
               <div key={i} className="flex items-center gap-2">
-                <div className="flex-1">
+                <div className="flex-1 min-w-0">
                   <SearchableSelect
                     value={name}
                     onValueChange={(v) => setStaffNames((a) => a.map((n, idx) => idx === i ? v : n))}
                     options={(opts.employees || [])
                       .filter((e) => e.active !== false && e.name)
-                      .map((e) => ({ value: e.name, label: e.name, sublabel: e.nationality === "I" ? "Indonesian (OT > 8 PM)" : "Non-Indonesian (OT > 5 PM)" }))}
+                      .map((e) => ({ value: e.name, label: e.name, sublabel: e.nationality === "I" ? "IDN (OT > 8pm)" : "NI (OT > 5pm)" }))}
                     placeholder={`Select staff ${i + 1}`}
                     searchPlaceholder="Search staff..."
                     allowCustom
                   />
                 </div>
                 {staffNames.length > 1 && (
-                  <Button variant="ghost" size="icon" onClick={() => setStaffNames((a) => a.filter((_, idx) => idx !== i))} className="text-red-400 hover:text-red-600 shrink-0">
+                  <Button variant="ghost" size="icon" onClick={() => setStaffNames((a) => a.filter((_, idx) => idx !== i))} className="text-red-400 hover:text-red-600 h-10 w-10 sm:h-9 sm:w-9 shrink-0">
                     ✕
                   </Button>
                 )}
               </div>
             ))}
-            <Button variant="outline" size="sm" onClick={() => setStaffNames((a) => [...a, ""])} className="text-sky-600 border-sky-200 hover:bg-sky-50">
-              + Add name
+            <Button variant="outline" size="sm" onClick={() => setStaffNames((a) => [...a, ""])} className="min-h-[40px] sm:min-h-[34px] text-sky-600 border-sky-200 hover:bg-sky-50">
+              + Add Name
             </Button>
           </div>
         </Field>
 
         <div>
           <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Task Checklist</p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 bg-slate-50 border border-slate-200 rounded-lg p-3">
+          <div className="grid grid-cols-1 min-[400px]:grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3 bg-slate-50 border border-slate-200 rounded-lg p-3">
             {TASK_CHECKLIST.map((t) => (
-              <label key={t.key} className="flex items-center gap-2 cursor-pointer">
+              <label key={t.key} className="flex items-center gap-2 min-h-[36px] sm:min-h-0 cursor-pointer">
                 <Checkbox checked={form[t.key]} onCheckedChange={(c) => set(t.key, c === true)} />
                 <span className="text-sm text-slate-700">{t.label}</span>
               </label>
@@ -246,10 +246,10 @@ export default function IncompleteRecordEditModal({ record, open, onClose, onSav
           </div>
         </div>
 
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={handleSave} disabled={saving} className="bg-sky-600 hover:bg-sky-700 text-white">
-            <Save className="w-4 h-4 mr-1" /> {saving ? "Saving..." : "Save Log"}
+        <DialogFooter className="pt-2">
+          <Button variant="outline" onClick={onClose} className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px]">Cancel</Button>
+          <Button onClick={handleSave} disabled={saving} className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] bg-sky-600 hover:bg-sky-700 text-white">
+            <Save className="w-4 h-4 mr-1.5" /> {saving ? "Saving..." : "Save Log"}
           </Button>
         </DialogFooter>
       </DialogContent>

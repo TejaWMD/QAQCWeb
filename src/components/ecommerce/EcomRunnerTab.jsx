@@ -27,13 +27,14 @@ import { OrderStatusBadge, PlatformBadge } from './EcomRecordsTable';
 function StepCard({ title, onBack, children }) {
   return (
     <div className="w-full rounded-xl bg-[#111827] border border-[#1e293b] overflow-hidden">
-      <div className="px-4 py-3 bg-[#0e131d] border-b border-[#1e293b] flex items-center gap-3">
+      <div className="px-4 py-2.5 sm:py-3 bg-[#0e131d] border-b border-[#1e293b] flex items-center gap-2">
         {onBack && (
           <button
             type="button"
             onClick={onBack}
-            className="p-1.5 -ml-1 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition"
+            className="min-w-[44px] min-h-[44px] -ml-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 flex items-center justify-center shrink-0 transition"
             title="Back"
+            aria-label="Back"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
@@ -359,7 +360,7 @@ export default function EcomRunnerTab() {
           <button
             type="button"
             onClick={() => setStep('scanning_order')}
-            className="mt-5 w-full max-w-xs bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-semibold py-3 rounded-xl flex items-center justify-center gap-2 active:scale-[0.98] transition"
+            className="mt-5 w-full max-w-xs min-h-[48px] bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-semibold py-3 rounded-xl flex items-center justify-center gap-2 active:scale-[0.98] transition"
           >
             <ScanLine className="w-5 h-5" />
             Start Scanning
@@ -393,14 +394,14 @@ export default function EcomRunnerTab() {
   if (step === 'platform_selection') {
     return (
       <StepCard title="Select Platform" onBack={() => setStep('scanning_order')}>
-        <div className="flex flex-col items-center justify-center py-8 text-center">
-          <p className="text-xs font-mono text-cyan-300">{scannedOrderCode}</p>
+        <div className="flex flex-col items-center justify-center py-6 sm:py-8 text-center">
+          <p className="text-xs font-mono text-cyan-300 break-all max-w-full px-2">{scannedOrderCode}</p>
           <div className="mt-5 w-full max-w-xs space-y-3">
             <button
               type="button"
               onClick={() => selectPlatform('SHOPEE')}
               disabled={loading}
-              className="w-full bg-orange-600 hover:bg-orange-500 text-white font-semibold py-3.5 rounded-xl flex items-center justify-center gap-2 active:scale-[0.98] transition disabled:opacity-50"
+              className="w-full min-h-[48px] bg-orange-600 hover:bg-orange-500 text-white font-semibold py-3.5 rounded-xl flex items-center justify-center gap-2 active:scale-[0.98] transition disabled:opacity-50"
             >
               SHOPEE
             </button>
@@ -408,7 +409,7 @@ export default function EcomRunnerTab() {
               type="button"
               onClick={() => selectPlatform('TIKTOK')}
               disabled={loading}
-              className="w-full bg-[#1e293b] hover:bg-[#334155] border border-slate-600 text-white font-semibold py-3.5 rounded-xl flex items-center justify-center gap-2 active:scale-[0.98] transition disabled:opacity-50"
+              className="w-full min-h-[48px] bg-[#1e293b] hover:bg-[#334155] border border-slate-600 text-white font-semibold py-3.5 rounded-xl flex items-center justify-center gap-2 active:scale-[0.98] transition disabled:opacity-50"
             >
               TIKTOK
             </button>
@@ -422,18 +423,18 @@ export default function EcomRunnerTab() {
     return (
       <StepCard title={`Order: ${order?.order_code}`} onBack={resetFlow}>
         <div className="space-y-4">
-          <div className="bg-[#0e131d] border border-[#1e293b] rounded-xl p-4 flex items-center justify-between">
-            <div>
+          <div className="bg-[#0e131d] border border-[#1e293b] rounded-xl p-4 flex items-start justify-between gap-3">
+            <div className="min-w-0">
               <p className="text-xs text-slate-400">Order Code</p>
-              <p className="font-bold font-mono text-base text-white mt-0.5">{order?.order_code}</p>
+              <p className="font-bold font-mono text-base text-white mt-0.5 break-all">{order?.order_code}</p>
               <div className="mt-1.5 flex items-center gap-2 flex-wrap">
                 <PlatformBadge platform={order?.platform} />
                 {order?.status && <OrderStatusBadge status={order.status} />}
               </div>
             </div>
-            <div className="text-right">
+            <div className="text-right shrink-0">
               <p className="text-xs text-slate-400">Items</p>
-              <p className="font-bold text-2xl text-cyan-300">{items.length}</p>
+              <p className="font-bold text-2xl text-cyan-300 tabular-nums">{items.length}</p>
             </div>
           </div>
 
@@ -441,8 +442,8 @@ export default function EcomRunnerTab() {
             <div className="bg-amber-500/15 border border-amber-500/30 text-amber-200 text-xs rounded-xl p-3 flex items-start gap-2">
               <AlertCircle className="w-4 h-4 flex-shrink-0 text-amber-400 mt-0.5" />
               <span>
-                This order is already marked as <strong>packed</strong>
-                {order.packer_name ? ` by ${order.packer_name}` : ''}. Double-check before modifying items or reassigning the packer.
+                Already <strong>packed</strong>
+                {order.packer_name ? ` by ${order.packer_name}` : ''}. Verify before editing.
               </span>
             </div>
           )}
@@ -450,36 +451,37 @@ export default function EcomRunnerTab() {
           {items.length === 0 ? (
             <div className="text-center py-8 text-slate-400">
               <Package className="w-10 h-10 mx-auto mb-2 opacity-40" />
-              <p className="text-sm">No products added yet</p>
+              <p className="text-sm">No products added</p>
             </div>
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               {items.map((item) => (
                 <div
                   key={item.id}
-                  className="bg-[#0e131d] border border-[#1e293b] rounded-xl p-3 flex items-center gap-3"
+                  className="bg-[#0e131d] border border-[#1e293b] rounded-xl p-3.5 flex items-center gap-3"
                 >
                   <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-sm text-white truncate">{item.item_name}</p>
-                    <div className="flex items-center flex-wrap gap-2 mt-1">
+                    <p className="font-semibold text-sm text-white break-words leading-snug">{item.item_name}</p>
+                    <div className="flex items-center flex-wrap gap-x-2.5 gap-y-1 mt-1">
                       {item.batch_number && (
                         <span className="text-xs text-slate-400 font-mono">
                           Batch: {item.batch_number}
                         </span>
                       )}
                       {item.expiry_date && (
-                        <span className="text-xs text-slate-400">Exp: {item.expiry_date}</span>
+                        <span className="text-xs text-slate-400 whitespace-nowrap">Exp: {item.expiry_date}</span>
                       )}
                     </div>
                   </div>
-                  <span className="px-2.5 py-1 rounded-lg bg-cyan-500/15 text-cyan-300 font-semibold text-sm">
+                  <span className="px-2.5 py-1 rounded-lg bg-cyan-500/15 text-cyan-300 font-semibold text-sm shrink-0 tabular-nums">
                     ×{item.quantity}
                   </span>
                   <button
                     type="button"
                     onClick={() => removeItem(item.id)}
-                    className="p-1.5 rounded-lg text-rose-400 hover:bg-rose-500/15 transition"
+                    className="min-w-[44px] min-h-[44px] -mr-1.5 rounded-lg text-rose-400 hover:bg-rose-500/15 flex items-center justify-center shrink-0 transition"
                     title="Remove item"
+                    aria-label="Remove item"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -494,7 +496,7 @@ export default function EcomRunnerTab() {
               setScanError('');
               setStep('scanning_product');
             }}
-            className="w-full bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-semibold py-3.5 rounded-xl flex items-center justify-center gap-2 active:scale-[0.98] transition"
+            className="w-full min-h-[48px] bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-semibold py-3.5 rounded-xl flex items-center justify-center gap-2 active:scale-[0.98] transition"
           >
             <Plus className="w-5 h-5" />
             Scan Product
@@ -507,7 +509,7 @@ export default function EcomRunnerTab() {
                 loadPackers();
                 setStep('select_packer');
               }}
-              className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-3.5 rounded-xl flex items-center justify-center gap-2 active:scale-[0.98] transition"
+              className="w-full min-h-[48px] bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-3.5 rounded-xl flex items-center justify-center gap-2 active:scale-[0.98] transition"
             >
               <CheckCircle2 className="w-5 h-5" />
               Finish Building
@@ -564,6 +566,7 @@ export default function EcomRunnerTab() {
               <button
                 type="button"
                 onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                aria-label="Decrease quantity"
                 className="w-12 h-12 rounded-xl bg-[#131926] border border-[#1e293b] text-white hover:bg-[#1e2740] flex items-center justify-center active:scale-95 transition"
               >
                 <Minus className="w-5 h-5" />
@@ -574,6 +577,7 @@ export default function EcomRunnerTab() {
               <button
                 type="button"
                 onClick={() => setQuantity(quantity + 1)}
+                aria-label="Increase quantity"
                 className="w-12 h-12 rounded-xl bg-[#131926] border border-[#1e293b] text-white hover:bg-[#1e2740] flex items-center justify-center active:scale-95 transition"
               >
                 <Plus className="w-5 h-5" />
@@ -585,7 +589,7 @@ export default function EcomRunnerTab() {
             type="button"
             onClick={addProduct}
             disabled={savingItem}
-            className="w-full bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-semibold py-3.5 rounded-xl flex items-center justify-center gap-2 active:scale-[0.98] transition disabled:opacity-50"
+            className="w-full min-h-[48px] bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-semibold py-3.5 rounded-xl flex items-center justify-center gap-2 active:scale-[0.98] transition disabled:opacity-50"
           >
             {savingItem ? (
               <Loader2 className="w-5 h-5 animate-spin" />
@@ -603,12 +607,11 @@ export default function EcomRunnerTab() {
     return (
       <StepCard title="Assign Packer" onBack={() => setStep('building')}>
         <div className="space-y-4">
-          <div className="text-center py-2">
-            <div className="w-14 h-14 rounded-2xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center mx-auto mb-3">
-              <Users className="w-7 h-7 text-cyan-400" />
+          <div className="flex items-center justify-center gap-2.5 py-1">
+            <div className="w-10 h-10 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center shrink-0">
+              <Users className="w-5 h-5 text-cyan-400" />
             </div>
-            <h3 className="text-lg font-bold text-white">Assign to Packer</h3>
-            <p className="text-sm text-slate-400 mt-1">Select the packer for this order</p>
+            <p className="text-sm font-medium text-slate-300">Choose a packer</p>
           </div>
 
           {packerLoading ? (
@@ -617,16 +620,16 @@ export default function EcomRunnerTab() {
             </div>
           ) : packers.length === 0 ? (
             <p className="text-center text-xs text-slate-400 py-4">
-              No packers added yet. Add one below or skip assignment.
+              No packers yet. Add one below or skip.
             </p>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
               {packers.map((p) => (
                 <button
                   key={p.id}
                   type="button"
                   onClick={() => selectPacker(p)}
-                  className="bg-[#0e131d] rounded-xl py-3.5 px-3 font-semibold text-sm text-white border border-[#1e293b] hover:border-cyan-400 hover:bg-cyan-500/10 active:scale-[0.98] transition"
+                  className="min-h-[48px] bg-[#0e131d] rounded-xl py-3 px-3 font-semibold text-sm text-white border border-[#1e293b] hover:border-cyan-400 hover:bg-cyan-500/10 active:scale-[0.98] transition break-words"
                 >
                   {p.name}
                 </button>
@@ -634,8 +637,8 @@ export default function EcomRunnerTab() {
             </div>
           )}
 
-          <div className="bg-[#0e131d] border border-[#1e293b] rounded-xl p-4 space-y-2">
-            <p className="text-xs font-semibold text-slate-400 uppercase">Add new packer</p>
+          <div className="bg-[#0e131d] border border-[#1e293b] rounded-xl p-4 space-y-2.5">
+            <p className="text-xs font-semibold text-slate-400 uppercase">Add packer</p>
             <div className="flex gap-2">
               <input
                 type="text"
@@ -648,13 +651,13 @@ export default function EcomRunnerTab() {
                   }
                 }}
                 placeholder="e.g. P1"
-                className="flex-1 px-3 py-2.5 rounded-xl bg-[#0a0e17] border border-[#1e293b] text-slate-100 placeholder:text-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
+                className="flex-1 min-w-0 min-h-[44px] px-3 py-2.5 rounded-xl bg-[#0a0e17] border border-[#1e293b] text-slate-100 placeholder:text-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
               />
               <button
                 type="button"
                 onClick={addPacker}
                 disabled={addingPacker || !newPackerName.trim()}
-                className="px-4 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-semibold text-sm flex items-center gap-1 disabled:opacity-50 transition"
+                className="min-h-[44px] px-4 shrink-0 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-semibold text-sm flex items-center gap-1.5 disabled:opacity-50 transition"
               >
                 <UserPlus className="w-4 h-4" />
                 {addingPacker ? '...' : 'Add'}
@@ -665,9 +668,9 @@ export default function EcomRunnerTab() {
           <button
             type="button"
             onClick={() => setSkipDialogOpen(true)}
-            className="w-full text-slate-400 hover:text-slate-200 font-medium py-2.5 text-sm transition"
+            className="w-full min-h-[44px] text-slate-400 hover:text-slate-200 font-medium py-2.5 text-sm transition"
           >
-            Skip — no assignment
+            Skip assignment
           </button>
         </div>
 
@@ -684,23 +687,22 @@ export default function EcomRunnerTab() {
   if (step === 'done') {
     return (
       <StepCard title="Order Built" onBack={resetFlow}>
-        <div className="flex flex-col items-center justify-center py-10 text-center">
-          <div className="w-20 h-20 rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center mb-4">
-            <CheckCircle2 className="w-10 h-10 text-emerald-400" />
+        <div className="flex flex-col items-center justify-center py-8 sm:py-10 text-center">
+          <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center mb-4">
+            <CheckCircle2 className="w-9 h-9 sm:w-10 sm:h-10 text-emerald-400" />
           </div>
           <h3 className="text-xl font-bold text-white">Order Complete</h3>
-          <p className="text-sm text-slate-300 mt-1">
-            Order <span className="font-semibold font-mono text-cyan-300">{order?.order_code}</span>{' '}
-            with {items.length} item{items.length !== 1 ? 's' : ''} is ready for packing.
+          <p className="text-sm text-slate-300 mt-1 break-all">
+            <span className="font-semibold font-mono text-cyan-300">{order?.order_code}</span> ·{' '}
+            {items.length} item{items.length !== 1 ? 's' : ''}
           </p>
           <p className="text-sm text-slate-400 mt-1">
-            Assigned to{' '}
-            <span className="font-semibold text-white">{order?.packer_name || 'Unassigned'}</span>
+            Packer: <span className="font-semibold text-white">{order?.packer_name || 'Unassigned'}</span>
           </p>
           <button
             type="button"
             onClick={resetFlow}
-            className="mt-6 w-full max-w-xs bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-semibold py-3.5 rounded-xl active:scale-[0.98] transition"
+            className="mt-6 w-full max-w-xs min-h-[48px] bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-semibold py-3.5 rounded-xl active:scale-[0.98] transition"
           >
             Build New Order
           </button>

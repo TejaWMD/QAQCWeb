@@ -27,11 +27,11 @@ const RiskList = ({ title, rows, emptyText }) => (
     {rows.length === 0 ? (
       <p className="text-xs text-[#64748B] mt-1">{emptyText}</p>
     ) : (
-      <ul className="mt-1 space-y-1">
+      <ul className="mt-1.5 space-y-1.5">
         {rows.map((r) => (
-          <li key={`${r.code}-${r.needed}`} className="flex items-start justify-between gap-2 text-xs">
-            <span className="text-[#64748B] truncate">{r.name}</span>
-            <span className={`whitespace-nowrap ${r.short ? "text-rose-600" : "text-[#64748B]"}`}>
+          <li key={`${r.code}-${r.needed}`} className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-0.5 sm:gap-2 text-xs">
+            <span className="text-[#64748B] break-words sm:truncate">{r.name}</span>
+            <span className={`whitespace-nowrap ${r.short ? "text-rose-600 font-medium" : "text-[#64748B]"}`}>
               need {fmtQty(r.needed)} / have {r.available == null ? "none" : fmtQty(r.available)} {r.unit}
             </span>
           </li>
@@ -172,7 +172,7 @@ export default function OrderDetailDialog({ order, products = [], orders = [], s
 
   return (
     <Dialog open onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] max-w-2xl max-h-[90dvh] overflow-y-auto">
+      <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] max-w-2xl max-h-[90dvh] overflow-y-auto p-4 sm:p-6">
         <DialogHeader>
           <div className="flex flex-wrap items-center gap-2">
             <DialogTitle className="text-[#0F294A]">{order.order_number}</DialogTitle>
@@ -226,17 +226,17 @@ export default function OrderDetailDialog({ order, products = [], orders = [], s
               </div>
             </div>
             <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
-              <Button variant="outline" size="sm" onClick={() => setEditing(false)} className={subtleButton} disabled={busy}>
+              <Button variant="outline" size="sm" onClick={() => setEditing(false)} className={`${subtleButton} w-full sm:w-auto`} disabled={busy}>
                 Cancel
               </Button>
-              <Button size="sm" onClick={saveEdit} disabled={busy} className={primaryButton}>
+              <Button size="sm" onClick={saveEdit} disabled={busy} className={`${primaryButton} w-full sm:w-auto`}>
                 {busy ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <Save className="w-3.5 h-3.5 mr-1" />}
                 Save Changes
               </Button>
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-3 gap-y-3.5 text-sm">
             <div><p className={labelClass}>Cartons</p><p className="text-[#0F294A]">{fmtQty(order.quantity_cartons)}</p></div>
             <div><p className={labelClass}>Batches</p><p className="text-[#0F294A]">{order.batches || 1}</p></div>
             <div><p className={labelClass}>Machine (Tank)</p><p className="text-[#0F294A] text-xs leading-5">{order.machine || "—"}</p></div>
@@ -276,7 +276,7 @@ export default function OrderDetailDialog({ order, products = [], orders = [], s
           <RiskList
             title="Packaging at risk"
             rows={risks.packaging}
-            emptyText="No packaging per carton set on the product in Product Master."
+            emptyText="No packaging configured in Product Master."
           />
         </div>
 
@@ -307,41 +307,41 @@ export default function OrderDetailDialog({ order, products = [], orders = [], s
         <DialogFooter className="sm:flex-wrap gap-2.5 pt-2">
           {confirmDelete ? (
             <>
-              <span className="text-xs text-[#ff8a8a] sm:mr-auto self-center">Move this order to Recently Deleted?</span>
-              <Button variant="outline" onClick={() => setConfirmDelete(false)} className={subtleButton} disabled={busy}>Keep</Button>
-              <Button onClick={remove} disabled={busy} className="bg-rose-600 hover:bg-[#d93b3b] text-white font-semibold">
+              <span className="text-xs text-rose-600 sm:mr-auto self-center">Move order to Recently Deleted?</span>
+              <Button variant="outline" onClick={() => setConfirmDelete(false)} className={`${subtleButton} w-full sm:w-auto`} disabled={busy}>Keep</Button>
+              <Button onClick={remove} disabled={busy} className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] bg-rose-600 hover:bg-[#d93b3b] text-white font-semibold rounded-full">
                 {busy ? <Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> : <Trash2 className="w-4 h-4 mr-1.5" />} Delete
               </Button>
             </>
           ) : (
             <>
               {canDeleteOrders(user) && order.status !== "Completed" && (
-                <Button variant="ghost" onClick={() => setConfirmDelete(true)} className="text-[#ff8a8a] hover:bg-rose-600/10 sm:mr-auto">
+                <Button variant="ghost" onClick={() => setConfirmDelete(true)} className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] text-rose-600 hover:bg-rose-600/10 sm:mr-auto">
                   <Trash2 className="w-4 h-4 mr-1.5" /> Delete
                 </Button>
               )}
               {canPlanOrders(user) && !editing && !["Completed", "Cancelled"].includes(order.status) && (
-                <Button variant="outline" onClick={startEdit} disabled={busy} className={subtleButton}>
+                <Button variant="outline" onClick={startEdit} disabled={busy} className={`${subtleButton} w-full sm:w-auto`}>
                   <Pencil className="w-4 h-4 mr-1.5" /> Edit
                 </Button>
               )}
               {canPlanOrders(user) && ["Planned", "In Progress"].includes(order.status) && (
-                <Button variant="outline" onClick={cancel} disabled={busy} className={subtleButton}>
+                <Button variant="outline" onClick={cancel} disabled={busy} className={`${subtleButton} w-full sm:w-auto`}>
                   <Ban className="w-4 h-4 mr-1.5" /> Cancel order
                 </Button>
               )}
               {canRunOrders(user) && order.status === "Planned" && (
-                <Button onClick={start} disabled={busy} className={primaryButton}>
+                <Button onClick={start} disabled={busy} className={`${primaryButton} w-full sm:w-auto`}>
                   <Play className="w-4 h-4 mr-1.5" /> Start
                 </Button>
               )}
               {canRunOrders(user) && order.status === "In Progress" && (
-                <Button onClick={finish} disabled={busy} className={primaryButton}>
+                <Button onClick={finish} disabled={busy} className={`${primaryButton} w-full sm:w-auto`}>
                   <CheckCircle2 className="w-4 h-4 mr-1.5" /> Finish
                 </Button>
               )}
               {order.status === "Completed" && <span className="text-xs text-emerald-700 sm:mr-auto self-center">Completed {order.actual_end ? fmtTime(order.actual_end) : ""}</span>}
-              <Button variant="outline" onClick={onClose} className={subtleButton}>Close</Button>
+              <Button variant="outline" onClick={onClose} className={`${subtleButton} w-full sm:w-auto`}>Close</Button>
             </>
           )}
         </DialogFooter>

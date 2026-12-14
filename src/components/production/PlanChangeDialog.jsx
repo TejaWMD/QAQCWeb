@@ -97,9 +97,9 @@ export default function PlanChangeDialog({ open, onClose, order, target, orders 
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && !saving && onClose()}>
-      <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] max-w-md">
+      <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] max-w-md max-h-[90dvh] overflow-y-auto p-4 sm:p-6">
         <DialogHeader>
-          <DialogTitle className="text-[#0F294A]">Change the plan</DialogTitle>
+          <DialogTitle className="text-[#0F294A]">Reschedule Order</DialogTitle>
           <p className="text-xs text-[#64748B]">{order?.order_number} · {order?.product_name}</p>
         </DialogHeader>
 
@@ -122,20 +122,20 @@ export default function PlanChangeDialog({ open, onClose, order, target, orders 
               <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
               <div className="text-xs text-amber-700 space-y-1">
                 {maintenance && <p>{machine?.name} is under maintenance.</p>}
-                {conflicts.length > 0 && <p>Overlaps {conflicts.map((o) => o.order_number).join(", ")} on this Machine (Tank).</p>}
+                {conflicts.length > 0 && <p>Overlaps {conflicts.map((o) => o.order_number).join(", ")} on this tank.</p>}
               </div>
             </div>
           )}
 
-          <div className="space-y-1">
-            <label className={labelClass}>Reason for the change</label>
-            <Textarea value={reason} onChange={(e) => setReason(e.target.value)} className="bg-[#F6F8FC] border-[#E2E8F0] text-[#0F294A] min-h-[70px]" placeholder="e.g. Changeover running late, moved to SA03" />
+          <div className="space-y-1.5">
+            <label className={labelClass}>Reason</label>
+            <Textarea value={reason} onChange={(e) => setReason(e.target.value)} className="bg-[#F6F8FC] border-[#E2E8F0] text-[#0F294A] min-h-[80px] text-sm" placeholder="e.g. Changeover running late, moved to SA03" />
           </div>
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} className={subtleButton} disabled={saving}>Cancel</Button>
-          <Button onClick={save} disabled={saving} className={primaryButton}>
+          <Button variant="outline" onClick={onClose} className={`${subtleButton} w-full sm:w-auto`} disabled={saving}>Cancel</Button>
+          <Button onClick={save} disabled={saving} className={`${primaryButton} w-full sm:w-auto`}>
             {saving && <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />}
             {saving ? "Saving..." : "Move order"}
           </Button>

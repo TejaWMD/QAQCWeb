@@ -97,7 +97,7 @@ export default function ProductDatasheetDialog({
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && !saving && onClose()}>
-      <DialogContent className={cn(dialogClass, "max-w-4xl")}>
+      <DialogContent className={cn(dialogClass, "sm:max-w-4xl max-h-[90dvh]")}>
         <DialogHeader>
           <DialogTitle className="text-[#0F294A]">
             {product
@@ -107,8 +107,8 @@ export default function ProductDatasheetDialog({
               : "Add Product"}
           </DialogTitle>
           {barcodeOnly && (
-            <p className="text-xs text-[#1D4ED8] bg-[#EBF3FF] border border-[#BFDBFE] rounded-md px-3 py-1.5 mt-1">
-              Barcode-only access: you can only edit <strong>SKU Barcode</strong> and <strong>Carton Barcode</strong>.
+            <p className="text-xs text-[#1D4ED8] bg-[#EBF3FF] border border-[#BFDBFE] rounded-lg px-3 py-2 mt-1">
+              Barcode-only access: edit <strong>SKU</strong> &amp; <strong>Carton Barcode</strong> only.
             </p>
           )}
         </DialogHeader>
@@ -130,7 +130,7 @@ export default function ProductDatasheetDialog({
             </div>
 
             <Field label="Notes">
-              <Input value={form.notes} onChange={(e) => set("notes", e.target.value)} className={inputClass} placeholder="Optional internal note" />
+              <Input value={form.notes} onChange={(e) => set("notes", e.target.value)} className={`${inputClass} min-h-[44px] sm:min-h-[40px] w-full`} placeholder="Optional internal note" />
             </Field>
           </>
         )}
@@ -138,8 +138,8 @@ export default function ProductDatasheetDialog({
         {error && <p className="text-sm text-rose-600">{error}</p>}
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} className={subtleButton} disabled={saving}>Cancel</Button>
-          <Button onClick={save} className={primaryButton} disabled={saving}>{saving ? "Saving..." : product ? "Save changes" : "Add product"}</Button>
+          <Button type="button" variant="outline" onClick={onClose} className={`${subtleButton} min-h-[44px] sm:min-h-[40px] w-full sm:w-auto`} disabled={saving}>Cancel</Button>
+          <Button type="button" onClick={save} className={`${primaryButton} min-h-[44px] sm:min-h-[40px] w-full sm:w-auto`} disabled={saving}>{saving ? "Saving..." : product ? "Save" : "Add Product"}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -416,35 +416,31 @@ export default function TaskMatrix({ embedded = false } = {}) {
   const isCompiledActive = viewMode === "compiled" && canCompileAll;
 
   return (
-    <div className={embedded ? "space-y-4" : "min-h-screen bg-[#0b1120] text-slate-100 p-4 md:p-6 space-y-4"}>
+    <div className={embedded ? "space-y-4 sm:space-y-5" : "min-h-screen bg-[#0b1120] text-slate-100 p-4 sm:p-6 space-y-4 sm:space-y-5"}>
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold text-white">Task</h2>
-          <p className="text-xs text-slate-400 mt-0.5">
-            {isCompiledActive
-              ? "Compiled view — all QA/QC team & operational tasks together"
-              : `${myDisplayName} — categorize your tasks by status`}
-          </p>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-xl font-bold text-white">Tasks</h2>
+          <span className="text-xs text-slate-400 sm:hidden">{todayHeader}</span>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
           {canCompileAll && (
-            <div className="flex items-center rounded-lg bg-[#111827] border border-[#1e293b] p-0.5 text-xs">
+            <div className="grid grid-cols-2 sm:inline-flex items-center rounded-lg bg-[#111827] border border-[#1e293b] p-0.5 text-xs w-full sm:w-auto">
               <button
                 type="button"
                 onClick={() => setViewMode("compiled")}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md transition-colors ${
+                className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-[34px] px-3 py-1 rounded-md transition-colors ${
                   viewMode === "compiled"
                     ? "bg-cyan-500/20 text-cyan-300 font-medium"
                     : "text-slate-400 hover:text-slate-200"
                 }`}
               >
-                <Layers className="w-3.5 h-3.5" /> Compiled View
+                <Layers className="w-3.5 h-3.5" /> Compiled
               </button>
               <button
                 type="button"
                 onClick={() => setViewMode("mine")}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md transition-colors ${
+                className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-[34px] px-3 py-1 rounded-md transition-colors ${
                   viewMode === "mine"
                     ? "bg-cyan-500/20 text-cyan-300 font-medium"
                     : "text-slate-400 hover:text-slate-200"
@@ -454,11 +450,11 @@ export default function TaskMatrix({ embedded = false } = {}) {
               </button>
             </div>
           )}
-          <span className="text-xs text-slate-400">{todayHeader}</span>
+          <span className="hidden sm:inline text-xs text-slate-400">{todayHeader}</span>
         </div>
       </div>
 
-      {/* 5 Category Summary Cards (NO percentages) */}
+      {/* 5 Category Summary Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         {TASK_CATEGORIES.map((cat) => {
           const meta = CATEGORY_META[cat];
@@ -469,17 +465,14 @@ export default function TaskMatrix({ embedded = false } = {}) {
               key={cat}
               type="button"
               onClick={() => setCategoryFilter(active ? "all" : cat)}
-              className={`text-left rounded-xl border p-4 transition-all ${
+              className={`text-left rounded-xl border p-3.5 sm:p-4 transition-all ${
                 active
                   ? `${meta.activeRing} shadow-sm`
                   : "border-[#1e293b] bg-[#111827] hover:border-slate-700"
               }`}
             >
-              <p className="text-xs text-slate-300 font-medium">{cat}</p>
-              <p className={`text-2xl font-semibold mt-1 ${meta.countText}`}>{count}</p>
-              <p className="text-[11px] text-slate-400 mt-0.5">
-                {count === 1 ? "task" : "tasks"}
-              </p>
+              <p className="text-xs text-slate-300 font-medium truncate">{cat}</p>
+              <p className={`text-2xl font-semibold mt-1 tabular-nums ${meta.countText}`}>{count}</p>
             </button>
           );
         })}
@@ -487,25 +480,23 @@ export default function TaskMatrix({ embedded = false } = {}) {
 
       {/* Task List Panel */}
       <div className="rounded-xl bg-[#111827] border border-[#1e293b] overflow-hidden">
-        <div className="px-4 py-3.5 border-b border-[#1e293b] flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-sm font-semibold text-white">
-              {isCompiledActive
-                ? memberFilter === "all"
-                  ? `All Compiled Tasks (${scopedTasks.length})`
-                  : `${memberFilter} (${scopedTasks.length})`
-                : `${myDisplayName} · tasks (${scopedTasks.length})`}
-            </h3>
-          </div>
+        <div className="px-4 py-3.5 border-b border-[#1e293b] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <h3 className="text-sm font-semibold text-white">
+            {isCompiledActive
+              ? memberFilter === "all"
+                ? `All Tasks (${scopedTasks.length})`
+                : `${memberFilter} (${scopedTasks.length})`
+              : `${myDisplayName} (${scopedTasks.length})`}
+          </h3>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
             {isCompiledActive && (
               <Select value={memberFilter} onValueChange={setMemberFilter}>
-                <SelectTrigger className="h-8 w-[190px] bg-[#0b1120] border-[#293548] text-slate-200 text-xs">
-                  <SelectValue placeholder="All members (compiled)" />
+                <SelectTrigger className="min-h-[44px] sm:min-h-[36px] w-full sm:w-[190px] bg-[#0b1120] border-[#293548] text-slate-200 text-xs">
+                  <SelectValue placeholder="All members" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Members (Compiled)</SelectItem>
+                  <SelectItem value="all">All Members</SelectItem>
                   {ownerOptions.map((name) => (
                     <SelectItem key={name} value={name}>{name}</SelectItem>
                   ))}
@@ -513,11 +504,11 @@ export default function TaskMatrix({ embedded = false } = {}) {
               </Select>
             )}
             <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-              <SelectTrigger className="h-8 w-[165px] bg-[#0b1120] border-[#293548] text-slate-200 text-xs">
+              <SelectTrigger className="min-h-[44px] sm:min-h-[36px] w-full sm:w-[165px] bg-[#0b1120] border-[#293548] text-slate-200 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Categories</SelectItem>
+                <SelectItem value="all">All Statuses</SelectItem>
                 {TASK_CATEGORIES.map((cat) => (
                   <SelectItem key={cat} value={cat}>{cat}</SelectItem>
                 ))}
@@ -526,26 +517,26 @@ export default function TaskMatrix({ embedded = false } = {}) {
             <Button
               size="sm"
               onClick={openAddModal}
-              className="h-8 px-3 text-xs rounded-lg bg-cyan-500/20 border border-cyan-400/60 text-cyan-300 hover:bg-cyan-500/30"
+              className="min-h-[44px] sm:min-h-[36px] w-full sm:w-auto px-3.5 text-xs rounded-lg bg-cyan-500/20 border border-cyan-400/60 text-cyan-300 hover:bg-cyan-500/30"
             >
-              <Plus className="w-3.5 h-3.5 mr-1" /> Add to-do
+              <Plus className="w-3.5 h-3.5 mr-1.5" /> Add To-Do
             </Button>
           </div>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-xs">
+          <table className="w-full text-xs min-w-[680px]">
             <thead className="bg-[#0b1120]/60 text-slate-400 border-b border-[#1e293b]">
               <tr>
                 <th className="w-10 px-4 py-2.5" />
-                <th className="text-left px-4 py-2.5 font-medium">Task</th>
+                <th className="text-left px-4 py-2.5 font-medium min-w-[200px]">Task</th>
                 {isCompiledActive && (
-                  <th className="text-left px-4 py-2.5 font-medium">Member / Owner</th>
+                  <th className="text-left px-4 py-2.5 font-medium whitespace-nowrap">Owner</th>
                 )}
-                <th className="text-left px-4 py-2.5 font-medium">Source</th>
-                <th className="text-left px-4 py-2.5 font-medium">Due</th>
-                <th className="text-left px-4 py-2.5 font-medium">Category / Status</th>
-                <th className="text-right px-4 py-2.5 font-medium">Actions</th>
+                <th className="text-left px-4 py-2.5 font-medium whitespace-nowrap">Source</th>
+                <th className="text-left px-4 py-2.5 font-medium whitespace-nowrap">Due</th>
+                <th className="text-left px-4 py-2.5 font-medium whitespace-nowrap">Status</th>
+                <th className="text-right px-4 py-2.5 font-medium whitespace-nowrap">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#1e293b]">
@@ -559,7 +550,7 @@ export default function TaskMatrix({ embedded = false } = {}) {
               {!loading && visibleTasks.length === 0 && (
                 <tr>
                   <td colSpan={isCompiledActive ? 7 : 6} className="px-4 py-8 text-center text-slate-500">
-                    No tasks found. Click &ldquo;Add to-do&rdquo; to create one.
+                    No tasks found.
                   </td>
                 </tr>
               )}
@@ -579,7 +570,7 @@ export default function TaskMatrix({ embedded = false } = {}) {
                           className="border-slate-600 data-[state=checked]:bg-emerald-500 data-[state=checked]:border-emerald-500"
                         />
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3 min-w-[200px]">
                         <button type="button" onClick={() => setSelectedTask(t)} className="text-left">
                           <p className={`text-xs font-medium ${done ? "text-slate-400 line-through" : "text-slate-100"}`}>
                             {t.title}
@@ -592,15 +583,15 @@ export default function TaskMatrix({ embedded = false } = {}) {
                           {t.owner || t.created_by || "Unassigned"}
                         </td>
                       )}
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3 whitespace-nowrap">
                         <span className={`px-2 py-0.5 rounded text-[11px] font-medium ${SOURCE_PILL[sourceLabel]}`}>
                           {sourceLabel}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-slate-300 whitespace-nowrap">{dueLabel}</td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3 whitespace-nowrap">
                         <Select value={category} onValueChange={(v) => updateCategory(t, v)}>
-                          <SelectTrigger className={`h-7 w-[155px] text-[11px] font-medium px-2.5 ${meta.pill}`}>
+                          <SelectTrigger className={`min-h-[36px] sm:min-h-[30px] w-[155px] text-[11px] font-medium px-2.5 ${meta.pill}`}>
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -614,18 +605,18 @@ export default function TaskMatrix({ embedded = false } = {}) {
                         <button
                           type="button"
                           onClick={() => openEditModal(t)}
-                          className="p-1 rounded text-slate-400 hover:text-cyan-300 hover:bg-[#1e293b] mr-1"
+                          className="h-9 w-9 sm:h-8 sm:w-8 inline-flex items-center justify-center rounded text-slate-400 hover:text-cyan-300 hover:bg-[#1e293b] mr-1"
                           title="Edit task"
                         >
-                          <Pencil className="w-3.5 h-3.5 inline" />
+                          <Pencil className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDeleteTask(t)}
-                          className="p-1 rounded text-slate-400 hover:text-rose-400 hover:bg-[#1e293b]"
+                          className="h-9 w-9 sm:h-8 sm:w-8 inline-flex items-center justify-center rounded text-slate-400 hover:text-rose-400 hover:bg-[#1e293b]"
                           title="Delete task"
                         >
-                          <Trash2 className="w-3.5 h-3.5 inline" />
+                          <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                         </button>
                       </td>
                     </tr>
@@ -640,7 +631,7 @@ export default function TaskMatrix({ embedded = false } = {}) {
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
         <DialogContent className="bg-[#111827] border-[#1e293b] text-slate-100 sm:max-w-md max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="text-white">{editingId ? "Edit to-do" : "Add to-do"}</DialogTitle>
+            <DialogTitle className="text-white">{editingId ? "Edit To-Do" : "Add To-Do"}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3.5">
             <div className="space-y-1.5">
@@ -649,24 +640,24 @@ export default function TaskMatrix({ embedded = false } = {}) {
                 value={form.title}
                 onChange={(e) => setForm({ ...form, title: e.target.value })}
                 placeholder="e.g. CCP checks, morning"
-                className="bg-[#0b1120] border-[#293548] text-white"
+                className="min-h-[44px] sm:min-h-[40px] bg-[#0b1120] border-[#293548] text-white"
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs text-slate-400">Subtitle / Details</label>
+              <label className="text-xs text-slate-400">Details</label>
               <Input
                 value={form.notes}
                 onChange={(e) => setForm({ ...form, notes: e.target.value })}
                 placeholder="e.g. Every day or Batch DSJ-291026"
-                className="bg-[#0b1120] border-[#293548] text-white"
+                className="min-h-[44px] sm:min-h-[40px] bg-[#0b1120] border-[#293548] text-white"
               />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <label className="text-xs text-slate-400">Member / Owner</label>
+                <label className="text-xs text-slate-400">Owner</label>
                 {canCompileAll ? (
                   <Select value={form.owner} onValueChange={(v) => setForm({ ...form, owner: v })}>
-                    <SelectTrigger className="bg-[#0b1120] border-[#293548] text-white">
+                    <SelectTrigger className="min-h-[44px] sm:min-h-[40px] bg-[#0b1120] border-[#293548] text-white">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -679,14 +670,14 @@ export default function TaskMatrix({ embedded = false } = {}) {
                   <Input
                     value={myDisplayName}
                     readOnly
-                    className="bg-[#0b1120] border-[#293548] text-slate-300 cursor-default"
+                    className="min-h-[44px] sm:min-h-[40px] bg-[#0b1120] border-[#293548] text-slate-300 cursor-default"
                   />
                 )}
               </div>
               <div className="space-y-1.5">
                 <label className="text-xs text-slate-400">Source</label>
                 <Select value={form.module} onValueChange={(v) => setForm({ ...form, module: v })}>
-                  <SelectTrigger className="bg-[#0b1120] border-[#293548] text-white">
+                  <SelectTrigger className="min-h-[44px] sm:min-h-[40px] bg-[#0b1120] border-[#293548] text-white">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -704,22 +695,22 @@ export default function TaskMatrix({ embedded = false } = {}) {
                   type="date"
                   value={form.due_date || ""}
                   onChange={(e) => setForm({ ...form, due_date: e.target.value })}
-                  className="bg-[#0b1120] border-[#293548] text-white"
+                  className="min-h-[44px] sm:min-h-[40px] bg-[#0b1120] border-[#293548] text-white"
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-xs text-slate-400">Due (Time / Label)</label>
+                <label className="text-xs text-slate-400">Due Label</label>
                 <Input
                   value={form.production_line}
                   onChange={(e) => setForm({ ...form, production_line: e.target.value })}
-                  placeholder="e.g. 8:00, 11:00, Today"
-                  className="bg-[#0b1120] border-[#293548] text-white"
+                  placeholder="e.g. 8:00, Today"
+                  className="min-h-[44px] sm:min-h-[40px] bg-[#0b1120] border-[#293548] text-white"
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-xs text-slate-400">Category / Status</label>
+                <label className="text-xs text-slate-400">Status</label>
                 <Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v })}>
-                  <SelectTrigger className="bg-[#0b1120] border-[#293548] text-white">
+                  <SelectTrigger className="min-h-[44px] sm:min-h-[40px] bg-[#0b1120] border-[#293548] text-white">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -732,16 +723,16 @@ export default function TaskMatrix({ embedded = false } = {}) {
             </div>
           </div>
           <DialogFooter className="pt-2">
-            <Button type="button" variant="outline" onClick={() => setModalOpen(false)} className="border-[#293548] bg-transparent text-slate-300 hover:bg-[#1e293b] hover:text-white">
+            <Button type="button" variant="outline" onClick={() => setModalOpen(false)} className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] border-[#293548] bg-transparent text-slate-300 hover:bg-[#1e293b] hover:text-white">
               Cancel
             </Button>
             <Button
               type="button"
               onClick={handleSaveTask}
               disabled={savingTask}
-              className="bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 hover:bg-cyan-500/30 font-semibold"
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 hover:bg-cyan-500/30 font-semibold"
             >
-              {savingTask ? "Saving..." : editingId ? "Save changes" : "Add to-do"}
+              {savingTask ? "Saving..." : editingId ? "Save Changes" : "Add To-Do"}
             </Button>
           </DialogFooter>
         </DialogContent>

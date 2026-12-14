@@ -20,22 +20,22 @@ export default function ReprintDialog({ open, record, busy, onClose, onConfirm }
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-[#0F294A]">Reprint labels</DialogTitle>
-          <p className="text-xs text-[#64748B]">
+          <DialogTitle className="text-[#0F294A]">Reprint Labels</DialogTitle>
+          <p className="text-xs text-[#64748B] break-words">
             {record.product_name} · {record.batch_number} · exp {fmtDay(record.expiry_date)}
           </p>
         </DialogHeader>
 
-        <div className="space-y-1">
-          <label className={labelClass}>Number of copies</label>
-          <Input type="number" min="1" max="200" value={copies} onChange={(e) => setCopies(e.target.value)} className={inputClass} />
-          <p className="text-[11px] text-[#64748B]">Every reprint is logged with your name and the time.</p>
+        <div className="space-y-1.5">
+          <label className={labelClass}>Copies</label>
+          <Input type="number" min="1" max="200" value={copies} onChange={(e) => setCopies(e.target.value)} className={`${inputClass} h-10`} />
+          <p className="text-[11px] text-[#64748B]">Reprints are recorded in the audit log.</p>
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} className={subtleButton} disabled={busy}>Cancel</Button>
-          <Button onClick={() => onConfirm(Math.max(1, Math.round(Number(copies) || 1)))} disabled={busy} className={primaryButton}>
-            <Printer className="w-4 h-4 mr-1.5" /> Print labels
+          <Button variant="outline" onClick={onClose} className={`${subtleButton} w-full sm:w-auto min-h-[42px]`} disabled={busy}>Cancel</Button>
+          <Button onClick={() => onConfirm(Math.max(1, Math.round(Number(copies) || 1)))} disabled={busy} className={`${primaryButton} w-full sm:w-auto min-h-[42px]`}>
+            <Printer className="w-4 h-4 mr-1.5" /> Print
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -404,9 +404,9 @@ export default function CreateBatch() {
     const d = savedPrintView.data;
     const activeLayout = savedPrintView.layout;
     return (
-      <div className="min-h-screen bg-[#F6F8FC] p-4 md:p-6 space-y-6">
-        <div className="max-w-3xl mx-auto flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
+      <div className="min-h-screen bg-[#F6F8FC] p-4 sm:p-6 space-y-5">
+        <div className="max-w-3xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2 w-full sm:w-auto">
             <Button
               variant="outline"
               size="sm"
@@ -414,26 +414,28 @@ export default function CreateBatch() {
                 setSavedPrintView(null);
                 onTabChange("records");
               }}
-              className="bg-white border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9] text-xs"
+              className="flex-1 sm:flex-none min-h-[40px] bg-white border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9] text-xs"
             >
               <ArrowLeft className="w-3.5 h-3.5 mr-1" /> Batch Records
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => setSavedPrintView(null)} className="text-xs text-[#64748B]">
+            <Button variant="ghost" size="sm" onClick={() => setSavedPrintView(null)} className="flex-1 sm:flex-none min-h-[40px] text-xs text-[#64748B]">
               New Label
             </Button>
           </div>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" onClick={generatePdf} className="bg-white border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]">
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <Button variant="outline" onClick={generatePdf} className="flex-1 sm:flex-none min-h-[42px] bg-white border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]">
               <Download className="w-4 h-4 mr-1.5" /> PDF
             </Button>
-            <Button onClick={handlePrintNow} className="bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold">
+            <Button onClick={handlePrintNow} className="flex-1 sm:flex-none min-h-[42px] bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold">
               <Printer className="w-4 h-4 mr-1.5" /> Print
             </Button>
           </div>
         </div>
 
-        <div className="max-w-3xl mx-auto flex justify-center">
-          <LockedLabelCard id="saved-label-card" data={d} qrEcc={activeLayout.qr_ecc} />
+        <div className="max-w-3xl mx-auto overflow-x-auto pb-2">
+          <div className="w-fit mx-auto">
+            <LockedLabelCard id="saved-label-card" data={d} qrEcc={activeLayout.qr_ecc} />
+          </div>
         </div>
 
         <p className="text-center text-xs text-[#64748B]">
@@ -446,35 +448,35 @@ export default function CreateBatch() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F6F8FC] p-4 md:p-6 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-[#0F294A] text-xl font-bold tracking-tight">Label Generator</h2>
+    <div className="min-h-screen bg-[#F6F8FC] p-4 sm:p-6 space-y-4 sm:space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <h2 className="text-[#0F294A] text-lg sm:text-xl font-bold tracking-tight">Label Generator</h2>
         {activeTab === "generate" && canEditLabelSettings(user) && (
-          <Button variant="outline" size="sm" onClick={() => setSettingsOpen(true)} className={subtleButton}>
+          <Button variant="outline" size="sm" onClick={() => setSettingsOpen(true)} className={`${subtleButton} w-full sm:w-auto min-h-[40px]`}>
             <Settings className="w-4 h-4 mr-1.5" /> Settings
           </Button>
         )}
       </div>
 
       <Tabs value={activeTab} onValueChange={onTabChange} className="w-full space-y-4">
-        <TabsList className="bg-[#F1F5F9] border border-[#E2E8F0] h-auto p-1 inline-flex gap-1">
+        <TabsList className="bg-[#F1F5F9] border border-[#E2E8F0] h-auto p-1 grid grid-cols-2 sm:inline-flex gap-1 w-full sm:w-auto">
           <TabsTrigger
             value="generate"
-            className="rounded-full px-4 py-1.5 text-sm text-[#64748B] hover:text-[#0F294A] data-[state=active]:bg-[#0F294A] data-[state=active]:text-white data-[state=active]:font-semibold"
+            className="min-h-[40px] rounded-full px-4 py-1.5 text-xs sm:text-sm text-[#64748B] hover:text-[#0F294A] data-[state=active]:bg-[#0F294A] data-[state=active]:text-white data-[state=active]:font-semibold"
           >
             <Tag className="w-3.5 h-3.5 mr-1.5" /> Generate Label
           </TabsTrigger>
           <TabsTrigger
             value="records"
-            className="rounded-full px-4 py-1.5 text-sm text-[#64748B] hover:text-[#0F294A] data-[state=active]:bg-[#0F294A] data-[state=active]:text-white data-[state=active]:font-semibold"
+            className="min-h-[40px] rounded-full px-4 py-1.5 text-xs sm:text-sm text-[#64748B] hover:text-[#0F294A] data-[state=active]:bg-[#0F294A] data-[state=active]:text-white data-[state=active]:font-semibold"
           >
             <History className="w-3.5 h-3.5 mr-1.5" /> Batch Records
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="generate" className="mt-0 focus-visible:outline-none">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
-            <div className={`${panelClass} p-5 space-y-4`}>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 items-start">
+            <div className={`${panelClass} p-4 sm:p-5 space-y-4`}>
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-[#0F294A]">
                   Product <span className="text-rose-500">*</span>
@@ -482,14 +484,14 @@ export default function CreateBatch() {
                 <ProductPicker products={products} value={productId} onChange={selectProduct} />
                 {product && labelBlock(product) && (
                   <p className="text-[11px] text-rose-600 flex items-center gap-1">
-                    <AlertTriangle className="w-3 h-3" /> {labelBlock(product)}
+                    <AlertTriangle className="w-3 h-3 shrink-0" /> {labelBlock(product)}
                   </p>
                 )}
               </div>
 
               {product && (
-                <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3 grid grid-cols-2 gap-2 text-xs">
-                  <div className="flex items-center gap-1.5 text-[#64748B]">
+                <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3 grid grid-cols-2 gap-2.5 text-xs">
+                  <div className="flex items-center gap-1.5 text-[#64748B] min-w-0">
                     <Barcode className="w-3.5 h-3.5 shrink-0" />
                     {cartonBarcode ? (
                       <span className="font-mono font-semibold text-[#0F294A] truncate" title="Carton Barcode">
@@ -497,26 +499,26 @@ export default function CreateBatch() {
                       </span>
                     ) : (
                       <span className="font-semibold text-rose-600 truncate">
-                        Carton barcode missing
+                        Barcode missing
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-1.5 text-[#64748B]">
+                  <div className="flex items-center gap-1.5 text-[#64748B] min-w-0">
                     <Box className="w-3.5 h-3.5 shrink-0" />
                     <span className="font-semibold text-[#0F294A]">
                       {shelfMonths > 0 ? `${shelfMonths}m` : `${effectiveShelfDays}d`}
                     </span>
                   </div>
-                  <div className="text-[#64748B]">
+                  <div className="text-[#64748B] truncate">
                     Code: <span className="font-mono font-semibold text-[#0F294A]">{product.product_code || "—"}</span>
                   </div>
-                  <div className="text-[#64748B]">
+                  <div className="text-[#64748B] truncate">
                     Prefix: <span className="font-mono font-semibold text-[#0F294A]">{isPapadam ? "Manual" : batchPrefix || "—"}</span>
                   </div>
                   {!cartonBarcode && (
                     <div className="col-span-2 text-[11px] text-rose-600 flex items-center gap-1 pt-0.5">
                       <AlertTriangle className="w-3 h-3 shrink-0" />
-                      Set Carton Barcode in Product Master before generating labels.
+                      Set Carton Barcode in Product Master first.
                     </div>
                   )}
                 </div>
@@ -533,11 +535,11 @@ export default function CreateBatch() {
                   }}
                   readOnly={!isPapadam}
                   placeholder={isPapadam ? "Enter batch number" : "Auto-generated"}
-                  className={`${inputClass} ${isPapadam ? "bg-white" : "bg-[#F8FAFC] cursor-default"} font-mono font-semibold text-[#0F294A]`}
+                  className={`${inputClass} h-10 ${isPapadam ? "bg-white" : "bg-[#F8FAFC] cursor-default"} font-mono font-semibold text-[#0F294A]`}
                 />
                 {duplicate && (
                   <p className="text-[11px] text-rose-600 flex items-center gap-1">
-                    <AlertTriangle className="w-3 h-3" /> Duplicate batch number.
+                    <AlertTriangle className="w-3 h-3 shrink-0" /> Duplicate batch number.
                   </p>
                 )}
               </div>
@@ -551,7 +553,7 @@ export default function CreateBatch() {
                     value={alphabetSuffix}
                     onChange={(e) => setAlphabetSuffix(e.target.value.replace(/[^A-Za-z]/g, "").toUpperCase().slice(0, 3))}
                     placeholder="e.g. A"
-                    className={inputClass}
+                    className={`${inputClass} h-10`}
                   />
                 </div>
               )}
@@ -565,7 +567,7 @@ export default function CreateBatch() {
                     type="date"
                     value={productionDate}
                     onChange={(e) => setProductionDate(e.target.value)}
-                    className={inputClass}
+                    className={`${inputClass} h-10`}
                   />
                 </div>
 
@@ -576,7 +578,7 @@ export default function CreateBatch() {
                     value={expiryDate ? fmtDay(expiryDate) : ""}
                     readOnly
                     placeholder="dd/mm/yyyy"
-                    className={`${inputClass} bg-[#F8FAFC]`}
+                    className={`${inputClass} h-10 bg-[#F8FAFC]`}
                   />
                   {admin && (
                     <button
@@ -585,19 +587,19 @@ export default function CreateBatch() {
                         setOverrideOpen((v) => !v);
                         setOverrideDate(overrideOpen ? "" : computedExpiry || productionDate);
                       }}
-                      className="text-[11px] text-[#1D4ED8] hover:underline"
+                      className="text-xs text-[#1D4ED8] hover:underline py-1"
                     >
                       {overrideOpen ? "Cancel override" : "Override expiry"}
                     </button>
                   )}
                   {overrideOpen && (
-                    <div className="space-y-1 pt-1">
-                      <Input type="date" value={overrideDate} onChange={(e) => setOverrideDate(e.target.value)} className={inputClass} />
+                    <div className="space-y-2 pt-1">
+                      <Input type="date" value={overrideDate} onChange={(e) => setOverrideDate(e.target.value)} className={`${inputClass} h-10`} />
                       <Input
                         value={overrideReason}
                         onChange={(e) => setOverrideReason(e.target.value)}
                         placeholder="Reason"
-                        className={inputClass}
+                        className={`${inputClass} h-10`}
                       />
                     </div>
                   )}
@@ -606,7 +608,7 @@ export default function CreateBatch() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#0F294A]">Production Order (Optional)</label>
+                  <label className="text-xs font-semibold text-[#0F294A]">Production Order</label>
                   <SearchableSelect
                     value={orderId}
                     onValueChange={selectOrder}
@@ -615,7 +617,7 @@ export default function CreateBatch() {
                       label: `${o.order_number} · ${o.product_code || o.product_name}`,
                       sublabel: [o.machine, o.status, o.quantity_cartons ? `${o.quantity_cartons} ctns` : ""].filter(Boolean).join(" · "),
                     }))}
-                    placeholder="Link to order..."
+                    placeholder="Link to order (optional)..."
                     searchPlaceholder="Search order..."
                     clearable
                   />
@@ -626,7 +628,7 @@ export default function CreateBatch() {
                     value={machineName}
                     onChange={(e) => setMachineName(e.target.value)}
                     placeholder={product?.default_machine || "e.g. CK2"}
-                    className={inputClass}
+                    className={`${inputClass} h-10`}
                   />
                 </div>
               </div>
@@ -639,7 +641,7 @@ export default function CreateBatch() {
                   step="1"
                   value={quantity}
                   onChange={(e) => setQuantity(e.target.value)}
-                  className={inputClass}
+                  className={`${inputClass} h-10`}
                   placeholder="0"
                 />
               </div>
@@ -647,25 +649,25 @@ export default function CreateBatch() {
               <Button
                 onClick={saveAndPrint}
                 disabled={saving || !!duplicate}
-                className="w-full h-11 bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold"
+                className="w-full min-h-[44px] bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold"
               >
                 <Save className="w-4 h-4 mr-2" />
                 {saving ? "Saving..." : "Save & Print"}
               </Button>
             </div>
 
-            <div className={`${panelClass} p-5 space-y-5`}>
+            <div className={`${panelClass} p-4 sm:p-5 space-y-5`}>
               <div className="space-y-2.5">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-[#0F294A]">
                   <QrCode className="w-4 h-4 text-[#64748B]" />
                   <span>Preview</span>
                 </div>
 
-                <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-6 flex justify-center">
+                <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 sm:p-6 overflow-x-auto">
                   <div
                     data-logo-badge="true"
                     style={{ backgroundColor: "#ffffff", color: "#0f172a" }}
-                    className="rounded-lg border border-slate-200 p-4 shadow-sm w-[300px] space-y-2.5"
+                    className="rounded-lg border border-slate-200 p-4 shadow-sm w-full max-w-[300px] mx-auto space-y-2.5"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="space-y-0.5 text-[11px] min-w-0">
@@ -675,7 +677,7 @@ export default function CreateBatch() {
                         <p className="font-bold" style={{ color: "#0f172a" }}>
                           {product?.product_code || "ITEM-CODE"}
                         </p>
-                        <p className="font-semibold" style={{ color: "#1e293b" }}>
+                        <p className="font-semibold break-all" style={{ color: "#1e293b" }}>
                           {batchNumber || "BATCH-NO"}
                         </p>
                         <p className="text-[10px]" style={{ color: "#475569" }}>
@@ -697,7 +699,7 @@ export default function CreateBatch() {
                           crossOrigin="anonymous"
                           className="w-full h-9 object-contain"
                         />
-                        <p className="text-[10px] font-mono tracking-wider mt-0.5" style={{ color: "#334155" }}>
+                        <p className="text-[10px] font-mono tracking-wider mt-0.5 break-all" style={{ color: "#334155" }}>
                           {cartonBarcode}
                         </p>
                       </div>
@@ -718,7 +720,7 @@ export default function CreateBatch() {
                   <span>Layout</span>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-2.5">
                   {layoutList.map((item) => {
                     const active = item.id === layoutId;
                     return (
@@ -726,7 +728,7 @@ export default function CreateBatch() {
                         key={item.id}
                         type="button"
                         onClick={() => setLayoutId(item.id)}
-                        className={`rounded-lg border px-3 py-2 text-xs font-medium text-center transition-colors ${
+                        className={`min-h-[40px] rounded-lg border px-3 py-2 text-xs font-medium text-center transition-colors ${
                           active
                             ? "bg-[#2563EB] border-[#2563EB] text-white font-semibold shadow-sm"
                             : "bg-white border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]"
@@ -739,14 +741,14 @@ export default function CreateBatch() {
                 </div>
 
                 {layoutId === "custom" && (
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2">
                     <div>
                       <label className="text-[10px] text-[#64748B]">Width (mm)</label>
                       <Input
                         type="number"
                         value={custom.width_mm}
                         onChange={(e) => setCustom({ ...custom, width_mm: e.target.value })}
-                        className={inputClass}
+                        className={`${inputClass} h-10 sm:h-9`}
                       />
                     </div>
                     <div>
@@ -755,7 +757,7 @@ export default function CreateBatch() {
                         type="number"
                         value={custom.height_mm}
                         onChange={(e) => setCustom({ ...custom, height_mm: e.target.value })}
-                        className={inputClass}
+                        className={`${inputClass} h-10 sm:h-9`}
                       />
                     </div>
                     <div>
@@ -764,7 +766,7 @@ export default function CreateBatch() {
                         type="number"
                         value={custom.font_size}
                         onChange={(e) => setCustom({ ...custom, font_size: e.target.value })}
-                        className={inputClass}
+                        className={`${inputClass} h-10 sm:h-9`}
                       />
                     </div>
                     <div>
@@ -773,7 +775,7 @@ export default function CreateBatch() {
                         type="number"
                         value={custom.qr_mm}
                         onChange={(e) => setCustom({ ...custom, qr_mm: e.target.value })}
-                        className={inputClass}
+                        className={`${inputClass} h-10 sm:h-9`}
                       />
                     </div>
                   </div>

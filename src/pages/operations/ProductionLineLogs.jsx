@@ -56,13 +56,13 @@ export default function ProductionLineLogs() {
   return (
     <div className="min-h-screen bg-[#F6F8FC] w-full">
       <Tabs value={tab} onValueChange={onTabChange} className="w-full">
-        <div className="px-4 sm:px-6 pt-4 sm:pt-6 flex flex-wrap items-center justify-between gap-3">
-          <TabsList className="bg-[#efd5b6]/55 border border-[#efd5b6] h-auto p-1 flex justify-start gap-1 w-full sm:w-max max-w-full overflow-x-auto no-scrollbar">
+        <div className="px-4 sm:px-6 pt-4 sm:pt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <TabsList className="bg-[#efd5b6]/55 border border-[#efd5b6] h-auto p-1 flex justify-start gap-1 w-full sm:w-auto max-w-full min-w-0 overflow-x-auto no-scrollbar">
             {TABS.map((t) => (
               <TabsTrigger
                 key={t.value}
                 value={t.value}
-                className="flex-none rounded-full px-4 py-1.5 text-sm whitespace-nowrap text-[#64748B] hover:text-[#0F294A] data-[state=active]:bg-[#0F294A] data-[state=active]:text-white data-[state=active]:font-semibold data-[state=active]:shadow-sm"
+                className="flex-none rounded-full min-h-[40px] sm:min-h-[36px] px-3.5 sm:px-4 py-1.5 text-sm whitespace-nowrap text-[#64748B] hover:text-[#0F294A] data-[state=active]:bg-[#0F294A] data-[state=active]:text-white data-[state=active]:font-semibold data-[state=active]:shadow-sm"
               >
                 {t.label}
               </TabsTrigger>
@@ -72,11 +72,10 @@ export default function ProductionLineLogs() {
           {canImportCsv && (
             <Button
               variant="outline"
-              size="sm"
               onClick={() => setImportOpen(true)}
-              className="bg-white border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9] font-medium"
+              className="bg-white border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9] font-medium min-h-[44px] sm:min-h-[40px] w-full sm:w-auto shrink-0"
             >
-              <Upload className="w-4 h-4 mr-1.5" /> Import CSV Data
+              <Upload className="w-4 h-4" /> Import CSV
             </Button>
           )}
         </div>
@@ -90,19 +89,18 @@ export default function ProductionLineLogs() {
         ))}
       </Tabs>
 
-      {/* Import CSV Data Modal with Destination Selector */}
       {canImportCsv && (
       <Dialog open={importOpen} onOpenChange={setImportOpen}>
         <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] max-w-2xl max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="text-[#0F294A]">Import CSV Data</DialogTitle>
+            <DialogTitle className="text-[#0F294A]">Import CSV</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-[#0F294A]">Select Destination *</label>
+              <label className="text-xs font-semibold text-[#0F294A]">Destination *</label>
               <Select value={destination} onValueChange={setDestination}>
                 <SelectTrigger className="bg-white border-[#E2E8F0] text-[#0F294A]">
-                  <SelectValue placeholder="Choose operational destination..." />
+                  <SelectValue placeholder="Select destination..." />
                 </SelectTrigger>
                 <SelectContent>
                   {IMPORT_ENTITY_CONFIGS.map((c) => (
@@ -112,9 +110,6 @@ export default function ProductionLineLogs() {
                   ))}
                 </SelectContent>
               </Select>
-              <p className="text-[11px] text-[#64748B]">
-                Records will be routed and saved directly to <strong>{activeConfig?.label}</strong> in the operational database.
-              </p>
             </div>
 
             {activeConfig && <CsvImportPanel key={activeConfig.entity} config={activeConfig} />}

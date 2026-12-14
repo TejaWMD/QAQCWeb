@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table";
 import { Download, Eye, Pencil, Printer, Search, Trash2 } from "lucide-react";
 import LabelPrintSheet from "@/components/labels/LabelPrintSheet";
 import LockedLabelCard from "@/components/labels/LockedLabelCard";
@@ -298,14 +299,14 @@ export default function BatchRecords({ embedded = false, onChanged } = {}) {
   }, [printDraft, toast]);
 
   return (
-    <div className={embedded ? "space-y-4" : "min-h-screen bg-[#F6F8FC] p-4 md:p-6 space-y-4"}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className={embedded ? "space-y-4" : "min-h-screen bg-[#F6F8FC] p-4 sm:p-6 space-y-4 sm:space-y-5"}>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         {!embedded ? (
-          <h2 className="text-[#0F294A] text-xl font-bold">Batch Records</h2>
+          <h2 className="text-[#0F294A] text-lg sm:text-xl font-bold">Batch Records</h2>
         ) : (
-          <p className="text-xs text-[#64748B]">{rows.length} / {records.length} batches</p>
+          <p className="text-xs text-[#64748B] font-medium">{rows.length} / {records.length} batches</p>
         )}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 w-full sm:w-auto">
           <Button
             variant="outline"
             size="sm"
@@ -313,30 +314,30 @@ export default function BatchRecords({ embedded = false, onChanged } = {}) {
               setJob(null);
               setTimeout(() => window.print(), 50);
             }}
-            className={subtleButton}
+            className={`${subtleButton} flex-1 sm:flex-none min-h-[40px]`}
             disabled={rows.length === 0}
           >
             <Printer className="w-3.5 h-3.5 mr-1.5" /> Print
           </Button>
-          <Button variant="outline" size="sm" onClick={exportCsv} className={subtleButton} disabled={rows.length === 0}>
+          <Button variant="outline" size="sm" onClick={exportCsv} className={`${subtleButton} flex-1 sm:flex-none min-h-[40px]`} disabled={rows.length === 0}>
             <Download className="w-3.5 h-3.5 mr-1.5" /> Export
           </Button>
         </div>
       </div>
 
-      {/* Search & Status Filter Bar (Matches Picture 9) */}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 min-w-[240px]">
-          <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-3" />
+      {/* Search & Status Filter Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+        <div className="relative flex-1 min-w-0">
+          <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
           <Input
             value={term}
             onChange={(e) => setTerm(e.target.value)}
-            placeholder="Search by product or batch number..."
-            className={`${inputClass} pl-9 h-10 bg-white`}
+            placeholder="Search product or batch..."
+            className={`${inputClass} pl-9 h-10 bg-white w-full`}
           />
         </div>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-40 h-10 bg-white border-[#E2E8F0] text-[#0F294A]">
+          <SelectTrigger className="w-full sm:w-44 h-10 bg-white border-[#E2E8F0] text-[#0F294A]">
             <SelectValue placeholder="All Status" />
           </SelectTrigger>
           <SelectContent>
@@ -352,48 +353,48 @@ export default function BatchRecords({ embedded = false, onChanged } = {}) {
           <div className="w-8 h-8 border-4 border-[#E2E8F0] border-t-[#0F294A] rounded-full animate-spin" />
         </div>
       ) : (
-        <div className={`${panelClass} overflow-x-auto`}>
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-xs text-[#64748B] border-b border-[#E2E8F0] bg-[#F8FAFC]">
-                <th className="text-left font-semibold px-4 py-3">Product Name</th>
-                <th className="text-left font-semibold px-4 py-3">Batch Number</th>
-                <th className="text-left font-semibold px-4 py-3">Production Date</th>
-                <th className="text-left font-semibold px-4 py-3">Expiry Date</th>
-                <th className="text-center font-semibold px-4 py-3">Qty (Cartons)</th>
-                <th className="text-center font-semibold px-4 py-3">Status</th>
-                <th className="text-right font-semibold px-4 py-3">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#E2E8F0]">
+        <div className={`${panelClass} overflow-hidden`}>
+          <Table>
+            <TableHeader>
+              <TableRow className="text-xs text-[#64748B] border-b border-[#E2E8F0] bg-[#F8FAFC] hover:bg-transparent">
+                <TableHead className="font-semibold text-[#64748B] min-w-[180px]">Product</TableHead>
+                <TableHead className="font-semibold text-[#64748B]">Batch #</TableHead>
+                <TableHead className="font-semibold text-[#64748B]">Prod Date</TableHead>
+                <TableHead className="font-semibold text-[#64748B]">Expiry</TableHead>
+                <TableHead className="font-semibold text-[#64748B] text-center">Cartons</TableHead>
+                <TableHead className="font-semibold text-[#64748B] text-center">Status</TableHead>
+                <TableHead className="font-semibold text-[#64748B] text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody className="divide-y divide-[#E2E8F0]">
               {rows.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-[#64748B]">
-                    {records.length === 0 ? "No batches recorded yet." : "No batch matches this search."}
-                  </td>
-                </tr>
+                <TableRow className="border-[#E2E8F0]">
+                  <TableCell colSpan={7} className="py-8 text-center text-[#64748B]">
+                    {records.length === 0 ? "No batches recorded." : "No matching batches."}
+                  </TableCell>
+                </TableRow>
               ) : (
                 rows.map((r) => {
                   const st = statusOfBatch(r);
                   const isActive = st === "Active";
                   return (
-                    <tr key={r.id} className="hover:bg-[#F8FAFC]">
-                      <td className="px-4 py-3 font-semibold text-[#0F294A]">
+                    <TableRow key={r.id} className="border-[#E2E8F0] hover:bg-[#F8FAFC]">
+                      <TableCell className="font-semibold text-[#0F294A] max-w-[240px]">
                         {r.product_name}
-                      </td>
-                      <td className="px-4 py-3 font-mono text-[#334155] whitespace-nowrap">
+                      </TableCell>
+                      <TableCell className="font-mono text-[#334155] whitespace-nowrap">
                         {r.batch_number}
-                      </td>
-                      <td className="px-4 py-3 text-[#475569] whitespace-nowrap">
+                      </TableCell>
+                      <TableCell className="text-[#475569] whitespace-nowrap">
                         {fmtDay(r.production_date)}
-                      </td>
-                      <td className="px-4 py-3 text-[#475569] whitespace-nowrap">
+                      </TableCell>
+                      <TableCell className="text-[#475569] whitespace-nowrap">
                         {fmtDay(r.expiry_date)}
-                      </td>
-                      <td className="px-4 py-3 text-center text-[#0F294A] font-medium">
+                      </TableCell>
+                      <TableCell className="text-center text-[#0F294A] font-medium whitespace-nowrap">
                         {fmtQty(r.quantity_cartons)}
-                      </td>
-                      <td className="px-4 py-3 text-center">
+                      </TableCell>
+                      <TableCell className="text-center whitespace-nowrap">
                         <span
                           className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
                             isActive
@@ -403,55 +404,61 @@ export default function BatchRecords({ embedded = false, onChanged } = {}) {
                         >
                           {st}
                         </span>
-                      </td>
-                      <td className="px-4 py-3 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-2">
+                      </TableCell>
+                      <TableCell className="text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1 sm:gap-1.5">
                           <button
                             type="button"
                             onClick={() => setViewTarget(r)}
-                            className="p-1.5 rounded text-[#334155] hover:text-[#1D4ED8] hover:bg-[#EBF3FF]"
-                            title="View batch label"
+                            className="inline-flex items-center justify-center min-w-[38px] min-h-[38px] sm:min-w-[32px] sm:min-h-[32px] rounded-md text-[#334155] hover:text-[#1D4ED8] hover:bg-[#EBF3FF]"
+                            title="View label"
+                            aria-label="View label"
                           >
                             <Eye className="w-4 h-4" />
                           </button>
                           <button
                             type="button"
                             onClick={() => openEdit(r)}
-                            className="p-1.5 rounded text-[#334155] hover:text-[#1D4ED8] hover:bg-[#EBF3FF]"
+                            className="inline-flex items-center justify-center min-w-[38px] min-h-[38px] sm:min-w-[32px] sm:min-h-[32px] rounded-md text-[#334155] hover:text-[#1D4ED8] hover:bg-[#EBF3FF]"
                             title="Edit batch"
+                            aria-label="Edit batch"
                           >
                             <Pencil className="w-4 h-4" />
                           </button>
                           <button
                             type="button"
                             onClick={() => setReprintTarget(r)}
-                            className="p-1.5 rounded text-[#334155] hover:text-[#1D4ED8] hover:bg-[#EBF3FF]"
-                            title="Print batch label"
+                            className="inline-flex items-center justify-center min-w-[38px] min-h-[38px] sm:min-w-[32px] sm:min-h-[32px] rounded-md text-[#334155] hover:text-[#1D4ED8] hover:bg-[#EBF3FF]"
+                            title="Print label"
+                            aria-label="Print label"
                           >
                             <Printer className="w-4 h-4" />
                           </button>
                           <button
                             type="button"
                             onClick={() => handleDelete(r)}
-                            className="p-1.5 rounded text-rose-500 hover:text-rose-700 hover:bg-rose-50"
+                            className="inline-flex items-center justify-center min-w-[38px] min-h-[38px] sm:min-w-[32px] sm:min-h-[32px] rounded-md text-rose-500 hover:text-rose-700 hover:bg-rose-50"
                             title="Delete batch"
+                            aria-label="Delete batch"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   );
                 })
               )}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
 
-      <p className="text-xs text-[#64748B]">
-        {rows.length} of {records.length} batch record(s)
-      </p>
+      {!embedded && (
+        <p className="text-xs text-[#64748B]">
+          {rows.length} of {records.length} batches
+        </p>
+      )}
 
       {/* View Batch Label Modal */}
       <Dialog open={!!viewTarget} onOpenChange={(o) => !o && setViewTarget(null)}>
@@ -463,61 +470,63 @@ export default function BatchRecords({ embedded = false, onChanged } = {}) {
             const viewCartonBarcode = cartonBarcodeForRecord(viewTarget);
             return (
             <div className="space-y-4">
-              <div
-                data-logo-badge="true"
-                style={{ backgroundColor: "#ffffff", color: "#0f172a" }}
-                className="rounded-xl border border-slate-200 p-4 shadow-sm space-y-2"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="space-y-0.5 text-xs min-w-0">
-                    <p className="font-bold text-sm">{viewTarget.product_name}</p>
-                    <p className="font-medium text-slate-600">{viewTarget.product_code}</p>
-                    <p className="font-bold">{viewTarget.batch_number}</p>
-                    <p className="text-slate-600">Prod: {fmtDay(viewTarget.production_date)}</p>
-                    <p className="text-slate-600">Exp: {fmtDay(viewTarget.expiry_date)}</p>
-                    {viewTarget.quantity_cartons > 0 && (
-                      <p className="text-slate-600">{fmtQty(viewTarget.quantity_cartons)} cartons</p>
+              <div className="max-w-full overflow-x-auto">
+                <div
+                  data-logo-badge="true"
+                  style={{ backgroundColor: "#ffffff", color: "#0f172a" }}
+                  className="rounded-xl border border-slate-200 p-4 shadow-sm space-y-2"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="space-y-0.5 text-xs min-w-0">
+                      <p className="font-bold text-sm break-words">{viewTarget.product_name}</p>
+                      <p className="font-medium text-slate-600">{viewTarget.product_code}</p>
+                      <p className="font-bold break-all">{viewTarget.batch_number}</p>
+                      <p className="text-slate-600">Prod: {fmtDay(viewTarget.production_date)}</p>
+                      <p className="text-slate-600">Exp: {fmtDay(viewTarget.expiry_date)}</p>
+                      {viewTarget.quantity_cartons > 0 && (
+                        <p className="text-slate-600">{fmtQty(viewTarget.quantity_cartons)} cartons</p>
+                      )}
+                    </div>
+                    <img
+                      src={qrImageUrl(
+                        batchQrPayload({
+                          productCode: viewTarget.product_code,
+                          productName: viewTarget.product_name,
+                          cartonDescription: viewTarget.carton_description || viewTarget.product_name,
+                          batchNumber: viewTarget.batch_number,
+                          expiryDate: viewTarget.expiry_date,
+                          cartonBarcode: viewCartonBarcode,
+                        }),
+                        viewTarget.qr_ecc || "M"
+                      )}
+                      alt="QR"
+                      className="w-20 h-20 shrink-0"
+                    />
+                  </div>
+                  <div className="pt-1 text-center">
+                    {viewCartonBarcode ? (
+                      <>
+                        <img
+                          src={barcodeImageUrl(viewCartonBarcode)}
+                          alt={`Carton Barcode ${viewCartonBarcode}`}
+                          className="w-full h-10 object-contain"
+                        />
+                        <p className="text-[11px] font-mono break-all">{viewCartonBarcode}</p>
+                      </>
+                    ) : (
+                      <p className="text-[11px] text-rose-600 font-medium">
+                        Carton barcode not set in Product Master
+                      </p>
                     )}
                   </div>
-                  <img
-                    src={qrImageUrl(
-                      batchQrPayload({
-                        productCode: viewTarget.product_code,
-                        productName: viewTarget.product_name,
-                        cartonDescription: viewTarget.carton_description || viewTarget.product_name,
-                        batchNumber: viewTarget.batch_number,
-                        expiryDate: viewTarget.expiry_date,
-                        cartonBarcode: viewCartonBarcode,
-                      }),
-                      viewTarget.qr_ecc || "M"
-                    )}
-                    alt="QR"
-                    className="w-20 h-20 shrink-0"
-                  />
-                </div>
-                <div className="pt-1 text-center">
-                  {viewCartonBarcode ? (
-                    <>
-                      <img
-                        src={barcodeImageUrl(viewCartonBarcode)}
-                        alt={`Carton Barcode ${viewCartonBarcode}`}
-                        className="w-full h-10 object-contain"
-                      />
-                      <p className="text-[11px] font-mono">{viewCartonBarcode}</p>
-                    </>
-                  ) : (
-                    <p className="text-[11px] text-rose-600 font-medium">
-                      Carton barcode not set in Product Master
-                    </p>
-                  )}
                 </div>
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-3 text-xs pt-1">
+              <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 text-xs pt-1">
                 <Link
                   to={`/traceability?batch=${encodeURIComponent(viewTarget.batch_number)}`}
-                  className="text-[#2563EB] hover:underline font-medium"
+                  className="text-[#2563EB] hover:underline font-medium py-1.5 text-center sm:text-left"
                 >
-                  Open full traceability →
+                  Open traceability →
                 </Link>
                 <Button
                   size="sm"
@@ -526,7 +535,7 @@ export default function BatchRecords({ embedded = false, onChanged } = {}) {
                     setViewTarget(null);
                     setReprintTarget(target);
                   }}
-                  className="bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold"
+                  className="w-full sm:w-auto min-h-[42px] bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold"
                 >
                   <Printer className="w-3.5 h-3.5 mr-1.5" /> Print Labels
                 </Button>
@@ -551,7 +560,7 @@ export default function BatchRecords({ embedded = false, onChanged } = {}) {
                 min="0"
                 value={editForm.quantity_cartons}
                 onChange={(e) => setEditForm({ ...editForm, quantity_cartons: e.target.value })}
-                className={inputClass}
+                className={`${inputClass} h-10`}
               />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -561,7 +570,7 @@ export default function BatchRecords({ embedded = false, onChanged } = {}) {
                   type="date"
                   value={editForm.production_date}
                   onChange={(e) => setEditForm({ ...editForm, production_date: e.target.value })}
-                  className={inputClass}
+                  className={`${inputClass} h-10`}
                 />
               </div>
               <div className="space-y-1">
@@ -570,14 +579,14 @@ export default function BatchRecords({ embedded = false, onChanged } = {}) {
                   type="date"
                   value={editForm.expiry_date}
                   onChange={(e) => setEditForm({ ...editForm, expiry_date: e.target.value })}
-                  className={inputClass}
+                  className={`${inputClass} h-10`}
                 />
               </div>
             </div>
             <div className="space-y-1">
               <label className="text-xs font-medium text-[#64748B]">Status</label>
               <Select value={editForm.status} onValueChange={(v) => setEditForm({ ...editForm, status: v })}>
-                <SelectTrigger className="bg-white border-[#E2E8F0] text-[#0F294A]">
+                <SelectTrigger className="h-10 bg-white border-[#E2E8F0] text-[#0F294A]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -588,11 +597,11 @@ export default function BatchRecords({ embedded = false, onChanged } = {}) {
             </div>
           </div>
           <DialogFooter className="pt-2">
-            <Button type="button" variant="outline" onClick={() => setEditTarget(null)} className="border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]">
+            <Button type="button" variant="outline" onClick={() => setEditTarget(null)} className="w-full sm:w-auto min-h-[42px] border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]">
               Cancel
             </Button>
-            <Button type="button" onClick={handleSaveEdit} disabled={busy} className="bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold">
-              {busy ? "Saving..." : "Save changes"}
+            <Button type="button" onClick={handleSaveEdit} disabled={busy} className="w-full sm:w-auto min-h-[42px] bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold">
+              {busy ? "Saving..." : "Save"}
             </Button>
           </DialogFooter>
         </DialogContent>

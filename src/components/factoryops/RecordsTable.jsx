@@ -234,15 +234,15 @@ export default function RecordsTable({
 
   return (
     <div className="bg-white rounded-xl border border-[#E2E8F0]">
-      <div className="px-4 py-3 border-b border-[#efd5b6] flex flex-wrap items-center justify-between gap-2.5">
+      <div className="p-4 border-b border-[#efd5b6] flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-[#51426e] text-sm font-bold">{title}</h3>
+          <h3 className="text-[#51426e] text-base font-bold">{title}</h3>
           {subtitle && <p className="text-xs text-[#aa907a] mt-0.5">{subtitle}</p>}
         </div>
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 w-full sm:w-auto">
           {statuses && (
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="h-9 w-full sm:w-[150px] bg-white border-[#efd5b6] text-[#51426e] text-xs">
+              <SelectTrigger className="w-full sm:w-[155px] bg-white border-[#efd5b6] text-[#51426e] text-sm">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -254,8 +254,8 @@ export default function RecordsTable({
             </Select>
           )}
           {canAdd && (
-            <Button size="sm" onClick={() => setOpen(true)} className="bg-[#0F294A] hover:bg-[#193B68] text-white">
-              <Plus className="w-3.5 h-3.5 mr-1" /> {addLabel || "Add Record"}
+            <Button onClick={() => setOpen(true)} className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] bg-[#0F294A] hover:bg-[#193B68] text-white">
+              <Plus className="w-4 h-4 mr-1" /> {addLabel || "Add"}
             </Button>
           )}
         </div>
@@ -293,10 +293,10 @@ export default function RecordsTable({
                     {c.render ? c.render(record) : (record[c.key] ?? "—")}
                   </TableCell>
                 ))}
-                <TableCell>
+                <TableCell className="whitespace-nowrap">
                   {statuses && canEdit && canChangeRecord(user, record) ? (
                     <Select value={record.status || statuses[0]} onValueChange={(v) => changeStatus(record, v)}>
-                      <SelectTrigger className="h-8 w-[140px] bg-white border-[#E2E8F0] text-[#0F294A] text-xs">
+                      <SelectTrigger className="min-h-[38px] h-9 w-[145px] bg-white border-[#E2E8F0] text-[#0F294A] text-xs">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -313,24 +313,24 @@ export default function RecordsTable({
                   <TableCell className="text-right whitespace-nowrap">
                     {canEdit && canChangeRecord(user, record) && (
                       <Button
-                        size="sm"
+                        size="icon"
                         variant="ghost"
                         onClick={() => setEditingRecord(record)}
-                        className="text-[#475569] hover:text-[#1D4ED8] hover:bg-[#EBF3FF] h-8 w-8 p-0 mr-1"
+                        className="text-[#475569] hover:text-[#1D4ED8] hover:bg-[#EBF3FF] h-9 w-9 p-0 mr-1"
                         title="Edit record"
                       >
-                        <Pencil className="w-3.5 h-3.5" />
+                        <Pencil className="w-4 h-4" />
                       </Button>
                     )}
                     {canDelete && canChangeRecord(user, record) && (
                       <Button
-                        size="sm"
+                        size="icon"
                         variant="ghost"
                         onClick={() => remove(record)}
-                        className="text-rose-600 hover:text-rose-600 hover:bg-rose-600/10 h-8 w-8 p-0"
+                        className="text-rose-600 hover:text-rose-600 hover:bg-rose-600/10 h-9 w-9 p-0"
                         title="Delete record"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 className="w-4 h-4" />
                       </Button>
                     )}
                   </TableCell>

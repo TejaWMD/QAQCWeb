@@ -51,48 +51,47 @@ export default function IncompleteDataAlert({ records, onDelete, onSaved }) {
 
   return (
     <section className="bg-red-50 border-2 border-red-300 rounded-xl overflow-hidden">
-      <div className="px-5 py-3 bg-red-600 text-white flex items-center gap-2">
+      <div className="px-4 sm:px-5 py-3 bg-red-600 text-white flex items-center gap-2">
         <AlertTriangle className="w-5 h-5 shrink-0" />
         <h2 className="text-sm font-semibold">
-          INCOMPLETE DATA — {incomplete.length} RECORD{incomplete.length === 1 ? "" : "S"} NEED ATTENTION
+          Incomplete Shift Logs ({incomplete.length})
         </h2>
-        <span className="ml-auto text-xs font-semibold bg-white/20 px-2.5 py-1 rounded-full flex items-center gap-1">
-          <AlertTriangle className="w-3 h-3" /> Incomplete
-        </span>
       </div>
       <div className="p-4">
-        <div className="flex items-center gap-2 mb-3 flex-wrap">
-          <span className="text-xs font-medium text-red-800">Filter by date:</span>
-          <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="w-40 h-8" />
-          <span className="text-red-700 text-xs">to</span>
-          <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="w-40 h-8" />
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 mb-3">
+          <span className="text-xs font-medium text-red-800 shrink-0">Date range:</span>
+          <div className="flex items-center gap-2 flex-1 sm:flex-none">
+            <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="flex-1 sm:w-40 min-h-[40px] sm:min-h-[34px] bg-white" />
+            <span className="text-red-700 text-xs shrink-0">to</span>
+            <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="flex-1 sm:w-40 min-h-[40px] sm:min-h-[34px] bg-white" />
+          </div>
           {(dateFrom || dateTo) && (
-            <Button variant="ghost" size="sm" onClick={() => { setDateFrom(""); setDateTo(""); }} className="h-8 text-red-700 hover:bg-red-100">
+            <Button variant="ghost" size="sm" onClick={() => { setDateFrom(""); setDateTo(""); }} className="self-start sm:self-auto min-h-[40px] sm:min-h-[34px] text-red-700 hover:bg-red-100">
               Clear
             </Button>
           )}
         </div>
         {incomplete.length === 0 ? (
-          <p className="text-xs text-red-700">No incomplete records in the selected range.</p>
+          <p className="text-xs text-red-700">No incomplete logs in this date range.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs min-w-[560px]">
               <thead className="border-b border-red-200">
                 <tr className="text-left text-red-800">
-                  <th className="px-2 py-1 font-semibold">Date</th>
-                  <th className="px-2 py-1 font-semibold">Line</th>
-                  <th className="px-2 py-1 font-semibold">Product</th>
-                  <th className="px-2 py-1 font-semibold">Missing Fields</th>
-                  <th className="px-2 py-1 w-8"></th>
+                  <th className="px-2.5 py-2 font-semibold">Date</th>
+                  <th className="px-2.5 py-2 font-semibold">Line</th>
+                  <th className="px-2.5 py-2 font-semibold">Product</th>
+                  <th className="px-2.5 py-2 font-semibold">Missing</th>
+                  <th className="px-2.5 py-2 w-20"></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-red-100">
                 {incomplete.map(({ record, missing }) => (
                   <tr key={record.id} className="hover:bg-red-100/50">
-                    <td className="px-2 py-1 text-slate-700 whitespace-nowrap">{record.shift_date ? fmtDay(record.shift_date) : "—"}</td>
-                    <td className="px-2 py-1 text-slate-700 whitespace-nowrap">{record.production_line || "—"}</td>
-                    <td className="px-2 py-1 text-slate-700">{record.product_name || "—"}</td>
-                    <td className="px-2 py-1">
+                    <td className="px-2.5 py-2 text-slate-700 whitespace-nowrap">{record.shift_date ? fmtDay(record.shift_date) : "—"}</td>
+                    <td className="px-2.5 py-2 text-slate-700 whitespace-nowrap">{record.production_line || "—"}</td>
+                    <td className="px-2.5 py-2 text-slate-700">{record.product_name || "—"}</td>
+                    <td className="px-2.5 py-2">
                       <div className="flex flex-wrap gap-1">
                         {missing.map((m) => (
                           <span key={m} className="inline-flex items-center text-[10px] leading-none font-medium text-red-700 bg-red-100 border border-red-300 px-1.5 py-0.5 rounded">
@@ -101,23 +100,23 @@ export default function IncompleteDataAlert({ records, onDelete, onSaved }) {
                         ))}
                       </div>
                     </td>
-                    <td className="px-2 py-1">
-                      <div className="flex items-center gap-0.5">
+                    <td className="px-2.5 py-1.5 whitespace-nowrap">
+                      <div className="flex items-center justify-end gap-0.5">
                         <Button
                           variant="ghost"
                           size="icon"
                           onClick={() => setEditing(record)}
-                          className="text-sky-500 hover:text-sky-700 hover:bg-sky-100 h-7 w-7"
-                          title="Edit this record">
-                          <Pencil className="w-3.5 h-3.5" />
+                          className="text-sky-600 hover:text-sky-700 hover:bg-sky-100 h-9 w-9 sm:h-7 sm:w-7"
+                          title="Edit record">
+                          <Pencil className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                         </Button>
                         <Button
                           variant="ghost"
                           size="icon"
                           onClick={() => onDelete && onDelete(record)}
-                          className="text-red-500 hover:text-red-700 hover:bg-red-100 h-7 w-7"
-                          title="Delete this incomplete record">
-                          <Trash2 className="w-3.5 h-3.5" />
+                          className="text-red-500 hover:text-red-700 hover:bg-red-100 h-9 w-9 sm:h-7 sm:w-7"
+                          title="Delete record">
+                          <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                         </Button>
                       </div>
                     </td>

@@ -396,31 +396,23 @@ export default function UserManagement() {
 
   if (!isEffectiveAdmin(currentUser)) {
     return (
-      <div className="min-h-screen bg-[#F6F8FC] p-4 md:p-6 flex items-start justify-center">
-        <div className="max-w-xl w-full bg-white rounded-xl border border-[#E2E8F0] p-6">
+      <div className="min-h-screen bg-[#F6F8FC] p-4 sm:p-6 flex items-start justify-center">
+        <div className="max-w-xl w-full bg-white rounded-xl border border-[#E2E8F0] p-5 sm:p-6">
           <h2 className="text-base font-semibold text-[#0F294A]">Admin Access Required</h2>
-          <p className="text-sm text-[#64748B] mt-1">
-            Only administrators can view and manage user module access.
-          </p>
+          <p className="text-sm text-[#64748B] mt-1">Only administrators can manage users and module access.</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#F6F8FC] p-4 md:p-6 space-y-4">
+    <div className="min-h-screen bg-[#F6F8FC] p-4 sm:p-6 space-y-4 sm:space-y-5">
       {/* Page Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-[#0F294A] text-lg font-semibold">User Management</h2>
-          <p className="text-[#64748B] text-sm mt-1">
-            Manage user accounts, roles, and module permissions.
-          </p>
-        </div>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <h2 className="text-[#0F294A] text-lg sm:text-xl font-semibold">User Management</h2>
         <Button
-          size="sm"
           onClick={() => setAddOpen(true)}
-          className="bg-[#0F294A] hover:bg-[#193B68] text-white"
+          className="w-full sm:w-auto min-h-[40px] bg-[#0F294A] hover:bg-[#193B68] text-white"
         >
           <UserPlus className="w-4 h-4 mr-1.5" />
           Add User
@@ -428,92 +420,94 @@ export default function UserManagement() {
       </div>
 
       {/* Summary KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white rounded-xl border border-[#E2E8F0] p-4 flex items-center justify-between">
-          <div>
-            <p className="text-[11px] uppercase tracking-wider font-semibold text-[#64748B]">Total Users</p>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="bg-white rounded-xl border border-[#E2E8F0] p-3.5 sm:p-4 flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-[11px] uppercase tracking-wider font-semibold text-[#64748B] truncate">Total Users</p>
             <p className="text-2xl font-bold text-[#0F294A] mt-1">{stats.total}</p>
           </div>
-          <div className="w-10 h-10 rounded-lg bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center shrink-0">
-            <Users className="w-5 h-5" />
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center shrink-0">
+            <Users className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-[#E2E8F0] p-4 flex items-center justify-between">
-          <div>
-            <p className="text-[11px] uppercase tracking-wider font-semibold text-[#64748B]">Administrators</p>
+        <div className="bg-white rounded-xl border border-[#E2E8F0] p-3.5 sm:p-4 flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-[11px] uppercase tracking-wider font-semibold text-[#64748B] truncate">Admins</p>
             <p className="text-2xl font-bold text-[#0F294A] mt-1">{stats.admins}</p>
           </div>
-          <div className="w-10 h-10 rounded-lg bg-[#ECFDF5] text-[#059669] flex items-center justify-center shrink-0">
-            <Shield className="w-5 h-5" />
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-[#ECFDF5] text-[#059669] flex items-center justify-center shrink-0">
+            <Shield className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-[#E2E8F0] p-4 flex items-center justify-between">
-          <div>
-            <p className="text-[11px] uppercase tracking-wider font-semibold text-[#64748B]">Staff Accounts</p>
+        <div className="bg-white rounded-xl border border-[#E2E8F0] p-3.5 sm:p-4 flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-[11px] uppercase tracking-wider font-semibold text-[#64748B] truncate">Staff</p>
             <p className="text-2xl font-bold text-[#0F294A] mt-1">{stats.staff}</p>
           </div>
-          <div className="w-10 h-10 rounded-lg bg-[#F1F5F9] text-[#334155] flex items-center justify-center shrink-0">
-            <UserCheck className="w-5 h-5" />
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-[#F1F5F9] text-[#334155] flex items-center justify-center shrink-0">
+            <UserCheck className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-[#E2E8F0] p-4 flex items-center justify-between">
-          <div>
-            <p className="text-[11px] uppercase tracking-wider font-semibold text-[#64748B]">Departments</p>
+        <div className="bg-white rounded-xl border border-[#E2E8F0] p-3.5 sm:p-4 flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-[11px] uppercase tracking-wider font-semibold text-[#64748B] truncate">Departments</p>
             <p className="text-2xl font-bold text-[#0F294A] mt-1">{stats.depts}</p>
           </div>
-          <div className="w-10 h-10 rounded-lg bg-[#FFFBEB] text-[#D97706] flex items-center justify-center shrink-0">
-            <Building2 className="w-5 h-5" />
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-[#FFFBEB] text-[#D97706] flex items-center justify-center shrink-0">
+            <Building2 className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
         </div>
       </div>
 
       {/* Filter Bar */}
-      <div className="bg-white rounded-xl border border-[#E2E8F0] px-4 py-3 flex flex-col sm:flex-row sm:items-end gap-3">
+      <div className="bg-white rounded-xl border border-[#E2E8F0] p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-end gap-3">
         <div className="flex-1 min-w-0 space-y-1">
-          <span className="text-[11px] text-[#64748B]">Search</span>
+          <span className="text-[11px] font-medium text-[#64748B]">Search</span>
           <div className="relative">
             <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search name, email, department, or role..."
-              className="pl-9 bg-white border-[#E2E8F0] text-[#0F294A] h-9 w-full"
+              placeholder="Name, email, dept, or role..."
+              className="pl-9 bg-white border-[#E2E8F0] text-[#0F294A] h-10 sm:h-9 w-full"
             />
           </div>
         </div>
 
-        <div className="w-full sm:w-[160px] space-y-1">
-          <span className="text-[11px] text-[#64748B]">Role</span>
-          <Select value={roleFilter} onValueChange={setRoleFilter}>
-            <SelectTrigger className="bg-white border-[#E2E8F0] text-[#0F294A] h-9 w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className="bg-white border-[#E2E8F0] text-[#0F294A]">
-              <SelectItem value="all">All roles</SelectItem>
-              <SelectItem value="admin">Admin</SelectItem>
-              <SelectItem value="staff">Staff</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+        <div className="grid grid-cols-2 sm:contents gap-3">
+          <div className="w-full sm:w-[150px] space-y-1">
+            <span className="text-[11px] font-medium text-[#64748B]">Role</span>
+            <Select value={roleFilter} onValueChange={setRoleFilter}>
+              <SelectTrigger className="bg-white border-[#E2E8F0] text-[#0F294A] h-10 sm:h-9 w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="bg-white border-[#E2E8F0] text-[#0F294A]">
+                <SelectItem value="all">All roles</SelectItem>
+                <SelectItem value="admin">Admin</SelectItem>
+                <SelectItem value="staff">Staff</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
 
-        <div className="w-full sm:w-[180px] space-y-1">
-          <span className="text-[11px] text-[#64748B]">Department</span>
-          <Select value={deptFilter} onValueChange={setDeptFilter}>
-            <SelectTrigger className="bg-white border-[#E2E8F0] text-[#0F294A] h-9 w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className="bg-white border-[#E2E8F0] text-[#0F294A]">
-              <SelectItem value="all">All departments</SelectItem>
-              {departments.map((d) => (
-                <SelectItem key={d} value={d}>
-                  {d}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="w-full sm:w-[180px] space-y-1">
+            <span className="text-[11px] font-medium text-[#64748B]">Department</span>
+            <Select value={deptFilter} onValueChange={setDeptFilter}>
+              <SelectTrigger className="bg-white border-[#E2E8F0] text-[#0F294A] h-10 sm:h-9 w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="bg-white border-[#E2E8F0] text-[#0F294A]">
+                <SelectItem value="all">All departments</SelectItem>
+                {departments.map((d) => (
+                  <SelectItem key={d} value={d}>
+                    {d}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
       </div>
 
@@ -579,10 +573,10 @@ export default function UserManagement() {
                       variant="outline"
                       size="sm"
                       onClick={() => openUserDrawer(u)}
-                      className="w-full bg-white border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]"
+                      className="w-full min-h-[40px] bg-white border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]"
                     >
                       <SlidersHorizontal className="w-3.5 h-3.5 mr-1.5" />
-                      Manage Role &amp; Access
+                      Manage Access
                     </Button>
                   </div>
                 );
@@ -590,14 +584,14 @@ export default function UserManagement() {
             </div>
 
             {/* Desktop / Tablet Table */}
-            <div className="hidden md:block overflow-x-auto">
+            <div className="hidden md:block">
               <Table>
                 <TableHeader>
                   <TableRow className="border-[#E2E8F0] hover:bg-transparent bg-[#F8FAFC]">
                     <TableHead className="text-[#64748B]">User</TableHead>
                     <TableHead className="text-[#64748B]">Email</TableHead>
-                    <TableHead className="text-[#64748B]">Role Label &amp; Dept</TableHead>
-                    <TableHead className="text-[#64748B]">Access Level</TableHead>
+                    <TableHead className="text-[#64748B]">Role &amp; Dept</TableHead>
+                    <TableHead className="text-[#64748B]">Access</TableHead>
                     <TableHead className="text-[#64748B]">Modules</TableHead>
                     <TableHead className="text-[#64748B] text-right">Actions</TableHead>
                   </TableRow>
@@ -612,7 +606,7 @@ export default function UserManagement() {
                         className="border-[#E2E8F0] hover:bg-[#F8FAFC] cursor-pointer"
                         onClick={() => openUserDrawer(u)}
                       >
-                        <TableCell>
+                        <TableCell className="whitespace-nowrap">
                           <div className="flex items-center gap-3">
                             <div className="w-9 h-9 rounded-full bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] font-bold text-xs flex items-center justify-center shrink-0">
                               {u.avatar_initials || "U"}
@@ -623,11 +617,11 @@ export default function UserManagement() {
                             </div>
                           </div>
                         </TableCell>
-                        <TableCell className="text-sm text-[#334155]">{u.email}</TableCell>
-                        <TableCell className="text-sm text-[#64748B]">
+                        <TableCell className="text-sm text-[#334155] whitespace-nowrap">{u.email}</TableCell>
+                        <TableCell className="text-sm text-[#64748B] whitespace-nowrap">
                           {[u.role_label, u.dept].filter(Boolean).join(" · ") || "—"}
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="whitespace-nowrap">
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <Badge
                               className={`text-xs capitalize ${
@@ -645,10 +639,10 @@ export default function UserManagement() {
                             )}
                           </div>
                         </TableCell>
-                        <TableCell className="text-sm font-medium text-[#0F294A]">
+                        <TableCell className="text-sm font-medium text-[#0F294A] whitespace-nowrap">
                           {admin ? `All (${MODULES.length})` : `${modCount} modules`}
                         </TableCell>
-                        <TableCell className="text-right">
+                        <TableCell className="text-right whitespace-nowrap">
                           <Button
                             variant="outline"
                             size="sm"
@@ -659,7 +653,7 @@ export default function UserManagement() {
                             className="bg-white border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]"
                           >
                             <SlidersHorizontal className="w-3.5 h-3.5 mr-1.5" />
-                            Manage Access
+                            Manage
                           </Button>
                         </TableCell>
                       </TableRow>
@@ -698,61 +692,63 @@ export default function UserManagement() {
                   </div>
                 </div>
 
-                <div className="space-y-2 pt-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-[#64748B]">Account Role</span>
-                    <Select
-                      value={selectedUser.role === "super_admin" ? "admin" : selectedUser.role}
-                      onValueChange={(val) => handleRoleChange(selectedUser, val)}
-                      disabled={selectedUser.id === currentUser?.id}
-                    >
-                      <SelectTrigger className="w-40 h-8 text-xs bg-white border-[#E2E8F0] text-[#0F294A]">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent className="bg-white border-[#E2E8F0] text-[#0F294A]">
-                        <SelectItem value="staff">staff</SelectItem>
-                        <SelectItem value="admin">admin</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  {!isAdminUser(selectedUser) && (
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-[#64748B]">Factory Role</span>
+                <div className="space-y-2.5 pt-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div className="space-y-1">
+                      <span className="text-xs font-medium text-[#64748B]">Account Role</span>
                       <Select
-                        value={selectedUser.app_role || "custom"}
-                        onValueChange={(val) => handleAppRoleChange(selectedUser, val)}
+                        value={selectedUser.role === "super_admin" ? "admin" : selectedUser.role}
+                        onValueChange={(val) => handleRoleChange(selectedUser, val)}
+                        disabled={selectedUser.id === currentUser?.id}
                       >
-                        <SelectTrigger className="w-48 h-8 text-xs bg-white border-[#E2E8F0] text-[#0F294A]">
+                        <SelectTrigger className="w-full h-10 sm:h-9 text-xs bg-white border-[#E2E8F0] text-[#0F294A]">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent className="bg-white border-[#E2E8F0] text-[#0F294A]">
-                          <SelectItem value="custom">Custom / Unassigned</SelectItem>
-                          {APP_ROLES.map((r) => (
-                            <SelectItem key={r.key} value={r.key}>{r.label}</SelectItem>
-                          ))}
+                          <SelectItem value="staff">staff</SelectItem>
+                          <SelectItem value="admin">admin</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
-                  )}
+
+                    {!isAdminUser(selectedUser) && (
+                      <div className="space-y-1">
+                        <span className="text-xs font-medium text-[#64748B]">Factory Role</span>
+                        <Select
+                          value={selectedUser.app_role || "custom"}
+                          onValueChange={(val) => handleAppRoleChange(selectedUser, val)}
+                        >
+                          <SelectTrigger className="w-full h-10 sm:h-9 text-xs bg-white border-[#E2E8F0] text-[#0F294A]">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent className="bg-white border-[#E2E8F0] text-[#0F294A]">
+                            <SelectItem value="custom">Custom / Unassigned</SelectItem>
+                            {APP_ROLES.map((r) => (
+                              <SelectItem key={r.key} value={r.key}>{r.label}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    )}
+                  </div>
 
                   {selectedUser.id !== currentUser?.id && (
-                    <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                    <div className="flex items-center gap-2 pt-1">
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
                         onClick={() => handleToggleSuspend(selectedUser)}
-                        className="h-7 text-xs border-[#E2E8F0]"
+                        className="flex-1 sm:flex-none min-h-[38px] sm:min-h-[34px] text-xs border-[#E2E8F0]"
                       >
-                        {selectedUser.status === "suspended" ? "Reactivate User" : "Suspend User"}
+                        {selectedUser.status === "suspended" ? "Reactivate" : "Suspend"}
                       </Button>
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
                         onClick={() => handleDeleteUser(selectedUser)}
-                        className="h-7 text-xs border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                        className="flex-1 sm:flex-none min-h-[38px] sm:min-h-[34px] text-xs border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
                       >
                         Remove User
                       </Button>
@@ -761,7 +757,7 @@ export default function UserManagement() {
                 </div>
               </SheetHeader>
 
-              <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+              <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-4">
                 {feedback && (
                   <div
                     className={`p-3 rounded-lg border flex items-center gap-2.5 text-sm ${
@@ -785,8 +781,8 @@ export default function UserManagement() {
                     <div className="text-sm text-[#334155]">
                       <p className="font-semibold text-[#0F294A]">Administrator Account</p>
                       <p className="text-xs text-[#64748B] mt-1">
-                        Admins automatically have access to all modules including User Management. Change role to{" "}
-                        <strong className="text-[#0F294A]">staff</strong> above to restrict them to specific modules.
+                        Admins have access to all modules. Switch role to{" "}
+                        <strong className="text-[#0F294A]">staff</strong> to assign specific modules.
                       </p>
                     </div>
                   </div>
@@ -799,7 +795,7 @@ export default function UserManagement() {
                           value={moduleSearch}
                           onChange={(e) => setModuleSearch(e.target.value)}
                           placeholder="Filter modules..."
-                          className="pl-9 h-9 bg-white border-[#E2E8F0] text-[#0F294A]"
+                          className="pl-9 h-10 sm:h-9 bg-white border-[#E2E8F0] text-[#0F294A]"
                         />
                       </div>
                       <div className="flex items-center gap-2">
@@ -808,7 +804,7 @@ export default function UserManagement() {
                           variant="outline"
                           size="sm"
                           onClick={selectAllModules}
-                          className="flex-1 sm:flex-none bg-white border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]"
+                          className="flex-1 sm:flex-none min-h-[38px] bg-white border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]"
                         >
                           <CheckSquare className="w-3.5 h-3.5 mr-1.5" /> Select All
                         </Button>
@@ -817,9 +813,9 @@ export default function UserManagement() {
                           variant="outline"
                           size="sm"
                           onClick={clearAllModules}
-                          className="flex-1 sm:flex-none bg-white border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]"
+                          className="flex-1 sm:flex-none min-h-[38px] bg-white border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]"
                         >
-                          <Square className="w-3.5 h-3.5 mr-1.5" /> Clear All
+                          <Square className="w-3.5 h-3.5 mr-1.5" /> Clear
                         </Button>
                       </div>
                     </div>
@@ -862,17 +858,17 @@ export default function UserManagement() {
               </div>
 
               {!isAdminUser(selectedUser) && (
-                <div className="px-5 py-3 border-t border-[#E2E8F0] bg-[#F8FAFC] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shrink-0">
+                <div className="px-4 sm:px-5 py-3 border-t border-[#E2E8F0] bg-[#F8FAFC] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shrink-0">
                   <span className="text-xs text-[#64748B]">
-                    {draftPermissions.length} module(s) selected (+ Attention Dashboard)
+                    {draftPermissions.length} selected (+ Attention Dashboard)
                   </span>
                   <Button
                     onClick={handleSavePermissions}
                     disabled={saving}
-                    className="w-full sm:w-auto bg-[#0F294A] hover:bg-[#193B68] text-white font-semibold"
+                    className="w-full sm:w-auto min-h-[42px] bg-[#0F294A] hover:bg-[#193B68] text-white font-semibold"
                   >
                     <Save className="w-4 h-4 mr-1.5" />
-                    {saving ? "Saving..." : "Save Module Access"}
+                    {saving ? "Saving..." : "Save Access"}
                   </Button>
                 </div>
               )}
@@ -883,19 +879,19 @@ export default function UserManagement() {
 
       {/* Add User Dialog */}
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
-        <DialogContent className="w-[calc(100%-1.5rem)] max-w-md max-h-[90dvh] overflow-y-auto bg-white border-[#E2E8F0] text-[#0F294A]">
+        <DialogContent className="max-w-md bg-white border-[#E2E8F0] text-[#0F294A]">
           <DialogHeader>
-            <DialogTitle className="text-[#0F294A]">Add Registered User</DialogTitle>
+            <DialogTitle className="text-[#0F294A]">Add User</DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleCreateUser} className="space-y-3">
+          <form onSubmit={handleCreateUser} className="space-y-3.5">
             <div>
               <Label className="text-xs text-[#64748B]">Full Name *</Label>
               <Input
                 value={newUser.name}
                 onChange={(e) => setNewUser({ ...newUser, name: e.target.value })}
-                placeholder="Enter full name"
+                placeholder="Full name"
                 required
-                className="mt-1 bg-white border-[#E2E8F0] text-[#0F294A]"
+                className="mt-1 h-10 bg-white border-[#E2E8F0] text-[#0F294A]"
               />
             </div>
             <div>
@@ -904,9 +900,9 @@ export default function UserManagement() {
                 type="email"
                 value={newUser.email}
                 onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
-                placeholder="Enter email address"
+                placeholder="Email address"
                 required
-                className="mt-1 bg-white border-[#E2E8F0] text-[#0F294A]"
+                className="mt-1 h-10 bg-white border-[#E2E8F0] text-[#0F294A]"
               />
             </div>
             <div>
@@ -916,28 +912,28 @@ export default function UserManagement() {
                   type={showPassword ? "text" : "password"}
                   value={newUser.password}
                   onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
-                  placeholder="Enter password"
+                  placeholder="Password"
                   required
-                  className="bg-white border-[#E2E8F0] text-[#0F294A] pr-9"
+                  className="h-10 bg-white border-[#E2E8F0] text-[#0F294A] pr-10"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
                   aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#0F294A]"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1.5 text-[#64748B] hover:text-[#0F294A]"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <Label className="text-xs text-[#64748B]">Role</Label>
                 <Select
                   value={newUser.role}
                   onValueChange={(val) => setNewUser({ ...newUser, role: val })}
                 >
-                  <SelectTrigger className="mt-1 bg-white border-[#E2E8F0] text-[#0F294A]">
+                  <SelectTrigger className="mt-1 h-10 bg-white border-[#E2E8F0] text-[#0F294A]">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="bg-white border-[#E2E8F0] text-[#0F294A]">
@@ -947,21 +943,7 @@ export default function UserManagement() {
                 </Select>
               </div>
               <div>
-                <Label className="text-xs text-[#64748B]">Role Label</Label>
-                <div className="mt-1">
-                  <SearchableSelect
-                    value={newUser.role_label}
-                    onValueChange={(val) => setNewUser({ ...newUser, role_label: val })}
-                    options={[...new Set(["Administrator", ...APP_ROLES.map((r) => r.label), ...users.map((u) => u.role_label).filter(Boolean)])]}
-                    placeholder="Select role..."
-                    searchPlaceholder="Search role..."
-                    allowCustom
-                    className="bg-white border-[#E2E8F0] text-[#0F294A] hover:bg-[#F8FAFC]"
-                  />
-                </div>
-              </div>
-              <div>
-                <Label className="text-xs text-[#64748B]">Dept</Label>
+                <Label className="text-xs text-[#64748B]">Department</Label>
                 <div className="mt-1">
                   <SearchableSelect
                     value={newUser.dept}
@@ -975,19 +957,33 @@ export default function UserManagement() {
                 </div>
               </div>
             </div>
-            <DialogFooter className="pt-3 gap-2">
+            <div>
+              <Label className="text-xs text-[#64748B]">Role Label</Label>
+              <div className="mt-1">
+                <SearchableSelect
+                  value={newUser.role_label}
+                  onValueChange={(val) => setNewUser({ ...newUser, role_label: val })}
+                  options={[...new Set(["Administrator", ...APP_ROLES.map((r) => r.label), ...users.map((u) => u.role_label).filter(Boolean)])]}
+                  placeholder="Select role label..."
+                  searchPlaceholder="Search role..."
+                  allowCustom
+                  className="bg-white border-[#E2E8F0] text-[#0F294A] hover:bg-[#F8FAFC]"
+                />
+              </div>
+            </div>
+            <DialogFooter className="pt-2">
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => setAddOpen(false)}
-                className="bg-white border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]"
+                className="w-full sm:w-auto min-h-[42px] bg-white border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]"
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
                 disabled={creating}
-                className="bg-[#0F294A] hover:bg-[#193B68] text-white font-semibold"
+                className="w-full sm:w-auto min-h-[42px] bg-[#0F294A] hover:bg-[#193B68] text-white font-semibold"
               >
                 {creating ? "Creating..." : "Create User"}
               </Button>

@@ -8,7 +8,7 @@ import { Plus, X } from "lucide-react";
 import RackSettingsCard from "@/components/warehouse/RackSettingsCard";
 import { PACKAGING_SETTINGS_KEY, USE_THRESHOLD_DEFAULT, loadPackagingSettings } from "@/lib/packaging";
 
-const FIELD = "bg-white border-[#E2E8F0] text-[#0F294A]";
+const FIELD = "w-full min-h-[44px] sm:min-h-[40px] bg-white border-[#E2E8F0] text-[#0F294A]";
 
 // Categories, racks and the issue-approval threshold for Packaging Stock.
 export default function PackagingSettingsDialog({ open, initialTab = "categories", updatedBy, onClose, onSaved }) {
@@ -61,25 +61,25 @@ export default function PackagingSettingsDialog({ open, initialTab = "categories
     <Dialog open={open} onOpenChange={(o) => !o && onClose?.()}>
       <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle className="text-[#0F294A]">Packaging stock settings</DialogTitle>
+          <DialogTitle className="text-[#0F294A]">Stock Settings</DialogTitle>
           <DialogDescription className="text-[#64748B] text-sm">
-            Categories offered on the item form, the rack list, and the quantity above which an issue needs approval.
+            Categories, racks, and approval threshold.
           </DialogDescription>
         </DialogHeader>
 
         <Tabs defaultValue={initialTab}>
-          <TabsList className="bg-white border border-[#E2E8F0] w-full sm:w-auto grid grid-cols-3 sm:inline-flex">
-            <TabsTrigger value="categories">Categories</TabsTrigger>
-            <TabsTrigger value="racks">Racks</TabsTrigger>
-            <TabsTrigger value="thresholds">Thresholds</TabsTrigger>
+          <TabsList className="bg-white border border-[#E2E8F0] w-full sm:w-auto grid grid-cols-3 sm:inline-flex h-auto p-1 gap-1">
+            <TabsTrigger value="categories" className="min-h-[40px] text-xs sm:text-sm">Categories</TabsTrigger>
+            <TabsTrigger value="racks" className="min-h-[40px] text-xs sm:text-sm">Racks</TabsTrigger>
+            <TabsTrigger value="thresholds" className="min-h-[40px] text-xs sm:text-sm">Thresholds</TabsTrigger>
           </TabsList>
 
-          <TabsContent value="categories" className="mt-3 space-y-3">
-            <div className="flex flex-col sm:flex-row gap-2">
+          <TabsContent value="categories" className="mt-4 space-y-3">
+            <div className="flex flex-col sm:flex-row gap-2.5">
               <Input
                 value={newCategory}
                 onChange={(e) => setNewCategory(e.target.value)}
-                placeholder="New category name"
+                placeholder="New category"
                 className={FIELD}
                 onKeyDown={(e) => {
                   if (e.key !== "Enter") return;
@@ -98,32 +98,37 @@ export default function PackagingSettingsDialog({ open, initialTab = "categories
                   setCategories((prev) => [...prev, value]);
                   setNewCategory("");
                 }}
-                className="bg-[#0F294A] hover:bg-[#193B68] text-white"
+                className="min-h-[44px] sm:min-h-[40px] w-full sm:w-auto shrink-0 bg-[#0F294A] hover:bg-[#193B68] text-white"
               >
-                <Plus className="w-4 h-4" /> Add
+                <Plus className="w-4 h-4 mr-1" /> Add
               </Button>
             </div>
             <div className="flex flex-wrap gap-2">
               {categories.map((c) => (
-                <span key={c} className="flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-white px-2.5 py-1 text-xs text-[#64748B]">
+                <span key={c} className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white pl-3 pr-1.5 py-1 text-xs text-[#64748B]">
                   {c}
-                  <button type="button" onClick={() => setCategories((prev) => prev.filter((x) => x !== c))} className="text-[#64748B] hover:text-rose-600">
-                    <X className="w-3 h-3" />
+                  <button
+                    type="button"
+                    aria-label={`Remove ${c}`}
+                    onClick={() => setCategories((prev) => prev.filter((x) => x !== c))}
+                    className="p-1 rounded-full text-[#64748B] hover:text-rose-600 hover:bg-rose-50"
+                  >
+                    <X className="w-3.5 h-3.5" />
                   </button>
                 </span>
               ))}
             </div>
           </TabsContent>
 
-          <TabsContent value="racks" className="mt-3">
+          <TabsContent value="racks" className="mt-4">
             <RackSettingsCard />
           </TabsContent>
 
-          <TabsContent value="thresholds" className="mt-3 space-y-2">
-            <div className="space-y-1">
-              <label className="text-[10px] uppercase tracking-widest text-[#64748B] font-semibold">Use Approval Threshold</label>
+          <TabsContent value="thresholds" className="mt-4 space-y-2">
+            <div className="space-y-1.5">
+              <label className="text-[11px] uppercase tracking-wider text-[#64748B] font-semibold">Issue Approval Threshold</label>
               <Input type="number" min="0" value={threshold} onChange={(e) => setThreshold(e.target.value)} className={FIELD} />
-              <p className="text-[11px] text-[#64748B]">A stock issue above this quantity goes to approvals instead of being deducted. Set 0 to never require approval.</p>
+              <p className="text-xs text-[#64748B]">Issues above this qty require approval (0 = disabled).</p>
             </div>
           </TabsContent>
         </Tabs>
@@ -131,9 +136,9 @@ export default function PackagingSettingsDialog({ open, initialTab = "categories
         {error && <p className="text-xs text-rose-600">{error}</p>}
 
         <DialogFooter className="pt-2">
-          <Button type="button" variant="outline" onClick={onClose} className="border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]">Close</Button>
-          <Button type="button" onClick={save} disabled={saving} className="bg-[#0F294A] hover:bg-[#193B68] text-white font-semibold">
-            {saving ? "Saving..." : "Save settings"}
+          <Button type="button" variant="outline" onClick={onClose} className="min-h-[44px] sm:min-h-[40px] w-full sm:w-auto border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]">Close</Button>
+          <Button type="button" onClick={save} disabled={saving} className="min-h-[44px] sm:min-h-[40px] w-full sm:w-auto bg-[#0F294A] hover:bg-[#193B68] text-white font-semibold">
+            {saving ? "Saving..." : "Save"}
           </Button>
         </DialogFooter>
       </DialogContent>

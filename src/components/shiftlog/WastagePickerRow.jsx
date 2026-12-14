@@ -22,9 +22,9 @@ export default function WastagePickerRow({ title, options, value, onValueChange,
           </thead>
           <tbody>
             <tr>
-              <td className="px-2 py-1.5 min-w-[140px]">
+              <td className="px-2 py-2 sm:py-1.5 min-w-[130px]">
                 <Select value={value || undefined} onValueChange={onValueChange}>
-                  <SelectTrigger className="h-8 bg-[hsl(var(--sidebar-border))]"><SelectValue placeholder={placeholder || "Select"} /></SelectTrigger>
+                  <SelectTrigger className="h-10 sm:h-8 bg-[hsl(var(--sidebar-border))]"><SelectValue placeholder={placeholder || "Select"} /></SelectTrigger>
                   <SelectContent className="max-h-72">
                     {options.map((c) =>
                     <SelectItem key={c.key} value={c.key}>{c.label}</SelectItem>
@@ -32,17 +32,17 @@ export default function WastagePickerRow({ title, options, value, onValueChange,
                   </SelectContent>
                 </Select>
               </td>
-              <td className="px-2 py-1.5">
-                <Input value={usedValue ?? 0} readOnly className="h-8 text-right bg-slate-50 font-semibold text-slate-500 min-w-[80px]" />
+              <td className="px-2 py-2 sm:py-1.5">
+                <Input value={usedValue ?? 0} readOnly className="h-10 sm:h-8 text-right bg-slate-50 font-semibold text-slate-500 min-w-[76px]" />
               </td>
-              <td className="px-2 py-1.5">
+              <td className="px-2 py-2 sm:py-1.5">
                 <Input
                   type="number"
                   min="0"
                   value={wasteValue === 0 || wasteValue === "" || wasteValue == null ? "" : wasteValue}
                   disabled={!hasSelection}
                   onChange={(e) => onWasteChange(e.target.value === "" ? "" : Number(e.target.value))}
-                  className="h-8 text-right min-w-[80px]"
+                  className="h-10 sm:h-8 text-right min-w-[76px]"
                   placeholder={hasSelection ? "0" : ""} />
               </td>
             </tr>

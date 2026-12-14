@@ -10,8 +10,7 @@ export default function LineAchievementChart({ data = [] }) {
 
   return (
     <div className="bg-white rounded-2xl border-2 border-[#efd5b6] p-4 sm:p-5 flex flex-col shadow-sm min-w-0">
-      <h3 className="font-bold text-[#51426e] text-sm sm:text-base">Line Achievement Performance</h3>
-      <p className="text-xs sm:text-sm text-[#aa907a] mb-3">Target vs Actual (%)</p>
+      <h3 className="font-bold text-[#51426e] text-sm sm:text-base mb-3">Line Achievement (%)</h3>
       <div className="flex-1 min-h-[190px] w-full">
         {data.length === 0 ? (
           <div className="h-[190px] flex items-center justify-center text-[#aa907a] text-sm">No achievement data yet</div>

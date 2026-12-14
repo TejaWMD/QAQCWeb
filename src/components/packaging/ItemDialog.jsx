@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { actingUserName } from "@/lib/permissions";
 import { eventStamp, todayStr } from "@/lib/warehouse";
 
-const FIELD = "bg-white border-[#E2E8F0] text-[#0F294A]";
+const FIELD = "w-full min-h-[44px] sm:min-h-[40px] bg-white border-[#E2E8F0] text-[#0F294A]";
 
 const empty = (categories, units) => ({
   item_code: "",
@@ -145,18 +145,18 @@ export default function ItemDialog({ open, item, user, categories = [], units = 
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose?.()}>
-      <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] max-h-[85vh] overflow-y-auto sm:max-w-xl">
+      <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] max-h-[90dvh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle className="text-[#0F294A]">{item ? "Edit packaging item" : "Add packaging item"}</DialogTitle>
+          <DialogTitle className="text-[#0F294A]">{item ? "Edit Item" : "Add Item"}</DialogTitle>
         </DialogHeader>
-        <form onSubmit={submit} className="space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <form onSubmit={submit} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div className="space-y-1">
-              <label className="text-[10px] uppercase tracking-widest text-[#64748B] font-semibold">Item Code *</label>
+              <label className="text-[11px] uppercase tracking-wider text-[#64748B] font-semibold">Item Code *</label>
               <Input value={form.item_code} onChange={(e) => set("item_code", e.target.value)} placeholder="e.g. LBL-250" className={FIELD} />
             </div>
             <div className="space-y-1">
-              <label className="text-[10px] uppercase tracking-widest text-[#64748B] font-semibold">Category</label>
+              <label className="text-[11px] uppercase tracking-wider text-[#64748B] font-semibold">Category</label>
               <Select value={form.category || undefined} onValueChange={(v) => set("category", v)}>
                 <SelectTrigger className={FIELD}><SelectValue placeholder="Select category" /></SelectTrigger>
                 <SelectContent>
@@ -165,7 +165,7 @@ export default function ItemDialog({ open, item, user, categories = [], units = 
               </Select>
             </div>
             <div className="space-y-1">
-              <label className="text-[10px] uppercase tracking-widest text-[#64748B] font-semibold">Unit of Measure</label>
+              <label className="text-[11px] uppercase tracking-wider text-[#64748B] font-semibold">Unit</label>
               <Select value={form.unit || undefined} onValueChange={(v) => set("unit", v)}>
                 <SelectTrigger className={FIELD}><SelectValue placeholder="Select unit" /></SelectTrigger>
                 <SelectContent>
@@ -174,12 +174,12 @@ export default function ItemDialog({ open, item, user, categories = [], units = 
               </Select>
             </div>
             <div className="space-y-1">
-              <label className="text-[10px] uppercase tracking-widest text-[#64748B] font-semibold">Minimum Level</label>
-              <Input type="number" min="0" value={form.min_level} onChange={(e) => set("min_level", e.target.value)} placeholder="Low stock at or below this" className={FIELD} />
+              <label className="text-[11px] uppercase tracking-wider text-[#64748B] font-semibold">Min Level</label>
+              <Input type="number" min="0" value={form.min_level} onChange={(e) => set("min_level", e.target.value)} placeholder="Alert threshold" className={FIELD} />
             </div>
             <div className="space-y-1">
-              <label className="text-[10px] uppercase tracking-widest text-[#64748B] font-semibold">
-                {item ? "Current Quantity (use In / Use / Check)" : "Initial Quantity"}
+              <label className="text-[11px] uppercase tracking-wider text-[#64748B] font-semibold">
+                {item ? "Current Qty (via In / Use / Check)" : "Initial Quantity"}
               </label>
               <Input
                 type="number"
@@ -193,23 +193,23 @@ export default function ItemDialog({ open, item, user, categories = [], units = 
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[10px] uppercase tracking-widest text-[#64748B] font-semibold">Qty per Finished Unit</label>
+              <label className="text-[11px] uppercase tracking-wider text-[#64748B] font-semibold">Qty per Unit</label>
               <Input type="number" min="0" step="0.001" value={form.qty_per_unit} onChange={(e) => set("qty_per_unit", e.target.value)} placeholder="e.g. 1" className={FIELD} />
             </div>
           </div>
 
-          <div className="flex items-center gap-2 pt-1">
+          <div className="flex items-center gap-2.5 min-h-[40px]">
             <Checkbox id="packaging-active" checked={form.active} onCheckedChange={(v) => set("active", v === true)} />
-            <Label htmlFor="packaging-active" className="text-sm text-[#64748B]">Active</Label>
+            <Label htmlFor="packaging-active" className="text-sm text-[#64748B] cursor-pointer">Active</Label>
           </div>
 
           {error && <p className="text-xs text-rose-600">{error}</p>}
           <DialogFooter className="pt-2">
-            <Button type="button" variant="outline" onClick={onClose} className="border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]">
+            <Button type="button" variant="outline" onClick={onClose} className="min-h-[44px] sm:min-h-[40px] w-full sm:w-auto border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]">
               Cancel
             </Button>
-            <Button type="submit" disabled={saving} className="bg-[#0F294A] hover:bg-[#193B68] text-white font-semibold">
-              {saving ? "Saving..." : "Save item"}
+            <Button type="submit" disabled={saving} className="min-h-[44px] sm:min-h-[40px] w-full sm:w-auto bg-[#0F294A] hover:bg-[#193B68] text-white font-semibold">
+              {saving ? "Saving..." : "Save"}
             </Button>
           </DialogFooter>
         </form>

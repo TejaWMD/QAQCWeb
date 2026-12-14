@@ -36,7 +36,7 @@ export function CameraQRScanner({ onDecode }: { onDecode: (decodedText: string) 
   const startScanner = async () => {
     setErrMsg('');
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-      setErrMsg('Camera API unavailable. Please open this app over HTTPS and allow camera access.');
+      setErrMsg('Camera unavailable. Open over HTTPS and allow access.');
       return;
     }
 
@@ -87,9 +87,9 @@ export function CameraQRScanner({ onDecode }: { onDecode: (decodedText: string) 
       } catch (err: any) {
         const msg = err?.message || String(err || '');
         if (/NotAllowedError|Permission/i.test(msg)) {
-          setErrMsg('Camera permission denied. Please allow camera access in your browser/app settings.');
+          setErrMsg('Camera permission denied. Allow access in browser settings.');
         } else if (/NotFoundError|Requested device not found/i.test(msg)) {
-          setErrMsg('No camera found on this device.');
+          setErrMsg('No camera found.');
         } else {
           setErrMsg(msg || 'Camera unavailable or permission denied.');
         }
@@ -107,16 +107,16 @@ export function CameraQRScanner({ onDecode }: { onDecode: (decodedText: string) 
   }, []);
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2.5">
       {!active ? (
-        <Button type="button" variant="outline" onClick={startScanner}>
-          <Camera className="w-4 h-4 mr-1" /> Scan with Camera
+        <Button type="button" variant="outline" onClick={startScanner} className="w-full sm:w-auto min-h-[44px]">
+          <Camera className="w-4 h-4 mr-1.5" /> Scan with Camera
         </Button>
       ) : (
-        <div className="space-y-2">
-          <div id={regionId} className="w-full max-w-sm rounded-md overflow-hidden border bg-black" />
-          <Button type="button" variant="secondary" size="sm" onClick={stopScanner}>
-            <CameraOff className="w-4 h-4 mr-1" /> Stop Camera
+        <div className="space-y-2.5">
+          <div id={regionId} className="w-full max-w-sm mx-auto sm:mx-0 rounded-lg overflow-hidden border bg-black" />
+          <Button type="button" variant="secondary" onClick={stopScanner} className="w-full sm:w-auto min-h-[44px]">
+            <CameraOff className="w-4 h-4 mr-1.5" /> Stop Camera
           </Button>
         </div>
       )}

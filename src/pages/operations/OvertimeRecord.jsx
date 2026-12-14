@@ -190,11 +190,11 @@ export default function OvertimeRecord() {
   const fmtTime = (t) => (t ? new Date(`2000-01-01T${t}`).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }) : "—");
 
   return (
-    <div className="min-h-screen bg-[#F6F8FC] p-4 sm:p-6 w-full">
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+    <div className="min-h-screen bg-[#F6F8FC] p-4 sm:p-6 w-full space-y-4 sm:space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <h2 className="text-xl font-bold text-[#0F294A]">Overtime Record</h2>
         <Select value={batchFilter || "all"} onValueChange={(v) => setBatchFilter(v === "all" ? "" : v)}>
-          <SelectTrigger className="w-full sm:w-44 bg-white">
+          <SelectTrigger className="w-full sm:w-44 min-h-[44px] sm:min-h-[40px] bg-white">
             <SelectValue placeholder="All Batches" />
           </SelectTrigger>
           <SelectContent>
@@ -206,49 +206,49 @@ export default function OvertimeRecord() {
       </div>
 
       {logs.length === 0 ? (
-        <div className="bg-white rounded-xl border border-slate-200 p-10 text-center">
+        <div className="bg-white rounded-xl border border-slate-200 p-8 sm:p-10 text-center">
           <p className="text-slate-500 text-sm">No overtime records.</p>
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-            <div className="bg-white rounded-xl border border-slate-200 p-5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+            <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-sky-50 flex items-center justify-center">
+                <div className="w-10 h-10 rounded-lg bg-sky-50 flex items-center justify-center shrink-0">
                   <Timer className="w-5 h-5 text-sky-600" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <p className="text-xs text-slate-500 font-medium uppercase tracking-wide">OT Man-Hours</p>
-                  <p className="text-2xl font-bold text-slate-800">{totalOTHours.toFixed(1)} hrs</p>
+                  <p className="text-xl sm:text-2xl font-bold text-slate-800 tabular-nums">{totalOTHours.toFixed(1)} hrs</p>
                 </div>
               </div>
             </div>
-            <div className="bg-white rounded-xl border border-slate-200 p-5">
+            <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-amber-50 flex items-center justify-center">
+                <div className="w-10 h-10 rounded-lg bg-amber-50 flex items-center justify-center shrink-0">
                   <DollarSign className="w-5 h-5 text-amber-600" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <p className="text-xs text-slate-500 font-medium uppercase tracking-wide">OT Spend</p>
-                  <p className="text-2xl font-bold text-slate-800">RM {totalOTSpend.toFixed(2)}</p>
+                  <p className="text-xl sm:text-2xl font-bold text-slate-800 tabular-nums">RM {totalOTSpend.toFixed(2)}</p>
                 </div>
               </div>
             </div>
-            <div className="bg-white rounded-xl border border-slate-200 p-5">
+            <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-violet-50 flex items-center justify-center">
+                <div className="w-10 h-10 rounded-lg bg-violet-50 flex items-center justify-center shrink-0">
                   <Users className="w-5 h-5 text-violet-600" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <p className="text-xs text-slate-500 font-medium uppercase tracking-wide">OT Sessions</p>
-                  <p className="text-2xl font-bold text-slate-800">{totalSessions}</p>
+                  <p className="text-xl sm:text-2xl font-bold text-slate-800 tabular-nums">{totalSessions}</p>
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 mb-6">
-            <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200 overflow-hidden">
+          <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
+            <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200 overflow-hidden min-w-0">
               <div className="px-4 py-3 border-b border-slate-200">
                 <h3 className="text-sm font-semibold text-slate-700">Daily OT Summary</h3>
               </div>
@@ -256,12 +256,12 @@ export default function OvertimeRecord() {
                 <table className="w-full text-sm whitespace-nowrap">
                   <thead className="bg-slate-50 border-b border-slate-200 sticky top-0">
                     <tr className="text-slate-500 text-left">
-                      <th className="px-4 py-2 font-medium">Date</th>
-                      <th className="px-4 py-2 font-medium text-right">Sess.</th>
-                      <th className="px-4 py-2 font-medium text-right">Manpower</th>
-                      <th className="px-4 py-2 font-medium text-right">OT Hrs</th>
-                      <th className="px-4 py-2 font-medium text-right">Man-Hrs</th>
-                      <th className="px-4 py-2 font-medium text-right">Spend</th>
+                      <th className="px-3 sm:px-4 py-2.5 font-medium">Date</th>
+                      <th className="px-3 sm:px-4 py-2.5 font-medium text-right">Sess.</th>
+                      <th className="px-3 sm:px-4 py-2.5 font-medium text-right">Staff</th>
+                      <th className="px-3 sm:px-4 py-2.5 font-medium text-right">OT Hrs</th>
+                      <th className="px-3 sm:px-4 py-2.5 font-medium text-right">Man-Hrs</th>
+                      <th className="px-3 sm:px-4 py-2.5 font-medium text-right">Spend</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -273,14 +273,14 @@ export default function OvertimeRecord() {
                           onClick={() => setSelectedDateKey(d.key)}
                           className={`cursor-pointer transition-colors ${isMax ? "bg-red-50 hover:bg-red-100/70" : "hover:bg-sky-50/70"}`}
                         >
-                          <td className="px-4 py-2 text-[#1D4ED8] font-medium underline-offset-2 hover:underline">
+                          <td className="px-3 sm:px-4 py-2.5 text-[#1D4ED8] font-medium underline-offset-2 hover:underline">
                             {format(d.day, "dd/MM/yyyy")}
                           </td>
-                          <td className="px-4 py-2 text-right text-slate-700">{d.count}</td>
-                          <td className="px-4 py-2 text-right text-slate-700">{d.manpower}</td>
-                          <td className="px-4 py-2 text-right text-amber-700 font-medium">{d.hours.toFixed(1)}</td>
-                          <td className="px-4 py-2 text-right text-sky-700 font-medium">{d.manHours.toFixed(1)}</td>
-                          <td className={`px-4 py-2 text-right font-medium ${isMax ? "text-red-600" : "text-amber-600"}`}>
+                          <td className="px-3 sm:px-4 py-2.5 text-right text-slate-700 tabular-nums">{d.count}</td>
+                          <td className="px-3 sm:px-4 py-2.5 text-right text-slate-700 tabular-nums">{d.manpower}</td>
+                          <td className="px-3 sm:px-4 py-2.5 text-right text-amber-700 font-medium tabular-nums">{d.hours.toFixed(1)}</td>
+                          <td className="px-3 sm:px-4 py-2.5 text-right text-sky-700 font-medium tabular-nums">{d.manHours.toFixed(1)}</td>
+                          <td className={`px-3 sm:px-4 py-2.5 text-right font-medium tabular-nums ${isMax ? "text-red-600" : "text-amber-600"}`}>
                             RM {d.spend.toFixed(0)}
                           </td>
                         </tr>
@@ -291,29 +291,23 @@ export default function OvertimeRecord() {
               </TableScrollBox>
             </div>
             <div className="lg:col-span-3 bg-white rounded-xl border border-slate-200 p-4 min-w-0">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                <h3 className="text-sm font-semibold text-slate-700">OT Spend Trend</h3>
-              </div>
-              <div className="h-60 sm:h-64">
+              <h3 className="text-sm font-semibold text-slate-700 mb-2">OT Spend Trend</h3>
+              <div className="h-60 sm:h-64 w-full min-w-0">
                 <OTSpendTrendChart data={dailySummary} />
               </div>
             </div>
           </div>
 
-          <div className="bg-white rounded-xl border border-slate-200 p-4 mb-6 min-w-0">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-              <h3 className="text-sm font-semibold text-slate-700">OT Spend by Line</h3>
-            </div>
-            <div className="h-60 sm:h-64">
+          <div className="bg-white rounded-xl border border-slate-200 p-4 min-w-0">
+            <h3 className="text-sm font-semibold text-slate-700 mb-2">OT Spend by Line</h3>
+            <div className="h-60 sm:h-64 w-full min-w-0">
               <OTSpendByLineChart data={lineSummary} />
             </div>
           </div>
 
           <div className="bg-white rounded-xl border border-slate-200 p-4 min-w-0">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-              <h3 className="text-sm font-semibold text-slate-700">Workforce Efficiency Quadrant</h3>
-            </div>
-            <div className="h-72 sm:h-80 lg:h-96">
+            <h3 className="text-sm font-semibold text-slate-700 mb-2">Workforce Efficiency Quadrant</h3>
+            <div className="h-72 sm:h-80 lg:h-96 w-full min-w-0">
               <WorkforceQuadrantChart data={dailySummary} />
             </div>
           </div>
@@ -322,19 +316,19 @@ export default function OvertimeRecord() {
 
       {/* Daily OT Records Popup */}
       <Dialog open={!!selectedDay} onOpenChange={(open) => !open && setSelectedDateKey(null)}>
-        <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] max-w-5xl max-h-[85dvh] flex flex-col">
+        <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] sm:max-w-5xl max-h-[85dvh] flex flex-col">
           <DialogHeader>
-            <DialogTitle className="text-[#0F294A] flex flex-wrap items-center gap-3">
+            <DialogTitle className="text-[#0F294A] flex flex-wrap items-center gap-2 sm:gap-3">
               <span>{selectedDay ? format(selectedDay.day, "dd/MM/yyyy") : ""}</span>
               {selectedDay && (
-                <div className="flex flex-wrap items-center gap-2 text-xs font-medium">
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs font-medium">
                   <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">
                     {selectedDay.count} {selectedDay.count === 1 ? "session" : "sessions"}
                   </span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-sky-50 text-sky-700">
+                  <span className="px-2.5 py-0.5 rounded-full bg-sky-50 text-sky-700 tabular-nums">
                     {selectedDay.manHours.toFixed(1)} man-hrs
                   </span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700">
+                  <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 tabular-nums">
                     RM {selectedDay.spend.toFixed(2)}
                   </span>
                 </div>
@@ -342,45 +336,47 @@ export default function OvertimeRecord() {
             </DialogTitle>
           </DialogHeader>
           {selectedDay && (
-            <div className="overflow-auto flex-1 border border-slate-200 rounded-lg">
-              <table className="w-full text-sm whitespace-nowrap">
-                <thead className="bg-slate-50 border-b border-slate-200 sticky top-0">
-                  <tr className="text-slate-500 text-left">
-                    <th className="px-3 py-2.5 font-medium">Batch</th>
-                    <th className="px-3 py-2.5 font-medium">Line</th>
-                    <th className="px-3 py-2.5 font-medium">Product</th>
-                    <th className="px-3 py-2.5 font-medium text-right">Staff</th>
-                    <th className="px-3 py-2.5 font-medium">Names</th>
-                    <th className="px-3 py-2.5 font-medium">Start</th>
-                    <th className="px-3 py-2.5 font-medium">End</th>
-                    <th className="px-3 py-2.5 font-medium text-right">OT Hrs</th>
-                    <th className="px-3 py-2.5 font-medium text-right">Man-Hrs</th>
-                    <th className="px-3 py-2.5 font-medium text-right">Spend</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {selectedDay.items.map((l) => {
-                    const otHrs = l.ot_duration_hours || 0;
-                    const otManHrs = l._manHours ?? otHrs * (l.staff_count || 0);
-                    const otSpend = l._spend ?? otManHrs * (l.hourly_ot_rate || 12);
-                    const names = Array.isArray(l.staff_names) && l.staff_names.length ? l.staff_names.join(", ") : l.staff_name || "—";
-                    return (
-                      <tr key={l.id} className="hover:bg-slate-50">
-                        <td className="px-3 py-2.5"><BatchBadge value={l.record_batch} /></td>
-                        <td className="px-3 py-2.5 text-slate-700">{l.production_line?.split(" - ")[0] || "—"}</td>
-                        <td className="px-3 py-2.5 text-slate-700 max-w-[200px] truncate">{l.product_name || "—"}</td>
-                        <td className="px-3 py-2.5 text-right text-slate-700">{l.staff_count || 0}</td>
-                        <td className="px-3 py-2.5 text-slate-600 max-w-[180px] truncate" title={names}>{names}</td>
-                        <td className="px-3 py-2.5 text-slate-600">{fmtTime(l.start_time)}</td>
-                        <td className="px-3 py-2.5 text-slate-600">{fmtTime(l.end_time)}</td>
-                        <td className="px-3 py-2.5 text-right text-amber-600 font-medium">{otHrs.toFixed(2)}</td>
-                        <td className="px-3 py-2.5 text-right text-slate-700">{otManHrs.toFixed(1)}</td>
-                        <td className="px-3 py-2.5 text-right text-amber-600 font-medium">RM {otSpend.toFixed(2)}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+            <div className="flex-1 min-h-0 min-w-0 border border-slate-200 rounded-lg overflow-hidden">
+              <TableScrollBox maxHeightClass="max-h-[60dvh]">
+                <table className="w-full text-sm whitespace-nowrap">
+                  <thead className="bg-slate-50 border-b border-slate-200 sticky top-0">
+                    <tr className="text-slate-500 text-left">
+                      <th className="px-3 py-2.5 font-medium">Batch</th>
+                      <th className="px-3 py-2.5 font-medium">Line</th>
+                      <th className="px-3 py-2.5 font-medium">Product</th>
+                      <th className="px-3 py-2.5 font-medium text-right">Staff</th>
+                      <th className="px-3 py-2.5 font-medium">Names</th>
+                      <th className="px-3 py-2.5 font-medium">Start</th>
+                      <th className="px-3 py-2.5 font-medium">End</th>
+                      <th className="px-3 py-2.5 font-medium text-right">OT Hrs</th>
+                      <th className="px-3 py-2.5 font-medium text-right">Man-Hrs</th>
+                      <th className="px-3 py-2.5 font-medium text-right">Spend</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {selectedDay.items.map((l) => {
+                      const otHrs = l.ot_duration_hours || 0;
+                      const otManHrs = l._manHours ?? otHrs * (l.staff_count || 0);
+                      const otSpend = l._spend ?? otManHrs * (l.hourly_ot_rate || 12);
+                      const names = Array.isArray(l.staff_names) && l.staff_names.length ? l.staff_names.join(", ") : l.staff_name || "—";
+                      return (
+                        <tr key={l.id} className="hover:bg-slate-50">
+                          <td className="px-3 py-2.5"><BatchBadge value={l.record_batch} /></td>
+                          <td className="px-3 py-2.5 text-slate-700">{l.production_line?.split(" - ")[0] || "—"}</td>
+                          <td className="px-3 py-2.5 text-slate-700 max-w-[200px] truncate">{l.product_name || "—"}</td>
+                          <td className="px-3 py-2.5 text-right text-slate-700 tabular-nums">{l.staff_count || 0}</td>
+                          <td className="px-3 py-2.5 text-slate-600 max-w-[180px] truncate" title={names}>{names}</td>
+                          <td className="px-3 py-2.5 text-slate-600">{fmtTime(l.start_time)}</td>
+                          <td className="px-3 py-2.5 text-slate-600">{fmtTime(l.end_time)}</td>
+                          <td className="px-3 py-2.5 text-right text-amber-600 font-medium tabular-nums">{otHrs.toFixed(2)}</td>
+                          <td className="px-3 py-2.5 text-right text-slate-700 tabular-nums">{otManHrs.toFixed(1)}</td>
+                          <td className="px-3 py-2.5 text-right text-amber-600 font-medium tabular-nums">RM {otSpend.toFixed(2)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </TableScrollBox>
             </div>
           )}
         </DialogContent>

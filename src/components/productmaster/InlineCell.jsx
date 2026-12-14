@@ -39,10 +39,26 @@ export default function InlineCell({ value, display, type = "text", onSave, canE
             if (e.key === "Enter") commit();
             if (e.key === "Escape") { setDraft(value ?? ""); setEditing(false); }
           }}
-          className={`${inputClass} h-7 text-xs`}
+          className={`${inputClass} min-h-[38px] sm:min-h-[32px] min-w-[96px] text-xs`}
         />
-        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={commit} className="text-emerald-700 hover:text-[#0F294A]"><Check className="w-3.5 h-3.5" /></button>
-        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { setDraft(value ?? ""); setEditing(false); }} className="text-[#64748B] hover:text-[#0F294A]"><X className="w-3.5 h-3.5" /></button>
+        <button
+          type="button"
+          aria-label="Save"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={commit}
+          className="h-9 w-9 sm:h-7 sm:w-7 inline-flex items-center justify-center rounded-md text-emerald-700 hover:text-[#0F294A] hover:bg-emerald-50 shrink-0"
+        >
+          <Check className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+        </button>
+        <button
+          type="button"
+          aria-label="Cancel"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => { setDraft(value ?? ""); setEditing(false); }}
+          className="h-9 w-9 sm:h-7 sm:w-7 inline-flex items-center justify-center rounded-md text-[#64748B] hover:text-[#0F294A] hover:bg-slate-100 shrink-0"
+        >
+          <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+        </button>
       </div>
     );
   }
@@ -52,11 +68,11 @@ export default function InlineCell({ value, display, type = "text", onSave, canE
       type="button"
       onClick={() => setEditing(true)}
       disabled={saving}
-      className="inline-flex items-center gap-1 text-left hover:text-[#1D4ED8] group"
+      className="inline-flex items-center gap-1.5 min-h-[36px] py-1 text-left whitespace-nowrap hover:text-[#1D4ED8] group"
       title="Click to edit"
     >
       <span>{display ?? (value || placeholder)}</span>
-      <Pencil className="w-3 h-3 opacity-0 group-hover:opacity-60" />
+      <Pencil className="w-3 h-3 opacity-40 sm:opacity-0 sm:group-hover:opacity-60 shrink-0" />
     </button>
   );
 }

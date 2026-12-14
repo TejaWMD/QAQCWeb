@@ -6,11 +6,9 @@ import ResidualLossTab from "@/components/yieldloss/ResidualLossTab";
 // actual quantity produced (using the same batch number).
 export default function YieldLoss() {
   return (
-    <div className="min-h-screen bg-[#F6F8FC] p-4 md:p-6 space-y-4">
+    <div className="min-h-screen bg-[#F6F8FC] p-4 sm:p-6 space-y-4 sm:space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-[#0F294A] text-lg font-semibold">Residual Product Loss</h2>
-        </div>
+        <h2 className="text-[#0F294A] text-lg sm:text-xl font-semibold">Residual Product Loss</h2>
       </div>
 
       <ResidualLossTab />

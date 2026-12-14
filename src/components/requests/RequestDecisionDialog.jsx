@@ -133,7 +133,7 @@ export default function RequestDecisionDialog({ open, onOpenChange, request, use
         <DialogHeader>
           <DialogTitle className="text-[#0F294A]">Review Request</DialogTitle>
         </DialogHeader>
-        <div className="space-y-2 rounded-lg bg-white border border-[#E2E8F0] p-3 text-sm">
+        <div className="space-y-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] p-3.5 text-sm">
           <div className="flex flex-wrap items-center gap-2">
             <span className={`inline-block text-[10px] font-semibold border rounded px-1.5 py-0.5 ${TYPE_STYLES[request.request_type] || ""}`}>
               {request.request_type}
@@ -145,9 +145,9 @@ export default function RequestDecisionDialog({ open, onOpenChange, request, use
           <p className="text-[#0F294A] font-medium">{requestSummary(request)}</p>
           {request.reason && <p className="text-[#64748B] text-xs">Reason: {request.reason}</p>}
           {request.decision_comment && (
-            <p className="text-[#64748B] text-xs">Previous decision comment: {request.decision_comment}</p>
+            <p className="text-[#64748B] text-xs">Previous comment: {request.decision_comment}</p>
           )}
-          <p className="text-[#64748B] text-xs">Current status: {request.status}</p>
+          <p className="text-[#64748B] text-xs">Status: {request.status}</p>
           {(request.evidence_files || []).length > 0 && (
             <div className="flex flex-wrap gap-1.5 pt-1">
               {request.evidence_files.map((f, idx) => (
@@ -155,41 +155,43 @@ export default function RequestDecisionDialog({ open, onOpenChange, request, use
                   key={idx}
                   type="button"
                   onClick={() => openEvidence(f)}
-                  className="inline-flex items-center gap-1 text-xs text-[#1D4ED8] hover:underline border border-[#E2E8F0] rounded px-2 py-0.5"
+                  className="inline-flex items-center gap-1 min-h-[36px] sm:min-h-[28px] text-xs text-[#1D4ED8] hover:underline bg-white border border-[#E2E8F0] rounded px-2.5 py-1"
                 >
-                  <Paperclip className="w-3 h-3" />
-                  {typeof f === "object" && (f?.file_name || f?.name) ? (f.file_name || f.name) : `Attachment ${idx + 1}`}
+                  <Paperclip className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate max-w-[200px]">
+                    {typeof f === "object" && (f?.file_name || f?.name) ? (f.file_name || f.name) : `Attachment ${idx + 1}`}
+                  </span>
                 </button>
               ))}
             </div>
           )}
         </div>
         <div className="space-y-1.5">
-          <Label className="text-xs text-[#64748B]">Comment (required to Reject or Return)</Label>
+          <Label className="text-xs text-[#64748B]">Comment (required for Reject / Return)</Label>
           <Textarea
             value={comment}
             onChange={(e) => setComment(e.target.value)}
-            className="bg-white border-[#E2E8F0] text-[#0F294A] min-h-[70px]"
+            className="bg-white border-[#E2E8F0] text-[#0F294A] min-h-[80px]"
           />
         </div>
         {error && <p className="text-xs text-rose-600">{error}</p>}
-        <DialogFooter className="sm:flex-wrap gap-2.5 pt-2">
-          {request.status === "Submitted" && (
-            <Button type="button" variant="outline" disabled={saving} onClick={() => decide("Start Review")} className="bg-white border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]">
-              <Clock className="w-4 h-4 mr-1" /> Start Review
-            </Button>
-          )}
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]">
+        <DialogFooter className="flex-col-reverse sm:flex-row sm:flex-wrap gap-2 pt-2">
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]">
             Cancel
           </Button>
-          <Button type="button" disabled={saving} onClick={() => decide("Approve")} className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">
-            <CheckCircle2 className="w-4 h-4 mr-1" /> Approve
+          {request.status === "Submitted" && (
+            <Button type="button" variant="outline" disabled={saving} onClick={() => decide("Start Review")} className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] bg-white border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]">
+              <Clock className="w-4 h-4 mr-1.5" /> Start Review
+            </Button>
+          )}
+          <Button type="button" disabled={saving} onClick={() => decide("Return")} className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] bg-amber-600 hover:bg-amber-700 text-white font-semibold">
+            <Undo2 className="w-4 h-4 mr-1.5" /> Return
           </Button>
-          <Button type="button" disabled={saving} onClick={() => decide("Return")} className="bg-amber-600 hover:bg-amber-700 text-white font-semibold">
-            <Undo2 className="w-4 h-4 mr-1" /> Return
+          <Button type="button" disabled={saving} onClick={() => decide("Reject")} className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] bg-rose-600 hover:bg-rose-700 text-white font-semibold">
+            <XCircle className="w-4 h-4 mr-1.5" /> Reject
           </Button>
-          <Button type="button" disabled={saving} onClick={() => decide("Reject")} className="bg-rose-600 hover:bg-rose-700 text-white font-semibold">
-            <XCircle className="w-4 h-4 mr-1" /> Reject
+          <Button type="button" disabled={saving} onClick={() => decide("Approve")} className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">
+            <CheckCircle2 className="w-4 h-4 mr-1.5" /> Approve
           </Button>
         </DialogFooter>
       </DialogContent>

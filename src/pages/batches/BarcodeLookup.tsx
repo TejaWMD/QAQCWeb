@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from '@/components/ui/table';
 import { toast } from 'sonner';
 import { Search, Package, History } from 'lucide-react';
 import { fmtDay } from '@/lib/labels';
@@ -171,16 +172,16 @@ export default function BarcodeLookup() {
   useHardwareScanner(performLookup, true);
 
   return (
-    <div className="min-h-screen bg-[#F6F8FC] p-4 md:p-6 w-full space-y-4">
+    <div className="min-h-screen bg-[#F6F8FC] p-4 sm:p-6 w-full space-y-4 sm:space-y-5">
       <div>
-        <h2 className="text-[#0F294A] text-lg font-semibold">Carton Barcode &amp; QR Lookup</h2>
-        <p className="text-[#64748B] text-sm mt-1">
-          Scan a carton barcode, QR code, or SKU code to inspect product specs and batch history.
+        <h2 className="text-[#0F294A] text-lg sm:text-xl font-semibold">Barcode &amp; QR Lookup</h2>
+        <p className="text-[#64748B] text-xs sm:text-sm mt-0.5">
+          Scan or enter a barcode, QR code, batch, or SKU.
         </p>
       </div>
 
       <Card>
-        <CardContent className="pt-6 space-y-3">
+        <CardContent className="p-4 sm:p-6 space-y-3">
           <CameraQRScanner
             onDecode={(decoded) => {
               setBarcode(decoded);
@@ -192,18 +193,18 @@ export default function BarcodeLookup() {
               e.preventDefault();
               performLookup(barcode);
             }}
-            className="flex gap-2"
+            className="flex flex-col sm:flex-row gap-2.5"
           >
             <Input
               ref={inputRef}
               autoFocus
-              placeholder="Scan or type carton barcode, QR payload, or SKU..."
+              placeholder="Barcode, QR payload, batch, or SKU..."
               value={barcode}
               onChange={(e) => setBarcode(e.target.value)}
-              className="font-mono text-base"
+              className="font-mono text-base h-11 flex-1"
             />
-            <Button type="submit" disabled={loading}>
-              <Search className="w-4 h-4 mr-1" /> Lookup
+            <Button type="submit" disabled={loading} className="w-full sm:w-auto min-h-[44px]">
+              <Search className="w-4 h-4 mr-1.5" /> Lookup
             </Button>
           </form>
         </CardContent>
@@ -211,60 +212,60 @@ export default function BarcodeLookup() {
 
       {product && (
         <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center justify-between">
-              <span className="flex items-center gap-2">
-                <Package className="w-5 h-5 text-indigo-600" />
-                {product.product_name}
+          <CardHeader className="p-4 sm:p-6 pb-3">
+            <CardTitle className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-base sm:text-lg">
+              <span className="flex items-center gap-2 min-w-0">
+                <Package className="w-5 h-5 text-indigo-600 shrink-0" />
+                <span className="break-words">{product.product_name}</span>
               </span>
-              <Badge variant="outline" className="font-mono">{product.product_code}</Badge>
+              <Badge variant="outline" className="font-mono w-fit shrink-0">{product.product_code}</Badge>
             </CardTitle>
           </CardHeader>
-          <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-            <div><span className="text-slate-500 block">Carton Barcode</span><span className="font-mono font-medium">{product.carton_barcode || '-'}</span></div>
-            <div><span className="text-slate-500 block">Pcs / Carton</span><span className="font-medium">{product.carton_size || '-'}</span></div>
-            <div><span className="text-slate-500 block">Shelf Life</span><span className="font-medium">{product.shelf_life_months ? `${product.shelf_life_months} months` : `${product.shelf_life_days || '-'} days`}</span></div>
-            <div><span className="text-slate-500 block">Brand</span><span className="font-medium">{product.brand || '-'}</span></div>
+          <CardContent className="p-4 sm:p-6 pt-0 grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 text-sm">
+            <div className="min-w-0"><span className="text-xs text-slate-500 block">Carton Barcode</span><span className="font-mono font-medium break-all">{product.carton_barcode || '-'}</span></div>
+            <div className="min-w-0"><span className="text-xs text-slate-500 block">Pcs / Carton</span><span className="font-medium">{product.carton_size || '-'}</span></div>
+            <div className="min-w-0"><span className="text-xs text-slate-500 block">Shelf Life</span><span className="font-medium">{product.shelf_life_months ? `${product.shelf_life_months} months` : `${product.shelf_life_days || '-'} days`}</span></div>
+            <div className="min-w-0"><span className="text-xs text-slate-500 block">Brand</span><span className="font-medium break-words">{product.brand || '-'}</span></div>
           </CardContent>
         </Card>
       )}
 
       {batches.length > 0 && (
-        <Card>
-          <CardHeader>
+        <Card className="overflow-hidden">
+          <CardHeader className="p-4 sm:p-6 pb-3">
             <CardTitle className="text-base flex items-center gap-2">
-              <History className="w-4 h-4" /> Historical Batches ({batches.length})
+              <History className="w-4 h-4 shrink-0" /> Batches ({batches.length})
             </CardTitle>
           </CardHeader>
-          <CardContent className="p-0 overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-slate-50 border-b">
-                <tr>
-                  <th className="text-left p-3">Batch #</th>
-                  <th className="text-left p-3">Production Date</th>
-                  <th className="text-left p-3">Expiry Date</th>
-                  <th className="text-right p-3">Cartons</th>
-                  <th className="text-center p-3">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader className="bg-slate-50">
+                <TableRow className="hover:bg-transparent">
+                  <TableHead>Batch #</TableHead>
+                  <TableHead>Prod Date</TableHead>
+                  <TableHead>Expiry</TableHead>
+                  <TableHead className="text-right">Cartons</TableHead>
+                  <TableHead className="text-center">Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {batches.map((b) => (
-                  <tr key={b.id}>
-                    <td className="p-3 font-mono font-semibold">
+                  <TableRow key={b.id}>
+                    <TableCell className="font-mono font-semibold whitespace-nowrap">
                       <Link to={`/traceability?batch=${encodeURIComponent(b.batch_number)}`} className="text-[#1D4ED8] hover:underline">
                         {b.batch_number}
                       </Link>
-                    </td>
-                    <td className="p-3">{b.production_date ? fmtDay(b.production_date) : '-'}</td>
-                    <td className="p-3">{b.expiry_date ? fmtDay(b.expiry_date) : '-'}</td>
-                    <td className="p-3 text-right">{b.quantity_cartons ?? '-'}</td>
-                    <td className="p-3 text-center">
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">{b.production_date ? fmtDay(b.production_date) : '-'}</TableCell>
+                    <TableCell className="whitespace-nowrap">{b.expiry_date ? fmtDay(b.expiry_date) : '-'}</TableCell>
+                    <TableCell className="text-right whitespace-nowrap">{b.quantity_cartons ?? '-'}</TableCell>
+                    <TableCell className="text-center whitespace-nowrap">
                       <Badge variant="outline" className="capitalize">{b.status || 'Active'}</Badge>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </CardContent>
         </Card>
       )}

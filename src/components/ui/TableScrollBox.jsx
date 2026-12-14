@@ -104,14 +104,14 @@ export function TableScrollBox({
             onClick={() => nudge(-1)}
             disabled={!scrollInfo.canLeft}
             aria-label="Scroll table left"
-            className="h-6 w-6 rounded-full inline-flex items-center justify-center border border-[#efd5b6] bg-white text-[#51426e] hover:bg-[#f9ca76]/45 disabled:opacity-35 shrink-0"
+            className="h-8 w-8 rounded-full inline-flex items-center justify-center border border-[#efd5b6] bg-white text-[#51426e] hover:bg-[#f9ca76]/45 disabled:opacity-35 shrink-0"
           >
-            <ChevronLeft className="w-3.5 h-3.5" />
+            <ChevronLeft className="w-4 h-4" />
           </button>
           <div
             ref={topTrackRef}
             onScroll={onTopScroll}
-            className="wmg-top-xbar flex-1 overflow-x-auto overflow-y-hidden h-3.5 flex items-center"
+            className="wmg-top-xbar flex-1 overflow-x-auto overflow-y-hidden h-4 flex items-center"
             aria-label="Horizontal table scrollbar"
           >
             <div style={{ width: scrollInfo.scrollWidth, height: 1 }} />
@@ -121,9 +121,9 @@ export function TableScrollBox({
             onClick={() => nudge(1)}
             disabled={!scrollInfo.canRight}
             aria-label="Scroll table right"
-            className="h-6 w-6 rounded-full inline-flex items-center justify-center border border-[#efd5b6] bg-white text-[#51426e] hover:bg-[#f9ca76]/45 disabled:opacity-35 shrink-0"
+            className="h-8 w-8 rounded-full inline-flex items-center justify-center border border-[#efd5b6] bg-white text-[#51426e] hover:bg-[#f9ca76]/45 disabled:opacity-35 shrink-0"
           >
-            <ChevronRight className="w-3.5 h-3.5" />
+            <ChevronRight className="w-4 h-4" />
           </button>
         </div>
       )}

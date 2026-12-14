@@ -22,8 +22,8 @@ export default function StockCheckDialog({ open, item, user, onClose, onSaved })
 
   const save = async () => {
     if (counted === "") return setError("Enter the counted quantity.");
-    if (difference === 0) return setError("The counted quantity matches the system quantity — no adjustment needed.");
-    if (!reason.trim()) return setError("Enter a reason for the stock adjustment.");
+    if (difference === 0) return setError("Count matches system qty — no adjustment needed.");
+    if (!reason.trim()) return setError("Enter a reason for the adjustment.");
     setError("");
     setSaving(true);
     try {
@@ -31,7 +31,7 @@ export default function StockCheckDialog({ open, item, user, onClose, onSaved })
       onSaved?.();
       onClose?.();
     } catch (e) {
-      setError(e?.message || "Could not raise the adjustment.");
+      setError(e?.message || "Could not submit adjustment.");
     } finally {
       setSaving(false);
     }
@@ -39,29 +39,29 @@ export default function StockCheckDialog({ open, item, user, onClose, onSaved })
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose?.()}>
-      <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] sm:max-w-md">
+      <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] max-h-[90dvh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-[#0F294A]">Stock count</DialogTitle>
+          <DialogTitle className="text-[#0F294A]">Stock Count</DialogTitle>
           <DialogDescription className="text-[#64748B] text-sm">
-            {item ? `${item.item_code} · system quantity ${fmtQty(system)} ${item.unit || ""}` : ""}
+            {item ? `${item.item_code} · System: ${fmtQty(system)} ${item.unit || ""}` : ""}
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3">
+        <div className="space-y-3.5">
           <div className="space-y-1">
-            <label className="text-[10px] uppercase tracking-widest text-[#64748B] font-semibold">Counted Quantity *</label>
-            <Input type="number" min="0" step="0.001" value={counted} onChange={(e) => setCounted(e.target.value)} placeholder="0" className="bg-white border-[#E2E8F0] text-[#0F294A]" />
+            <label className="text-[11px] uppercase tracking-wider text-[#64748B] font-semibold">Counted Qty *</label>
+            <Input type="number" min="0" step="0.001" value={counted} onChange={(e) => setCounted(e.target.value)} placeholder="0" className="w-full min-h-[44px] sm:min-h-[40px] bg-white border-[#E2E8F0] text-[#0F294A]" />
           </div>
 
-          <div className={`rounded-lg border px-3 py-2 text-sm ${difference === 0 ? "border-[#E2E8F0] bg-white text-[#64748B]" : "border-amber-300 bg-amber-50 text-amber-700"}`}>
+          <div className={`rounded-lg border px-3.5 py-2.5 text-sm ${difference === 0 ? "border-[#E2E8F0] bg-white text-[#64748B]" : "border-amber-300 bg-amber-50 text-amber-700"}`}>
             Difference: {difference > 0 ? "+" : ""}{fmtQty(difference)} {item?.unit || ""}
-            {difference !== 0 && <span className="block text-[11px] mt-0.5">A stock adjustment request will be sent for approval.</span>}
+            {difference !== 0 && <span className="block text-xs mt-0.5">Requires supervisor approval.</span>}
           </div>
 
           {difference !== 0 && (
             <div className="space-y-1">
-              <label className="text-[10px] uppercase tracking-widest text-[#64748B] font-semibold">Reason *</label>
-              <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why the count differs" className="bg-white border-[#E2E8F0] text-[#0F294A]" />
+              <label className="text-[11px] uppercase tracking-wider text-[#64748B] font-semibold">Reason *</label>
+              <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason for variance" className="w-full min-h-[44px] sm:min-h-[40px] bg-white border-[#E2E8F0] text-[#0F294A]" />
             </div>
           )}
 
@@ -69,9 +69,9 @@ export default function StockCheckDialog({ open, item, user, onClose, onSaved })
         </div>
 
         <DialogFooter className="pt-2">
-          <Button type="button" variant="outline" onClick={onClose} className="border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]">Cancel</Button>
-          <Button type="button" onClick={save} disabled={saving} className="bg-amber-600 hover:bg-amber-700 text-white font-semibold">
-            {saving ? "Saving..." : "Send for approval"}
+          <Button type="button" variant="outline" onClick={onClose} className="min-h-[44px] sm:min-h-[40px] w-full sm:w-auto border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]">Cancel</Button>
+          <Button type="button" onClick={save} disabled={saving} className="min-h-[44px] sm:min-h-[40px] w-full sm:w-auto bg-amber-600 hover:bg-amber-700 text-white font-semibold">
+            {saving ? "Saving..." : "Submit for approval"}
           </Button>
         </DialogFooter>
       </DialogContent>

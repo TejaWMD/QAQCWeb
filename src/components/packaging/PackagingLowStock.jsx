@@ -36,7 +36,7 @@ export default function PackagingLowStock() {
 
   return (
     <div
-      className={`rounded-2xl border px-4 py-3.5 shadow-sm ${
+      className={`rounded-2xl border p-4 shadow-sm ${
         low.length ? "border-[#ff9f43]/40 bg-[#ff9f43]/10" : "border-[#1e2740] bg-[#131926]"
       }`}
     >
@@ -50,17 +50,17 @@ export default function PackagingLowStock() {
         </p>
         <Link
           to="/"
-          className="ml-auto text-xs text-[#00e5ff] hover:underline inline-flex items-center gap-1 font-medium"
+          className="ml-auto text-xs text-[#00e5ff] hover:underline inline-flex items-center gap-1 font-medium py-1"
         >
           Overview <ArrowRight className="w-3.5 h-3.5" />
         </Link>
       </div>
       {low.length > 0 && (
-        <div className="mt-2.5 flex flex-wrap gap-1.5">
+        <div className="mt-3 flex flex-wrap gap-1.5">
           {low.slice(0, 6).map((item) => (
             <span
               key={item.id}
-              className="text-[11px] rounded-full border border-[#ff9f43]/30 bg-[#0e131d] px-2.5 py-0.5 text-[#e2e8f0]"
+              className="text-[11px] rounded-full border border-[#ff9f43]/30 bg-[#0e131d] px-2.5 py-1 text-[#e2e8f0]"
             >
               {item.item_code} · {fmtQty(item.quantity)}/{fmtQty(item.min_level)} {item.unit || ""}
             </span>

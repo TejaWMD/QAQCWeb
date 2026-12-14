@@ -21,32 +21,32 @@ export default function ImportMappingStep({ columns = [], mapping = {}, setMappi
   };
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-[#64748B]">Match each column in the file to a datasheet field.</p>
-        <Button variant="outline" onClick={onReset} className={subtleButton}>
-          <Sparkles className="w-4 h-4 mr-1.5" /> Reset to best guess
+    <div className="space-y-3.5">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+        <p className="text-sm text-[#64748B]">Match file columns to fields.</p>
+        <Button type="button" variant="outline" onClick={onReset} className={`${subtleButton} min-h-[44px] sm:min-h-[40px] w-full sm:w-auto`}>
+          <Sparkles className="w-4 h-4 mr-1.5" /> Auto-map
         </Button>
       </div>
 
       {missingRequired.length > 0 && (
         <p className="text-xs text-amber-700">
-          Map these before continuing: {missingRequired.map((key) => MAPPING_TARGETS.find((t) => t.key === key)?.label).join(", ")}
+          Required: {missingRequired.map((key) => MAPPING_TARGETS.find((t) => t.key === key)?.label).join(", ")}
         </p>
       )}
 
-      <div className={`${panelClass} divide-y divide-[#131926] max-h-[46vh] overflow-y-auto`}>
+      <div className={`${panelClass} divide-y divide-[#E2E8F0] max-h-[46vh] overflow-y-auto`}>
         {columns.map((column) => (
-          <div key={column.index} className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 py-2">
-            <div>
-              <p className="text-sm text-[#0F294A]">{column.label}</p>
-              <p className="text-[10px] text-[#64748B]">Column {column.index + 1}</p>
+          <div key={column.index} className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-center gap-2.5 px-3.5 py-2.5">
+            <div className="min-w-0">
+              <p className="text-sm text-[#0F294A] break-words">{column.label}</p>
+              <p className="text-[11px] text-[#64748B]">Col {column.index + 1}</p>
             </div>
-            <ArrowRight className="w-4 h-4 text-[#64748B] hidden sm:block" />
+            <ArrowRight className="w-4 h-4 text-[#64748B] hidden sm:block shrink-0" />
             <Select value={mapping[column.index] || "ignore"} onValueChange={(v) => setColumn(column.index, v)}>
-              <SelectTrigger className={selectClass}><SelectValue /></SelectTrigger>
+              <SelectTrigger className={`${selectClass} min-h-[44px] sm:min-h-[40px] w-full`}><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="ignore">Ignore this column</SelectItem>
+                <SelectItem value="ignore">Ignore column</SelectItem>
                 {TARGETS.map((target) => (
                   <SelectItem key={target.key} value={target.key}>{target.label}</SelectItem>
                 ))}
@@ -56,11 +56,11 @@ export default function ImportMappingStep({ columns = [], mapping = {}, setMappi
         ))}
       </div>
 
-      <label className="flex items-center gap-2 text-xs text-[#64748B]">
+      <label className="flex items-center gap-2.5 text-xs text-[#64748B] min-h-[36px] cursor-pointer">
         <Checkbox checked={saveMapping} onCheckedChange={(v) => setSaveMapping(!!v)} />
-        Remember this mapping for the next file with the same columns
+        Remember mapping for matching files
       </label>
-      <p className={labelClass}>Net filling and cartons per batch are calculated by the system; mapped values are only checked.</p>
+      <p className={labelClass}>Net filling and cartons/batch are auto-calculated.</p>
     </div>
   );
 }

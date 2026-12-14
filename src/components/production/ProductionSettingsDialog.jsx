@@ -63,33 +63,33 @@ export default function ProductionSettingsDialog({ open, onClose, settings, user
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] max-w-lg">
+      <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] max-w-lg max-h-[90dvh] overflow-y-auto p-4 sm:p-6">
         <DialogHeader>
           <DialogTitle className="text-[#0F294A]">Production Settings</DialogTitle>
-          <p className="text-xs text-[#64748B]">The batch pattern applies to every new order.</p>
+          <p className="text-xs text-[#64748B]">Applies to new orders.</p>
         </DialogHeader>
 
-        <div className="space-y-3">
-          <div className="space-y-1">
+        <div className="space-y-3.5">
+          <div className="space-y-1.5">
             <label className={labelClass}>Batch number pattern</label>
             <Input value={pattern} onChange={(e) => setPattern(e.target.value)} className={inputClass} placeholder={BATCH_PATTERN_DEFAULT} />
-            <p className="text-[11px] text-[#64748B]">
-              1st product of the day (A → B → C… by daily sequence): <span className="text-[#1D4ED8] font-mono">{normalPreview}</span>
+            <p className="text-xs text-[#64748B]">
+              Daily sequence: <span className="text-[#1D4ED8] font-mono break-all">{normalPreview}</span>
             </p>
-            <p className="text-[11px] text-[#64748B]">
-              Rasto Carbonara / Mushroom / Traditional (200g, 220g, 350g) per-batch: <span className="text-[#1D4ED8] font-mono">{exceptionPreview}</span>
+            <p className="text-xs text-[#64748B]">
+              Per-batch (Rasto 200g/220g/350g): <span className="text-[#1D4ED8] font-mono break-all">{exceptionPreview}</span>
             </p>
           </div>
 
-          <div className="rounded-lg border border-[#E2E8F0] bg-white p-2">
-            <p className="text-[10px] uppercase tracking-widest text-[#64748B] font-semibold mb-1">Tokens</p>
+          <div className="rounded-lg border border-[#E2E8F0] bg-white p-2.5">
+            <p className="text-[10px] uppercase tracking-widest text-[#64748B] font-semibold mb-1.5">Tokens</p>
             <div className="flex flex-wrap gap-1.5">
               {TOKEN_HELP.map(([token, label]) => (
                 <button
                   key={token}
                   type="button"
                   onClick={() => setPattern((p) => `${p || ""}${token}`)}
-                  className="text-[11px] px-1.5 py-0.5 rounded bg-[#EBF3FF] text-[#1D4ED8] border border-[#BFD7FF] hover:bg-[#EBF3FF]"
+                  className="min-h-[34px] text-xs px-2.5 py-1 rounded-lg bg-[#EBF3FF] text-[#1D4ED8] border border-[#BFD7FF] hover:bg-[#DCEBFF]"
                 >
                   {token} <span className="text-[#64748B]">{label}</span>
                 </button>
@@ -97,16 +97,16 @@ export default function ProductionSettingsDialog({ open, onClose, settings, user
             </div>
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <label className={labelClass}>Default capacity (cartons / hour)</label>
             <Input type="number" min="1" value={defaultCph} onChange={(e) => setDefaultCph(e.target.value)} className={inputClass} />
-            <p className="text-[11px] text-[#64748B]">Used for run-time estimates when a machine has no capacity set.</p>
+            <p className="text-xs text-[#64748B]">Fallback when machine capacity is unset.</p>
           </div>
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => setPattern(BATCH_PATTERN_DEFAULT)} className={subtleButton} disabled={saving}>Reset pattern</Button>
-          <Button onClick={save} disabled={saving} className={primaryButton}>
+          <Button variant="outline" onClick={() => setPattern(BATCH_PATTERN_DEFAULT)} className={`${subtleButton} w-full sm:w-auto`} disabled={saving}>Reset</Button>
+          <Button onClick={save} disabled={saving} className={`${primaryButton} w-full sm:w-auto`}>
             {saving && <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />}
             {saving ? "Saving..." : "Save"}
           </Button>

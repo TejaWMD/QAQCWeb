@@ -16,16 +16,16 @@ export default function OTSpendByLineChart({ data = [] }) {
   const maxSpend = Math.max(...data.map((d) => d.spend), 0);
 
   return (
-    <div className="h-full w-full min-h-[200px]">
+    <div className="h-full w-full min-h-[200px] min-w-0">
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: isCompact ? 12 : 4 }}>
+        <BarChart data={data} margin={{ top: 10, right: isCompact ? 8 : 12, left: 0, bottom: isCompact ? 12 : 4 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="#efd5b6" vertical={false} />
           <XAxis
             dataKey="line"
             interval={0}
-            angle={isCompact && data.length > 4 ? -28 : 0}
-            textAnchor={isCompact && data.length > 4 ? "end" : "middle"}
-            height={isCompact && data.length > 4 ? 42 : 26}
+            angle={isCompact && data.length > 3 ? -28 : 0}
+            textAnchor={isCompact && data.length > 3 ? "end" : "middle"}
+            height={isCompact && data.length > 3 ? 44 : 26}
             tickFormatter={(v) => shortLabel(v, isCompact ? 8 : 12)}
             tick={{ fontSize: 10, fill: "#51426e" }}
             tickLine={false}
@@ -35,8 +35,8 @@ export default function OTSpendByLineChart({ data = [] }) {
             tick={{ fontSize: 10, fill: "#aa907a" }}
             tickLine={false}
             axisLine={false}
-            width={isCompact ? 46 : 52}
-            tickFormatter={(v) => `RM${v}`}
+            width={isCompact ? 48 : 54}
+            tickFormatter={(v) => (v >= 1000 ? `RM${(v / 1000).toFixed(1)}k` : `RM${v}`)}
           />
           <Tooltip
             {...BRAND_TOOLTIP_PROPS}

@@ -165,7 +165,7 @@ export default function NotificationBell({ compact = false, suppressToasts = fal
           title="Notifications"
           aria-label="Notifications"
           className={`relative inline-flex items-center justify-center rounded-full border border-white/20 bg-white/10 text-[#efd5b6] hover:text-white hover:bg-white/20 transition-colors shrink-0 ${
-            compact ? "w-8 h-8" : "w-9 h-9"
+            compact ? "w-9 h-9" : "w-10 h-10"
           }`}
         >
           <Bell className="w-4 h-4" />
@@ -178,7 +178,7 @@ export default function NotificationBell({ compact = false, suppressToasts = fal
       </PopoverTrigger>
       <PopoverContent
         align="end"
-        className="w-[calc(100vw-1rem)] sm:w-96 p-0 bg-white border-2 border-[#efd5b6] text-[#51426e] shadow-2xl rounded-2xl overflow-hidden"
+        className="w-[calc(100vw-24px)] sm:w-96 p-0 bg-white border-2 border-[#efd5b6] text-[#51426e] shadow-2xl rounded-2xl overflow-hidden"
       >
         <div className="px-3.5 py-2.5 border-b border-[#efd5b6] bg-[#efd5b6]/40 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -204,8 +204,8 @@ export default function NotificationBell({ compact = false, suppressToasts = fal
                     : "text-[#c48044] hover:bg-[#fab247]/20"
                 }`}
               >
-                <BellRing className="w-3 h-3 mr-1" />
-                {pushStatus.isSubscribed ? "Push On" : "Enable Push"}
+                <BellRing className="w-3.5 h-3.5 mr-1" />
+                {pushStatus.isSubscribed ? "Push On" : "Push Off"}
               </Button>
             )}
             {unreadCount > 0 && (
@@ -214,18 +214,18 @@ export default function NotificationBell({ compact = false, suppressToasts = fal
                 variant="ghost"
                 size="sm"
                 onClick={handleMarkAll}
-                className="h-6 px-2 text-[11px] text-[#51426e] hover:bg-[#efd5b6]"
+                className="h-8 px-2.5 text-xs text-[#51426e] hover:bg-[#efd5b6]"
               >
                 <CheckCheck className="w-3.5 h-3.5 mr-1" />
-                Mark all read
+                Read all
               </Button>
             )}
           </div>
         </div>
         <div className="max-h-80 overflow-y-auto divide-y divide-[#efd5b6]">
           {myNotifications.length === 0 ? (
-            <p className="px-4 py-8 text-center text-xs text-[#756256]">
-              No notifications yet.
+            <p className="px-4 py-8 text-center text-sm text-[#756256]">
+              No notifications.
             </p>
           ) : (
             myNotifications.slice(0, 30).map((item) => {

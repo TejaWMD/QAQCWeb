@@ -168,7 +168,7 @@ export default function EcomDeletedTab() {
                         <td className="px-4 py-3 text-slate-300 whitespace-nowrap">
                           {order.deleted_by_name || '—'}
                         </td>
-                        <td className="px-4 py-3 text-center text-slate-200 whitespace-nowrap">
+                        <td className="px-4 py-3 text-center text-slate-200 whitespace-nowrap tabular-nums">
                           {orderItems.length}
                         </td>
                         <td className="px-4 py-3 text-center whitespace-nowrap">
@@ -184,16 +184,16 @@ export default function EcomDeletedTab() {
                           <td colSpan={7} className="px-4 py-3 border-b border-[#1e293b]">
                             {orderItems.length === 0 ? (
                               <p className="text-xs text-slate-400 text-center py-2">
-                                No items recorded
+                                No items
                               </p>
                             ) : (
                               <table className="w-full text-xs mb-3">
                                 <thead>
                                   <tr className="border-b border-[#1e293b] text-slate-400">
-                                    <th className="text-left font-medium px-3 py-2">Item Name</th>
-                                    <th className="text-left font-medium px-3 py-2">Batch Number</th>
-                                    <th className="text-left font-medium px-3 py-2">Expiry Date</th>
-                                    <th className="text-right font-medium px-3 py-2">Qty</th>
+                                    <th className="text-left font-medium px-3 py-2 whitespace-nowrap">Item Name</th>
+                                    <th className="text-left font-medium px-3 py-2 whitespace-nowrap">Batch Number</th>
+                                    <th className="text-left font-medium px-3 py-2 whitespace-nowrap">Expiry Date</th>
+                                    <th className="text-right font-medium px-3 py-2 whitespace-nowrap">Qty</th>
                                   </tr>
                                 </thead>
                                 <tbody>
@@ -202,13 +202,13 @@ export default function EcomDeletedTab() {
                                       <td className="px-3 py-2 font-medium text-slate-100">
                                         {it.item_name}
                                       </td>
-                                      <td className="px-3 py-2 text-slate-300 font-mono">
+                                      <td className="px-3 py-2 text-slate-300 font-mono whitespace-nowrap">
                                         {it.batch_number || '—'}
                                       </td>
-                                      <td className="px-3 py-2 text-slate-400">
+                                      <td className="px-3 py-2 text-slate-400 whitespace-nowrap">
                                         {it.expiry_date || '—'}
                                       </td>
-                                      <td className="px-3 py-2 text-right">
+                                      <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
                                         <span className="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 font-semibold">
                                           ×{it.quantity}
                                         </span>
@@ -254,7 +254,7 @@ export default function EcomDeletedTab() {
             </table>
           </div>
 
-          <div className="lg:hidden space-y-2">
+          <div className="lg:hidden space-y-3">
             {orders.map((order) => {
               const orderItems = items[order.id] || [];
               const isExpanded = expandedOrder === order.id;
@@ -266,25 +266,25 @@ export default function EcomDeletedTab() {
                   <button
                     type="button"
                     onClick={() => setExpandedOrder(isExpanded ? null : order.id)}
-                    className="w-full p-4 flex items-center justify-between text-left"
+                    className="w-full p-4 flex items-start justify-between gap-3 text-left"
                   >
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <p className="font-semibold font-mono text-sm text-white">
+                        <p className="font-semibold font-mono text-sm text-white break-all">
                           {order.order_code}
                         </p>
                         <OrderStatusBadge status={order.status} />
                         <PlatformBadge platform={order.platform} />
                       </div>
-                      <p className="text-xs text-slate-400 mt-1">
+                      <p className="text-xs text-slate-400 mt-1.5">
                         Deleted: {formatDateTime(order.deleted_at)}
                       </p>
                       {order.deleted_by_name && (
-                        <p className="text-xs text-slate-400">By: {order.deleted_by_name}</p>
+                        <p className="text-xs text-slate-400 mt-0.5">By: {order.deleted_by_name}</p>
                       )}
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-xs text-slate-400">{orderItems.length} items</span>
+                    <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
+                      <span className="text-xs text-slate-400 whitespace-nowrap">{orderItems.length} items</span>
                       {isExpanded ? (
                         <ChevronUp className="w-4 h-4 text-slate-400" />
                       ) : (
@@ -293,17 +293,17 @@ export default function EcomDeletedTab() {
                     </div>
                   </button>
                   {isExpanded && (
-                    <div className="border-t border-[#1e293b] p-3 space-y-2 bg-[#0b101b]">
+                    <div className="border-t border-[#1e293b] p-3.5 space-y-2.5 bg-[#0b101b]">
                       {orderItems.length === 0 ? (
-                        <p className="text-xs text-slate-400 text-center py-2">No items recorded</p>
+                        <p className="text-xs text-slate-400 text-center py-2">No items</p>
                       ) : (
                         orderItems.map((it) => (
                           <div
                             key={it.id}
-                            className="flex items-center gap-3 p-2.5 bg-[#111827] border border-[#1e293b] rounded-lg"
+                            className="flex items-center gap-3 p-3 bg-[#111827] border border-[#1e293b] rounded-lg"
                           >
                             <div className="flex-1 min-w-0">
-                              <p className="text-sm font-medium text-white truncate">
+                              <p className="text-sm font-medium text-white break-words leading-snug">
                                 {it.item_name}
                               </p>
                               {it.batch_number && (
@@ -312,18 +312,18 @@ export default function EcomDeletedTab() {
                                 </span>
                               )}
                             </div>
-                            <span className="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 font-semibold text-sm">
+                            <span className="px-2.5 py-1 rounded bg-cyan-500/15 text-cyan-300 font-semibold text-sm shrink-0 tabular-nums">
                               ×{it.quantity}
                             </span>
                           </div>
                         ))
                       )}
-                      <div className="flex gap-2 pt-1">
+                      <div className="flex gap-2.5 pt-1">
                         <button
                           type="button"
                           onClick={() => restore(order.id)}
                           disabled={actionId === order.id}
-                          className="flex-1 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium flex items-center justify-center gap-1.5 disabled:opacity-50"
+                          className="flex-1 min-h-[44px] py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium flex items-center justify-center gap-1.5 disabled:opacity-50"
                         >
                           <RotateCcw className="w-4 h-4" />
                           {actionId === order.id ? '...' : 'Restore'}
@@ -332,7 +332,7 @@ export default function EcomDeletedTab() {
                           type="button"
                           onClick={() => permanentDelete(order.id)}
                           disabled={actionId === order.id}
-                          className="flex-1 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-sm font-medium flex items-center justify-center gap-1.5 disabled:opacity-50"
+                          className="flex-1 min-h-[44px] py-2.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-sm font-medium flex items-center justify-center gap-1.5 disabled:opacity-50"
                         >
                           <Trash2 className="w-4 h-4" />
                           Delete

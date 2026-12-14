@@ -5,12 +5,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableScrollBox } from "@/components/ui/TableScrollBox";
 import { Download, RotateCcw } from "lucide-react";
 import { MOVEMENT_CSV_COLUMNS, MOVEMENT_TYPES, fmtQty, loadPackagingSettings } from "@/lib/packaging";
 import { downloadCsv, todayStr } from "@/lib/warehouse";
 import { fmtDay } from "@/lib/labels";
 
-const FIELD = "bg-white border-[#E2E8F0] text-[#0F294A]";
+const FIELD = "w-full min-h-[44px] sm:min-h-[40px] bg-white border-[#E2E8F0] text-[#0F294A]";
 const EMPTY = { from: "", to: "", item: "all", category: "all", type: "all", user: "all" };
 
 const TYPE_STYLES = {
@@ -134,26 +135,26 @@ export default function PackagingMovements({ embedded = false }) {
   const hasFilters = Object.entries(filters).some(([k, v]) => v !== EMPTY[k]);
 
   return (
-    <div className={embedded ? "space-y-4" : "min-h-screen bg-[#F6F8FC] p-4 md:p-6 space-y-4"}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className={embedded ? "space-y-4 sm:space-y-5" : "min-h-screen bg-[#F6F8FC] p-4 sm:p-6 space-y-4 sm:space-y-5"}>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         {!embedded ? (
-          <h2 className="text-[#0F294A] text-lg font-semibold">Stock Movements</h2>
+          <h2 className="text-[#0F294A] text-xl sm:text-2xl font-bold tracking-tight">Stock Movements</h2>
         ) : (
           <p className="text-xs text-[#64748B]">{loading ? "Loading…" : `${rows.length} movements`}</p>
         )}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 w-full sm:w-auto">
           {hasFilters && (
-            <Button onClick={() => setFilters(EMPTY)} size="sm" variant="ghost" className="text-[#64748B] hover:text-[#0F294A]">
-              <RotateCcw className="w-3.5 h-3.5 mr-1" /> Clear
+            <Button onClick={() => setFilters(EMPTY)} size="sm" variant="ghost" className="min-h-[44px] sm:min-h-[40px] flex-1 sm:flex-none text-[#64748B] hover:text-[#0F294A]">
+              <RotateCcw className="w-4 h-4 mr-1.5" /> Clear
             </Button>
           )}
-          <Button onClick={exportCsv} disabled={exporting} size="sm" variant="outline" className="border-[#E2E8F0] bg-white text-[#0F294A] hover:bg-[#F1F5F9]">
-            <Download className="w-3.5 h-3.5 mr-1.5" /> {exporting ? "Exporting..." : "Export CSV"}
+          <Button onClick={exportCsv} disabled={exporting} size="sm" variant="outline" className="min-h-[44px] sm:min-h-[40px] flex-1 sm:flex-none border-[#E2E8F0] bg-white text-[#0F294A] hover:bg-[#F1F5F9]">
+            <Download className="w-4 h-4 mr-1.5" /> {exporting ? "Exporting..." : "Export CSV"}
           </Button>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-6 gap-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
         <Input type="date" aria-label="From date" title="From date" value={filters.from} onChange={(e) => set("from", e.target.value)} className={FIELD} />
         <Input type="date" aria-label="To date" title="To date" value={filters.to} onChange={(e) => set("to", e.target.value)} className={FIELD} />
         <Select value={filters.item} onValueChange={(v) => set("item", v)}>
@@ -186,30 +187,30 @@ export default function PackagingMovements({ embedded = false }) {
         </Select>
       </div>
 
-      <div className="rounded-xl border border-[#E2E8F0] bg-white p-3">
-        <div className="overflow-x-auto">
-          <Table>
+      <div className="rounded-xl border border-[#E2E8F0] bg-white overflow-hidden">
+        <TableScrollBox>
+          <Table className="min-w-[840px]">
             <TableHeader>
               <TableRow className="border-[#E2E8F0] hover:bg-transparent">
-                <TableHead className="text-[#64748B]">Date</TableHead>
-                <TableHead className="text-[#64748B]">Item</TableHead>
-                <TableHead className="text-[#64748B]">Type</TableHead>
-                <TableHead className="text-[#64748B] text-right">Qty</TableHead>
-                <TableHead className="text-[#64748B]">Batch</TableHead>
-                <TableHead className="text-[#64748B]">Rack</TableHead>
-                <TableHead className="text-[#64748B]">Order</TableHead>
-                <TableHead className="text-[#64748B]">User</TableHead>
-                <TableHead className="text-[#64748B]">Remarks</TableHead>
+                <TableHead className="text-[#64748B] whitespace-nowrap">Date</TableHead>
+                <TableHead className="text-[#64748B] whitespace-nowrap">Item</TableHead>
+                <TableHead className="text-[#64748B] whitespace-nowrap">Type</TableHead>
+                <TableHead className="text-[#64748B] text-right whitespace-nowrap">Qty</TableHead>
+                <TableHead className="text-[#64748B] whitespace-nowrap">Batch</TableHead>
+                <TableHead className="text-[#64748B] whitespace-nowrap">Rack</TableHead>
+                <TableHead className="text-[#64748B] whitespace-nowrap">Order</TableHead>
+                <TableHead className="text-[#64748B] whitespace-nowrap">User</TableHead>
+                <TableHead className="text-[#64748B] whitespace-nowrap">Remarks</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {!loading && rows.length === 0 && (
-                <TableRow><TableCell colSpan={9} className="text-[#64748B] text-center py-6">No movements.</TableCell></TableRow>
+                <TableRow><TableCell colSpan={9} className="text-[#64748B] text-center py-8">No movements.</TableCell></TableRow>
               )}
               {rows.map((m) => (
                 <TableRow key={m.id} className="border-[#E2E8F0] hover:bg-[#F1F5F9]">
                   <TableCell className="text-[#64748B] whitespace-nowrap">{fmtDay(m.movement_date || m.created_date)}</TableCell>
-                  <TableCell className="text-[#0F294A] whitespace-nowrap">{m.item_code}</TableCell>
+                  <TableCell className="text-[#0F294A] font-medium whitespace-nowrap">{m.item_code}</TableCell>
                   <TableCell className={`font-medium whitespace-nowrap ${TYPE_STYLES[m.type] || "text-[#64748B]"}`}>{m.type}</TableCell>
                   <TableCell className="text-right text-[#0F294A] whitespace-nowrap">
                     {m.type === "Adjustment" && Number(m.quantity) > 0 ? "+" : ""}
@@ -224,10 +225,10 @@ export default function PackagingMovements({ embedded = false }) {
               ))}
             </TableBody>
           </Table>
-        </div>
+        </TableScrollBox>
         {hasMore && (
-          <div className="pt-3 text-center">
-            <Button variant="outline" onClick={loadMore} disabled={loadingMore} className="border-[#E2E8F0] bg-transparent text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F294A]">
+          <div className="p-3 border-t border-[#E2E8F0] text-center">
+            <Button variant="outline" onClick={loadMore} disabled={loadingMore} className="min-h-[44px] sm:min-h-[40px] w-full sm:w-auto border-[#E2E8F0] bg-transparent text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F294A]">
               {loadingMore ? "Loading…" : "Load more"}
             </Button>
           </div>

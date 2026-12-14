@@ -17,8 +17,8 @@ const objectives = ["Regular shift run", "Production Catch-up", "Maintenance", "
 
 function Field({ label, children }) {
   return (
-    <div>
-      <Label className="text-xs text-slate-500 mb-1 block">{label}</Label>
+    <div className="min-w-0">
+      <Label className="text-xs text-slate-500 mb-1.5 block">{label}</Label>
       {children}
     </div>
   );
@@ -26,8 +26,8 @@ function Field({ label, children }) {
 
 function SummaryItem({ label, value, color = "text-slate-800" }) {
   return (
-    <div className="bg-white rounded-lg border border-slate-200 px-3 py-2">
-      <p className="text-xs text-slate-500">{label}</p>
+    <div className="bg-white rounded-lg border border-slate-200 px-3 py-2 min-w-0">
+      <p className="text-xs text-slate-500 truncate">{label}</p>
       <p className={`text-sm font-semibold ${color}`}>{value}</p>
     </div>
   );
@@ -104,7 +104,7 @@ export default function OperationLogModal({ open, onClose, onSave, editData }) {
   const handleSubmit = async () => {
     if (saving) return;
     if (!formData.production_line || !formData.product_sku) {
-      toast.error("Please select both a Production Line and a Product / SKU.");
+      toast.error("Select a Production Line and Product / SKU.");
       return;
     }
     setSaving(true);
@@ -127,128 +127,130 @@ export default function OperationLogModal({ open, onClose, onSave, editData }) {
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="max-w-3xl max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{editData ? "Edit Operation Log Entry" : "New Operation Log Entry"}</DialogTitle>
+          <DialogTitle>{editData ? "Edit Operation Record" : "New Operation Record"}</DialogTitle>
         </DialogHeader>
 
-        <div>
-          <h4 className="text-sm font-semibold text-slate-700 mb-2.5">Shift Details</h4>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            <Field label="Date">
-              <Input type="date" value={formData.ot_date} onChange={(e) => update("ot_date", e.target.value)} />
-            </Field>
-            <Field label="Packaging Line">
-              <SearchableSelect
-                value={formData.production_line || ""}
-                onValueChange={(v) => update("production_line", v)}
-                options={Array.from(new Set([...productionLines, ...BASELINE_PACKAGING_LINES]))}
-                placeholder="Select packaging line..."
-                searchPlaceholder="Search packaging line..."
-                allowCustom
-              />
-            </Field>
-            <Field label="Product / SKU">
-              <SearchableSelect
-                value={formData.product_sku}
-                onValueChange={(v) => {
-                  const prod = opts.products.find((p) => p.product_code === v || p.product_name === v || p.value === v);
-                  const resolvedName = prod?.product_name || v;
-                  setFormData((prev) => ({
-                    ...prev,
-                    product_sku: resolvedName,
-                    product_name: resolvedName,
-                  }));
-                }}
-                options={opts.products.map((p) => ({
-                  value: p.product_name || p.product_code,
-                  label: p.product_name || p.product_code,
-                  sublabel: p.brand,
-                }))}
-                placeholder="Select product..."
-                searchPlaceholder="Search product..."
-                allowCustom
-              />
-            </Field>
-            <Field label="Task">
-              <SearchableSelect
-                value={formData.task}
-                onValueChange={(v) => update("task", v)}
-                options={taskOptions}
-                placeholder="Select task..."
-                searchPlaceholder="Search task..."
-                allowCustom
-              />
-            </Field>
-            <Field label="Staff Count">
-              <Input type="number" value={formData.staff_count} onChange={(e) => update("staff_count", e.target.value)} />
-            </Field>
-            <Field label="Name">
-              <Input
-                value={formData.staff_name || ""}
-                onChange={(e) => update("staff_name", e.target.value)}
-                placeholder="Enter staff name..."
-              />
-            </Field>
-            <Field label="Objective">
-              <Select value={formData.ot_objective} onValueChange={(v) => update("ot_objective", v)}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {objectiveChoices.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </Field>
+        <div className="space-y-4 sm:space-y-5">
+          <div>
+            <h4 className="text-sm font-semibold text-slate-700 mb-2.5">Shift Details</h4>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              <Field label="Date">
+                <Input type="date" value={formData.ot_date} onChange={(e) => update("ot_date", e.target.value)} />
+              </Field>
+              <Field label="Packaging Line">
+                <SearchableSelect
+                  value={formData.production_line || ""}
+                  onValueChange={(v) => update("production_line", v)}
+                  options={Array.from(new Set([...productionLines, ...BASELINE_PACKAGING_LINES]))}
+                  placeholder="Select line..."
+                  searchPlaceholder="Search line..."
+                  allowCustom
+                />
+              </Field>
+              <Field label="Product / SKU">
+                <SearchableSelect
+                  value={formData.product_sku}
+                  onValueChange={(v) => {
+                    const prod = opts.products.find((p) => p.product_code === v || p.product_name === v || p.value === v);
+                    const resolvedName = prod?.product_name || v;
+                    setFormData((prev) => ({
+                      ...prev,
+                      product_sku: resolvedName,
+                      product_name: resolvedName,
+                    }));
+                  }}
+                  options={opts.products.map((p) => ({
+                    value: p.product_name || p.product_code,
+                    label: p.product_name || p.product_code,
+                    sublabel: p.brand,
+                  }))}
+                  placeholder="Select product..."
+                  searchPlaceholder="Search product..."
+                  allowCustom
+                />
+              </Field>
+              <Field label="Task">
+                <SearchableSelect
+                  value={formData.task}
+                  onValueChange={(v) => update("task", v)}
+                  options={taskOptions}
+                  placeholder="Select task..."
+                  searchPlaceholder="Search task..."
+                  allowCustom
+                />
+              </Field>
+              <Field label="Staff Count">
+                <Input type="number" value={formData.staff_count} onChange={(e) => update("staff_count", e.target.value)} />
+              </Field>
+              <Field label="Name">
+                <Input
+                  value={formData.staff_name || ""}
+                  onChange={(e) => update("staff_name", e.target.value)}
+                  placeholder="Staff name..."
+                />
+              </Field>
+              <Field label="Objective">
+                <Select value={formData.ot_objective} onValueChange={(v) => update("ot_objective", v)}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {objectiveChoices.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </Field>
+            </div>
           </div>
-        </div>
 
-        <div>
-          <h4 className="text-sm font-semibold text-slate-700 mb-2.5">Timing</h4>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <Field label="Start">
-              <Input type="datetime-local" value={formData.ot_start} onChange={(e) => update("ot_start", e.target.value)} />
-            </Field>
-            <Field label="End">
-              <Input type="datetime-local" value={formData.ot_end} onChange={(e) => update("ot_end", e.target.value)} />
-            </Field>
-            <Field label="Hourly Rate (RM)">
-              <Input type="number" step="0.01" value={formData.hourly_ot_rate} onChange={(e) => update("hourly_ot_rate", e.target.value)} />
-            </Field>
+          <div>
+            <h4 className="text-sm font-semibold text-slate-700 mb-2.5">Timing</h4>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              <Field label="Start">
+                <Input type="datetime-local" value={formData.ot_start} onChange={(e) => update("ot_start", e.target.value)} />
+              </Field>
+              <Field label="End">
+                <Input type="datetime-local" value={formData.ot_end} onChange={(e) => update("ot_end", e.target.value)} />
+              </Field>
+              <Field label="Hourly Rate (RM)">
+                <Input type="number" step="0.01" value={formData.hourly_ot_rate} onChange={(e) => update("hourly_ot_rate", e.target.value)} />
+              </Field>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mt-3">
+              <SummaryItem label="OT Hours" value={m.ot_duration_hours.toFixed(2)} />
+              <SummaryItem label="OT Man-Hours" value={m.ot_man_hours.toFixed(1)} />
+              <SummaryItem label="OT Spend" value={`RM ${m.expenditure_ot_man_hr.toFixed(2)}`} color="text-amber-600" />
+            </div>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mt-3">
-            <SummaryItem label="OT Hrs (by Staff Rule)" value={m.ot_duration_hours.toFixed(2)} />
-            <SummaryItem label="OT Man-Hours" value={m.ot_man_hours.toFixed(1)} />
-            <SummaryItem label="OT Spend" value={`RM ${m.expenditure_ot_man_hr.toFixed(2)}`} color="text-amber-600" />
-          </div>
-        </div>
 
-        <div>
-          <h4 className="text-sm font-semibold text-slate-700 mb-2.5">Production Output</h4>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <Field label="Planned Qty">
-              <Input type="number" value={formData.planned_ot_qty} onChange={(e) => update("planned_ot_qty", e.target.value)} placeholder="—" />
-            </Field>
-            <Field label="Actual Good Output">
-              <Input type="number" value={formData.actual_good_output} onChange={(e) => update("actual_good_output", e.target.value)} />
-            </Field>
-            <Field label="Rejected / Wasted Qty">
-              <Input type="number" value={formData.rejected_wasted_qty} onChange={(e) => update("rejected_wasted_qty", e.target.value)} />
-            </Field>
-            <Field label="Downtime (min)">
-              <Input type="number" value={formData.downtime_min} onChange={(e) => update("downtime_min", e.target.value)} />
-            </Field>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mt-3">
-            <SummaryItem label="Quality Yield %" value={`${m.ot_quality_yield_pct.toFixed(1)}%`} color={m.ot_quality_yield_pct >= 95 ? "text-green-600" : "text-red-500"} />
-            <SummaryItem label="Output Variance" value={m.output_variance.toLocaleString()} color={m.output_variance >= 0 ? "text-green-600" : "text-red-500"} />
-            <SummaryItem label="Achievement %" value={`${m.achievement_pct.toFixed(1)}%`} color={m.achievement_pct >= 90 ? "text-green-600" : "text-red-500"} />
-            <SummaryItem label="Good Output / Man-Hr" value={m.good_output_per_man_hour.toFixed(1)} />
-            <SummaryItem label="Actual UPM" value={m.actual_upm.toFixed(2)} />
-            <SummaryItem label="Net Productive (hrs)" value={m.net_productive_ot_hours.toFixed(2)} />
+          <div>
+            <h4 className="text-sm font-semibold text-slate-700 mb-2.5">Production Output</h4>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <Field label="Planned Qty">
+                <Input type="number" value={formData.planned_ot_qty} onChange={(e) => update("planned_ot_qty", e.target.value)} placeholder="—" />
+              </Field>
+              <Field label="Good Output">
+                <Input type="number" value={formData.actual_good_output} onChange={(e) => update("actual_good_output", e.target.value)} />
+              </Field>
+              <Field label="Rejected Qty">
+                <Input type="number" value={formData.rejected_wasted_qty} onChange={(e) => update("rejected_wasted_qty", e.target.value)} />
+              </Field>
+              <Field label="Downtime (min)">
+                <Input type="number" value={formData.downtime_min} onChange={(e) => update("downtime_min", e.target.value)} />
+              </Field>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mt-3">
+              <SummaryItem label="Yield %" value={`${m.ot_quality_yield_pct.toFixed(1)}%`} color={m.ot_quality_yield_pct >= 95 ? "text-green-600" : "text-red-500"} />
+              <SummaryItem label="Variance" value={m.output_variance.toLocaleString()} color={m.output_variance >= 0 ? "text-green-600" : "text-red-500"} />
+              <SummaryItem label="Achieve %" value={`${m.achievement_pct.toFixed(1)}%`} color={m.achievement_pct >= 90 ? "text-green-600" : "text-red-500"} />
+              <SummaryItem label="Good / Man-Hr" value={m.good_output_per_man_hour.toFixed(1)} />
+              <SummaryItem label="Actual UPM" value={m.actual_upm.toFixed(2)} />
+              <SummaryItem label="Net Prod (hrs)" value={m.net_productive_ot_hours.toFixed(2)} />
+            </div>
           </div>
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
-          <Button onClick={handleSubmit} disabled={saving} className="bg-sky-600 hover:bg-sky-700 text-white">
-            {saving ? "Saving..." : editData ? "Update Operation Log" : "Save Operation Log"}
+          <Button variant="outline" onClick={onClose} disabled={saving} className="min-h-[44px] sm:min-h-[40px] w-full sm:w-auto">Cancel</Button>
+          <Button onClick={handleSubmit} disabled={saving} className="bg-sky-600 hover:bg-sky-700 text-white min-h-[44px] sm:min-h-[40px] w-full sm:w-auto">
+            {saving ? "Saving..." : editData ? "Save Changes" : "Save Record"}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -20,11 +20,10 @@ export default function LineUpmBaselineChart({ data = [] }) {
 
   return (
     <div className="bg-white rounded-2xl border-2 border-[#efd5b6] p-4 sm:p-5 flex flex-col shadow-sm min-w-0">
-      <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1">
+      <div className="flex flex-wrap items-center justify-between gap-1.5 mb-3">
         <h3 className="font-bold text-[#51426e] text-sm sm:text-base">Line UPM vs Baseline</h3>
         <span className="text-xs text-[#aa907a] font-medium">Units / min</span>
       </div>
-      <p className="text-xs text-[#aa907a] mb-3">Average actual UPM vs theoretical baseline per line</p>
       <div className="flex-1 min-h-[190px] w-full">
         {data.length === 0 ? (
           <div className="h-[190px] flex items-center justify-center text-[#aa907a] text-sm">

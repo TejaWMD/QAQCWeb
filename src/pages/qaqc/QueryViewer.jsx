@@ -60,13 +60,13 @@ const RELATION_META = {
 
 function FilterPills({ options, value, onChange, activeClass }) {
   return (
-    <div className="flex flex-wrap items-center bg-[#131926] border border-[#1e2740] rounded-lg p-0.5 gap-0.5">
+    <div className="flex flex-wrap items-center bg-[#131926] border border-[#1e2740] rounded-lg p-1 gap-1 w-full sm:w-auto">
       {options.map((opt) => (
         <button
           key={opt.key}
           type="button"
           onClick={() => onChange(opt.key)}
-          className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+          className={`flex-1 sm:flex-none min-h-[38px] sm:min-h-[34px] px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
             value === opt.key
               ? activeClass
               : "text-[#94a3b8] hover:text-white"
@@ -206,7 +206,7 @@ export default function QueryViewer() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#0a0e17] p-3 sm:p-5 lg:p-6 space-y-4">
+    <div className="min-h-screen bg-[#0a0e17] p-4 sm:p-6 space-y-4 sm:space-y-5">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -218,7 +218,7 @@ export default function QueryViewer() {
               QAQC Queries
             </h1>
             <p className="text-xs text-[#94a3b8]">
-              Read-only sync of Muttha queries · Submit or reply in the{" "}
+              Read-only sync · Reply in{" "}
               <a
                 href={WMD_HUB_URL}
                 target="_blank"
@@ -231,9 +231,9 @@ export default function QueryViewer() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
           {lastUpdated && (
-            <span className="text-[11px] text-[#64748b]">
+            <span className="text-[11px] text-[#64748b] w-full sm:w-auto">
               Synced {lastUpdated.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
             </span>
           )}
@@ -243,7 +243,7 @@ export default function QueryViewer() {
             size="sm"
             onClick={() => loadQueries(true)}
             disabled={refreshing}
-            className="h-8 rounded-lg bg-[#131926] border-[#1e2740] text-[#e2e8f0] hover:bg-[#1e2740] hover:text-white gap-1.5 text-xs"
+            className="flex-1 sm:flex-none min-h-[44px] sm:min-h-[38px] px-3.5 rounded-lg bg-[#131926] border-[#1e2740] text-[#e2e8f0] hover:bg-[#1e2740] hover:text-white gap-1.5 text-xs"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
             Refresh
@@ -252,7 +252,7 @@ export default function QueryViewer() {
             href={WMD_HUB_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#2563eb]/20 border border-[#3b82f6]/40 text-[#60a5fa] hover:bg-[#2563eb]/30 hover:text-white text-xs font-medium transition-colors"
+            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3.5 rounded-lg bg-[#2563eb]/20 border border-[#3b82f6]/40 text-[#60a5fa] hover:bg-[#2563eb]/30 hover:text-white text-xs font-medium transition-colors"
           >
             <span>Query Portal</span>
             <ExternalLink className="w-3.5 h-3.5" />
@@ -261,11 +261,11 @@ export default function QueryViewer() {
       </div>
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {kpiCards.map((kpi) => (
           <div
             key={kpi.label}
-            className="rounded-xl bg-[#0e131d] border border-[#1e2740] px-4 py-3"
+            className="rounded-xl bg-[#0e131d] border border-[#1e2740] px-4 py-3.5"
           >
             <p className={`text-[11px] uppercase tracking-wider font-semibold ${kpi.labelTone}`}>
               {kpi.label}
@@ -276,18 +276,18 @@ export default function QueryViewer() {
       </div>
 
       {/* Search & Filter Bar */}
-      <div className="rounded-xl bg-[#0e131d] border border-[#1e2740] p-3 flex flex-col lg:flex-row gap-2.5 lg:items-center lg:justify-between">
-        <div className="relative flex-1 max-w-md">
+      <div className="rounded-xl bg-[#0e131d] border border-[#1e2740] p-3.5 sm:p-4 flex flex-col lg:flex-row gap-3 lg:items-center lg:justify-between">
+        <div className="relative flex-1 lg:max-w-md w-full">
           <Search className="w-4 h-4 text-[#64748b] absolute left-3 top-1/2 -translate-y-1/2" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search ID, title, sender, manager, or remark..."
-            className="pl-9 h-8 bg-[#131926] border-[#1e2740] text-white placeholder:text-[#64748b] text-xs sm:text-sm rounded-lg"
+            placeholder="Search ID, title, sender, manager..."
+            className="pl-9 min-h-[44px] sm:min-h-[40px] w-full bg-[#131926] border-[#1e2740] text-white placeholder:text-[#64748b] text-sm rounded-lg"
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
           <FilterPills
             options={STATUS_FILTERS}
             value={statusFilter}
@@ -340,11 +340,11 @@ export default function QueryViewer() {
 
       {/* Empty State */}
       {!loading && !errorState && filteredQueries.length === 0 && (
-        <div className="rounded-xl bg-[#0e131d] border border-[#1e2740] py-14 text-center space-y-1.5">
+        <div className="rounded-xl bg-[#0e131d] border border-[#1e2740] py-12 px-4 text-center space-y-1.5">
           <MessageSquareText className="w-7 h-7 text-[#475569] mx-auto" />
           <p className="text-sm font-medium text-white">No matching queries</p>
           <p className="text-xs text-[#64748b]">
-            Clear the search input or adjust your status/direction filters.
+            Try clearing search or filters.
           </p>
         </div>
       )}
@@ -415,7 +415,7 @@ export default function QueryViewer() {
                     <button
                       type="button"
                       onClick={() => setSelectedQueryId(q.queryId)}
-                      className="font-medium text-[#60a5fa] hover:text-[#93c5fd] hover:underline"
+                      className="min-h-[36px] px-2.5 py-1 rounded-md font-medium text-[#60a5fa] hover:text-[#93c5fd] hover:bg-[#131926] hover:underline"
                     >
                       Details
                     </button>
@@ -470,7 +470,7 @@ export default function QueryViewer() {
         open={Boolean(selectedQuery)}
         onOpenChange={(open) => !open && setSelectedQueryId(null)}
       >
-        <DialogContent className="max-w-2xl bg-[#0e131d] border-[#1e2740] text-white max-h-[90dvh] overflow-y-auto">
+        <DialogContent className="max-w-2xl bg-[#0e131d] border-[#1e2740] text-white max-h-[90dvh] overflow-y-auto p-4 sm:p-6">
           {selectedQuery && (
             <>
               <DialogHeader>

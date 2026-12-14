@@ -114,7 +114,7 @@ export default function FactorySidebar({
                 onClick={onClose}
                 title={isCollapsed ? item.label : undefined}
                 aria-label={item.label}
-                className={`relative flex items-center ${isCollapsed ? "w-11 h-11 mx-auto justify-center p-0 rounded-2xl" : "gap-3 px-3.5 py-2.5 rounded-2xl"} text-[15px] transition-all duration-200 ${
+                className={`relative flex items-center ${isCollapsed ? "w-11 h-11 mx-auto justify-center p-0 rounded-2xl" : "gap-3 px-3.5 py-2.5 min-h-[44px] rounded-2xl"} text-[15px] transition-all duration-200 ${
                   active
                     ? "bg-[#fab247] text-[#33274a] font-extrabold shadow-md ring-2 ring-[#f9ca76]/80 translate-x-0.5"
                     : "text-[#fff5e6] hover:text-white hover:bg-white/14 hover:translate-x-0.5 font-semibold"
@@ -159,7 +159,6 @@ export default function FactorySidebar({
           {!isCollapsed && (
             <div className="min-w-0">
               <span className="font-extrabold text-lg tracking-tight text-white block truncate leading-tight">WMG QAQC</span>
-              <span className="text-[11px] font-semibold text-[#f9ca76]/90 block truncate">Factory Workspace</span>
             </div>
           )}
         </button>
@@ -180,9 +179,9 @@ export default function FactorySidebar({
           type="button"
           onClick={onClose}
           aria-label="Close navigation menu"
-          className="lg:hidden w-8 h-8 rounded-full flex items-center justify-center text-[#efd5b6] hover:text-white hover:bg-white/15 shrink-0"
+          className="lg:hidden w-10 h-10 rounded-full flex items-center justify-center text-[#efd5b6] hover:text-white hover:bg-white/15 shrink-0"
         >
-          <X className="w-4 h-4" />
+          <X className="w-5 h-5" />
         </button>
       </div>
 
@@ -195,7 +194,7 @@ export default function FactorySidebar({
       </div>
 
       {user && (
-        <div className={`mt-auto border-t border-white/15 bg-[#413459] ${isCollapsed ? "p-2.5 flex flex-col items-center gap-2" : "px-4 py-3.5"}`}>
+        <div className={`mt-auto border-t border-white/15 bg-[#413459] safe-bottom ${isCollapsed ? "p-2.5 flex flex-col items-center gap-2" : "px-4 py-3.5"}`}>
           <div className={`flex items-center ${isCollapsed ? "flex-col gap-2" : "gap-2.5 min-w-0"}`}>
             <div
               title={isCollapsed ? (user.name || user.full_name || user.email || "User") : undefined}

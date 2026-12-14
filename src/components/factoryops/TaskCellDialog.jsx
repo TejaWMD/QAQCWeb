@@ -89,30 +89,30 @@ export default function TaskCellDialog({ task, onOpenChange, onUpdated }) {
             <StatusBadge status={task.status} />
           </div>
           {task.notes && <p className="text-xs text-[#64748B] bg-white border border-[#E2E8F0] rounded-md p-2.5">{task.notes}</p>}
-          <EvidenceUpload value={evidence} onChange={setEvidence} label="Evidence Attachment (required to close)" />
-          <p className="text-[11px] text-[#64748B] flex items-start gap-1.5">
+          <EvidenceUpload value={evidence} onChange={setEvidence} label="Evidence (required to close)" />
+          <p className="text-xs text-[#64748B] flex items-start gap-1.5">
             <Lock className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#1D4ED8]" />
-            A task can only be closed by uploading evidence. A manager then marks it Verified.
+            Attach evidence to complete; manager verifies.
           </p>
         </div>
         <DialogFooter className="sm:flex-wrap gap-2.5 pt-2">
           {["Open", "Pending"].includes(task.status) && canEdit && (
-            <Button disabled={busy} onClick={() => update("In Progress")} className="bg-[#0F294A] hover:bg-[#193B68] text-white font-semibold">
-              <PlayCircle className="w-4 h-4 mr-1" /> Start Task
+            <Button disabled={busy} onClick={() => update("In Progress")} className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] bg-[#0F294A] hover:bg-[#193B68] text-white font-semibold">
+              <PlayCircle className="w-4 h-4 mr-1" /> Start
             </Button>
           )}
           {canEdit && !["Completed", "Verified"].includes(task.status) && (
-            <Button disabled={busy || !hasEvidence} onClick={() => update("Completed")} className="bg-amber-600 hover:bg-amber-700 text-white font-semibold">
-              <BadgeCheck className="w-4 h-4 mr-1" /> Upload Evidence &amp; Complete
+            <Button disabled={busy || !hasEvidence} onClick={() => update("Completed")} className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] bg-amber-600 hover:bg-amber-700 text-white font-semibold">
+              <BadgeCheck className="w-4 h-4 mr-1" /> Complete
             </Button>
           )}
           {isManager && (
             <Button
               disabled={busy || !hasEvidence || task.status !== "Completed"}
               onClick={() => update("Verified")}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
             >
-              <BadgeCheck className="w-4 h-4 mr-1" /> Mark Verified
+              <BadgeCheck className="w-4 h-4 mr-1" /> Verify
             </Button>
           )}
         </DialogFooter>

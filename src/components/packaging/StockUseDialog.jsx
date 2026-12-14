@@ -8,7 +8,7 @@ import { loadMachineOptions } from "@/lib/masterOptions";
 import { todayStr } from "@/lib/warehouse";
 import { fmtDay } from "@/lib/labels";
 
-const FIELD = "bg-white border-[#E2E8F0] text-[#0F294A]";
+const FIELD = "w-full min-h-[44px] sm:min-h-[40px] bg-white border-[#E2E8F0] text-[#0F294A]";
 
 export default function StockUseDialog({ open, item, user, threshold = 0, onClose, onSaved }) {
   const [form, setForm] = useState({
@@ -97,33 +97,33 @@ export default function StockUseDialog({ open, item, user, threshold = 0, onClos
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose?.()}>
-      <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] max-h-[88vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="text-[#0F294A]">Use stock</DialogTitle>
+          <DialogTitle className="text-[#0F294A]">Use Stock</DialogTitle>
           <DialogDescription className="text-[#64748B] text-sm">
-            {item ? `${item.description || item.item_code} · available ${fmtQty(available)} ${item.unit || ""}` : ""}
+            {item ? `${item.description || item.item_code} · On hand: ${fmtQty(available)} ${item.unit || ""}` : ""}
           </DialogDescription>
         </DialogHeader>
 
         {fefoHint && (
-          <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] text-emerald-800">
-            FEFO suggestion: lot <span className="font-mono font-semibold">{fefoHint.batch_number}</span>
+          <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+            FEFO pick: <span className="font-mono font-semibold">{fefoHint.batch_number}</span>
             {fefoHint.expiry_date ? ` (exp ${fmtDay(fefoHint.expiry_date)})` : ""}
-            {fefoHint.rack_location ? ` · rack ${fefoHint.rack_location}` : ""}
+            {fefoHint.rack_location ? ` · Rack ${fefoHint.rack_location}` : ""}
           </div>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div className="space-y-1">
-            <label className="text-[10px] uppercase tracking-widest text-[#64748B] font-semibold">Date *</label>
+            <label className="text-[11px] uppercase tracking-wider text-[#64748B] font-semibold">Date *</label>
             <Input type="date" value={form.date} onChange={(e) => set("date", e.target.value)} className={FIELD} />
           </div>
           <div className="space-y-1">
-            <label className="text-[10px] uppercase tracking-widest text-[#64748B] font-semibold">Quantity *</label>
+            <label className="text-[11px] uppercase tracking-wider text-[#64748B] font-semibold">Quantity *</label>
             <Input type="number" min="0" step="0.001" value={form.quantity} onChange={(e) => set("quantity", e.target.value)} placeholder="0" className={FIELD} />
           </div>
           <div className="space-y-1">
-            <label className="text-[10px] uppercase tracking-widest text-[#64748B] font-semibold">Production Order</label>
+            <label className="text-[11px] uppercase tracking-wider text-[#64748B] font-semibold">Production Order</label>
             <SearchableSelect
               value={form.production_order}
               onValueChange={(v) => {
@@ -143,7 +143,7 @@ export default function StockUseDialog({ open, item, user, threshold = 0, onClos
             />
           </div>
           <div className="space-y-1">
-            <label className="text-[10px] uppercase tracking-widest text-[#64748B] font-semibold">Packaging Line</label>
+            <label className="text-[11px] uppercase tracking-wider text-[#64748B] font-semibold">Packaging Line</label>
             <SearchableSelect
               value={form.production_line}
               onValueChange={(v) => set("production_line", v)}
@@ -155,30 +155,30 @@ export default function StockUseDialog({ open, item, user, threshold = 0, onClos
             />
           </div>
           <div className="space-y-1">
-            <label className="text-[10px] uppercase tracking-widest text-[#64748B] font-semibold">Batch / Lot #</label>
-            <Input value={form.batch_number} onChange={(e) => set("batch_number", e.target.value.toUpperCase())} placeholder="Optional batch code" className={FIELD} />
+            <label className="text-[11px] uppercase tracking-wider text-[#64748B] font-semibold">Batch / Lot #</label>
+            <Input value={form.batch_number} onChange={(e) => set("batch_number", e.target.value.toUpperCase())} placeholder="Optional" className={FIELD} />
           </div>
           <div className="space-y-1">
-            <label className="text-[10px] uppercase tracking-widest text-[#64748B] font-semibold">Rack</label>
-            <Input value={form.rack_location} onChange={(e) => set("rack_location", e.target.value)} placeholder="Optional rack" className={FIELD} />
+            <label className="text-[11px] uppercase tracking-wider text-[#64748B] font-semibold">Rack</label>
+            <Input value={form.rack_location} onChange={(e) => set("rack_location", e.target.value)} placeholder="Optional" className={FIELD} />
           </div>
           <div className="sm:col-span-2 space-y-1">
-            <label className="text-[10px] uppercase tracking-widest text-[#64748B] font-semibold">Remarks</label>
+            <label className="text-[11px] uppercase tracking-wider text-[#64748B] font-semibold">Remarks</label>
             <Input value={form.remarks} onChange={(e) => set("remarks", e.target.value)} placeholder="Optional" className={FIELD} />
           </div>
         </div>
 
         {needsApproval && (
-          <p className="text-[11px] text-amber-700">
-            {fmtQty(qty)} is above the {fmtQty(threshold)} approval threshold — this issue will be sent to approvals instead of being deducted.
+          <p className="text-xs text-amber-700">
+            Exceeds threshold ({fmtQty(threshold)}) — will be sent for approval.
           </p>
         )}
         {error && <p className="text-xs text-rose-600">{error}</p>}
 
         <DialogFooter className="pt-2">
-          <Button type="button" variant="outline" onClick={onClose} className="border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]">Cancel</Button>
-          <Button type="button" onClick={save} disabled={saving} className="bg-[#0F294A] hover:bg-[#193B68] text-white font-semibold">
-            {saving ? "Saving..." : needsApproval ? "Send for approval" : "Record use"}
+          <Button type="button" variant="outline" onClick={onClose} className="min-h-[44px] sm:min-h-[40px] w-full sm:w-auto border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]">Cancel</Button>
+          <Button type="button" onClick={save} disabled={saving} className="min-h-[44px] sm:min-h-[40px] w-full sm:w-auto bg-[#0F294A] hover:bg-[#193B68] text-white font-semibold">
+            {saving ? "Saving..." : needsApproval ? "Submit for approval" : "Save Use"}
           </Button>
         </DialogFooter>
       </DialogContent>

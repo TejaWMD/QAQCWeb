@@ -22,6 +22,7 @@ import { toast } from 'sonner';
 import { Factory, Sparkles, CheckCircle2, AlertTriangle, Plus, Pencil } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { SearchableSelect } from '@/components/ui/searchable-select';
+import { TableScrollBox } from '@/components/ui/TableScrollBox';
 
 const ForecastDialog = Dialog as React.ComponentType<any>;
 const ForecastDialogContent = DialogContent as React.ComponentType<any>;
@@ -355,36 +356,31 @@ export default function DemandPlanner() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F8FC] p-4 md:p-6 space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-[#0F294A] text-lg font-semibold">Demand Planner</h2>
-          <p className="text-[#64748B] text-sm mt-1">
-            Compare stock against forecasts and generate prioritized production orders.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+    <div className="min-h-screen bg-[#F6F8FC] p-4 sm:p-6 space-y-4 sm:space-y-5">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <h2 className="text-[#0F294A] text-lg sm:text-xl font-semibold">Demand Planner</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap items-center gap-2.5 w-full lg:w-auto">
           <Input
             type="date"
             value={productionDate}
             onChange={(e) => setProductionDate(e.target.value)}
-            className="w-40 bg-white border-[#E2E8F0] text-[#0F294A]"
+            className="w-full lg:w-40 min-h-[44px] sm:min-h-[40px] bg-white border-[#E2E8F0] text-[#0F294A]"
           />
-          <Button variant="outline" onClick={() => openForecastModal()} className="bg-white border-[#E2E8F0] text-[#0F294A]">
+          <Button variant="outline" onClick={() => openForecastModal()} className="w-full lg:w-auto min-h-[44px] sm:min-h-[40px] bg-white border-[#E2E8F0] text-[#0F294A]">
             <Plus className="w-4 h-4 mr-1.5" />
             Set Forecast
           </Button>
-          <Button variant="outline" onClick={fillFromShortages} className="bg-white border-[#E2E8F0] text-[#0F294A]">
+          <Button variant="outline" onClick={fillFromShortages} className="w-full lg:w-auto min-h-[44px] sm:min-h-[40px] bg-white border-[#E2E8F0] text-[#0F294A]">
             <AlertTriangle className="w-4 h-4 mr-1.5" />
             Fill Shortages
           </Button>
           <Button
             onClick={handleGenerateOrders}
             disabled={submitting || plannedOrders.ordered.length === 0}
-            className="bg-[#0F294A] hover:bg-[#193B68] text-white font-semibold"
+            className="w-full lg:w-auto min-h-[44px] sm:min-h-[40px] bg-[#0F294A] hover:bg-[#193B68] text-white font-semibold"
           >
             <Factory className="w-4 h-4 mr-1.5" />
-            Generate {plannedOrders.ordered.length} Orders
+            Generate ({plannedOrders.ordered.length})
           </Button>
         </div>
       </div>
@@ -393,11 +389,11 @@ export default function DemandPlanner() {
         <Card className="border-indigo-200 bg-indigo-50/50">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-semibold text-indigo-900 flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-indigo-600" />
-              Deterministic Sequence Preview ({plannedOrders.totalCookingHours} total cooking hrs)
+              <Sparkles className="w-4 h-4 text-indigo-600 shrink-0" />
+              Sequence Preview ({plannedOrders.totalCookingHours}h total)
             </CardTitle>
           </CardHeader>
-          <CardContent className="text-xs text-indigo-800 space-y-1">
+          <CardContent className="text-xs text-indigo-800 space-y-1.5">
             <p>{plannedOrders.summary}</p>
             <div className="flex flex-wrap gap-2 pt-1">
               {plannedOrders.ordered.map((o, i) => (
@@ -410,10 +406,11 @@ export default function DemandPlanner() {
         </Card>
       )}
 
-      <Card>
-        <CardContent className="p-0 overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 border-b text-slate-600">
+      <Card className="overflow-hidden">
+        <CardContent className="p-0 overflow-hidden">
+          <TableScrollBox>
+          <table className="w-full min-w-[780px] text-sm">
+            <thead className="bg-slate-50 border-b text-slate-600 whitespace-nowrap">
               <tr>
                 <th className="text-left p-3">Product</th>
                 <th className="text-right p-3">Stock (Ctns)</th>
@@ -427,14 +424,14 @@ export default function DemandPlanner() {
             </thead>
             <tbody className="divide-y">
               {rows.map((r) => (
-                <tr key={r.productId} className="hover:bg-slate-50/10">
-                  <td className="p-3">
+                <tr key={r.productId} className="hover:bg-slate-50/50">
+                  <td className="p-3 min-w-[200px]">
                     <div className="font-medium text-slate-900">{r.productName}</div>
                     <div className="text-xs text-slate-500">
                       {r.productCode} · {r.pcsPerCarton} pcs/ctn · {r.cookingTimeHours}h/batch
                     </div>
                   </td>
-                  <td className="p-3 text-right font-mono">
+                  <td className="p-3 text-right font-mono whitespace-nowrap">
                     {r.currentStockCartons}
                     {r.stockSource === 'wms' && (
                       <span className="ml-1 text-[10px] font-sans px-1 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -442,21 +439,21 @@ export default function DemandPlanner() {
                       </span>
                     )}
                   </td>
-                  <td className="p-3 text-right font-mono">{r.reorderLevel}</td>
-                  <td className="p-3 text-right font-mono">{r.forecastQty}</td>
-                  <td className="p-3 text-right font-mono font-semibold text-rose-600">
+                  <td className="p-3 text-right font-mono whitespace-nowrap">{r.reorderLevel}</td>
+                  <td className="p-3 text-right font-mono whitespace-nowrap">{r.forecastQty}</td>
+                  <td className="p-3 text-right font-mono font-semibold text-rose-600 whitespace-nowrap">
                     {r.shortageCartons > 0 ? r.shortageCartons : <CheckCircle2 className="w-4 h-4 inline text-emerald-500" />}
                   </td>
-                  <td className="p-3 text-center">
+                  <td className="p-3 text-center whitespace-nowrap">
                     <Badge variant="outline" className={priorityColor[r.priority]}>
                       {r.priority.toUpperCase()} ({r.priorityScore})
                     </Badge>
                   </td>
-                  <td className="p-3 text-right">
+                  <td className="p-3 text-right whitespace-nowrap">
                     <Input
                       type="number"
                       min={0}
-                      className="w-24 ml-auto text-right"
+                      className="w-24 min-h-[40px] ml-auto text-right"
                       value={selectedQty[r.productId] ?? ''}
                       placeholder="0"
                       onChange={(e) => {
@@ -473,15 +470,15 @@ export default function DemandPlanner() {
                       }}
                     />
                   </td>
-                  <td className="p-3 text-right">
+                  <td className="p-3 text-right whitespace-nowrap">
                     <Button
                       size="icon"
                       variant="ghost"
-                      className="h-8 w-8 text-slate-500 hover:text-[#0F294A]"
+                      className="h-10 w-10 sm:h-9 sm:w-9 text-slate-500 hover:text-[#0F294A]"
                       title="Edit forecast & reorder"
                       onClick={() => openForecastModal(r)}
                     >
-                      <Pencil className="w-3.5 h-3.5" />
+                      <Pencil className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                     </Button>
                   </td>
                 </tr>
@@ -489,19 +486,20 @@ export default function DemandPlanner() {
               {!loading && rows.length === 0 && (
                 <tr>
                   <td colSpan={8} className="p-8 text-center text-slate-500">
-                    No active products found. Import or add products in Product Master first.
+                    No active products in Product Master.
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
+          </TableScrollBox>
         </CardContent>
       </Card>
 
       <ForecastDialog open={forecastOpen} onOpenChange={(v: boolean) => !v && !savingForecast && setForecastOpen(false)}>
-        <ForecastDialogContent className="sm:max-w-md bg-white border-[#E2E8F0] text-[#0F294A] max-h-[90dvh] overflow-y-auto">
+        <ForecastDialogContent className="sm:max-w-md bg-white border-[#E2E8F0] text-[#0F294A] max-h-[90dvh] overflow-y-auto p-4 sm:p-6">
           <ForecastDialogHeader>
-            <ForecastDialogTitle>Set Forecast & Reorder</ForecastDialogTitle>
+            <ForecastDialogTitle>Set Forecast &amp; Reorder</ForecastDialogTitle>
           </ForecastDialogHeader>
           <form onSubmit={handleSaveForecast} className="space-y-4">
             <div className="space-y-1.5">
@@ -529,6 +527,7 @@ export default function DemandPlanner() {
                 <Input
                   type="number"
                   min="0"
+                  className="min-h-[44px] sm:min-h-[40px]"
                   value={forecastForm.forecast_quantity}
                   onChange={(e) => setForecastForm({ ...forecastForm, forecast_quantity: e.target.value })}
                 />
@@ -538,6 +537,7 @@ export default function DemandPlanner() {
                 <Input
                   type="number"
                   min="0"
+                  className="min-h-[44px] sm:min-h-[40px]"
                   value={forecastForm.reorder_level}
                   onChange={(e) => setForecastForm({ ...forecastForm, reorder_level: e.target.value })}
                 />
@@ -548,18 +548,20 @@ export default function DemandPlanner() {
                   type="number"
                   step="0.05"
                   min="1"
+                  className="min-h-[44px] sm:min-h-[40px]"
                   value={forecastForm.buffer_percentage}
                   onChange={(e) => setForecastForm({ ...forecastForm, buffer_percentage: e.target.value })}
                 />
               </div>
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-slate-600">
-                  Current Stock (Ctns){rows.find((r) => r.productId === forecastForm.product_id)?.stockSource === 'wms' ? ' (Live from WMS)' : ''}
+                  Stock (Ctns){rows.find((r) => r.productId === forecastForm.product_id)?.stockSource === 'wms' ? ' (WMS)' : ''}
                 </label>
                 <Input
                   type="number"
                   min="0"
                   placeholder="Optional"
+                  className="min-h-[44px] sm:min-h-[40px]"
                   disabled={rows.find((r) => r.productId === forecastForm.product_id)?.stockSource === 'wms'}
                   value={forecastForm.available_stock_cartons}
                   onChange={(e) => setForecastForm({ ...forecastForm, available_stock_cartons: e.target.value })}
@@ -567,10 +569,10 @@ export default function DemandPlanner() {
               </div>
             </div>
             <ForecastDialogFooter className="pt-2">
-              <Button type="button" variant="outline" onClick={() => setForecastOpen(false)} disabled={savingForecast}>
+              <Button type="button" variant="outline" onClick={() => setForecastOpen(false)} disabled={savingForecast} className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px]">
                 Cancel
               </Button>
-              <Button type="submit" disabled={savingForecast} className="bg-[#0F294A] hover:bg-[#193B68] text-white font-semibold">
+              <Button type="submit" disabled={savingForecast} className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] bg-[#0F294A] hover:bg-[#193B68] text-white font-semibold">
                 {savingForecast ? 'Saving...' : 'Save'}
               </Button>
             </ForecastDialogFooter>

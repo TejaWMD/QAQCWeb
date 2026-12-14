@@ -6,6 +6,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
 import { AlertTriangle, Check, Plus, X } from "lucide-react";
 import ReworkDialog from "@/components/yieldloss/ReworkDialog";
+import { TableScrollBox } from "@/components/ui/TableScrollBox";
 import { panelClass, primaryButton } from "@/components/planning/styles";
 import { actingUserName } from "@/lib/permissions";
 import { loadProducts } from "@/lib/planning";
@@ -82,45 +83,46 @@ export default function ReworkTab({ settings }) {
   const pendingQa = rows.filter((r) => r.qa_clearance === "Pending").length;
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-[#64748B]">
+    <div className="space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#64748B]">
           <span>{rows.length} record{rows.length === 1 ? "" : "s"} · {fmtKg(totalKg)} total</span>
           {pendingQa > 0 && <span className="text-amber-700 font-semibold">{pendingQa} awaiting QA</span>}
-          <span>max {settings.max_rework_pct}% per batch</span>
+          <span>max {settings.max_rework_pct}%</span>
         </div>
         {canEnterYieldLoss(user) && (
-          <Button onClick={() => setOpen(true)} className={primaryButton}><Plus className="w-4 h-4 mr-1" /> New rework</Button>
+          <Button onClick={() => setOpen(true)} className={`${primaryButton} w-full sm:w-auto`}><Plus className="w-4 h-4 mr-1" /> New rework</Button>
         )}
       </div>
 
       {rows.length === 0 ? (
         <div className={`${panelClass} p-8 text-center`}>
           <p className="text-sm text-[#64748B]">No rework recorded yet.</p>
-          <p className="text-xs text-[#64748B] mt-1">Every rework gets its own lot ID, and a reused lot is linked to the new batch for traceability.</p>
+          <p className="text-xs text-[#64748B] mt-1">Each rework gets a lot ID for batch traceability.</p>
         </div>
       ) : (
-        <div className={`${panelClass} overflow-x-auto`}>
-          <table className="w-full text-sm">
+        <div className={`${panelClass} overflow-hidden`}>
+          <TableScrollBox>
+          <table className="w-full min-w-[820px] text-sm">
             <thead>
-              <tr className="text-[#64748B] text-[10px] uppercase tracking-widest">
-                <th className="px-3 py-2 text-left font-semibold">Rework lot</th>
-                <th className="px-3 py-2 text-left font-semibold">Date</th>
-                <th className="px-3 py-2 text-left font-semibold">Source batch</th>
-                <th className="px-3 py-2 text-right font-semibold">Qty kg</th>
-                <th className="px-3 py-2 text-right font-semibold">Rework %</th>
-                <th className="px-3 py-2 text-left font-semibold">Reason</th>
-                <th className="px-3 py-2 text-left font-semibold">Disposition</th>
-                <th className="px-3 py-2 text-left font-semibold">QA</th>
-                <th className="px-3 py-2" />
+              <tr className="text-[#64748B] text-[11px] uppercase tracking-wider border-b border-[#E2E8F0] whitespace-nowrap">
+                <th className="px-3 py-2.5 text-left font-semibold">Rework lot</th>
+                <th className="px-3 py-2.5 text-left font-semibold">Date</th>
+                <th className="px-3 py-2.5 text-left font-semibold">Source batch</th>
+                <th className="px-3 py-2.5 text-right font-semibold">Qty kg</th>
+                <th className="px-3 py-2.5 text-right font-semibold">Rework %</th>
+                <th className="px-3 py-2.5 text-left font-semibold">Reason</th>
+                <th className="px-3 py-2.5 text-left font-semibold">Disposition</th>
+                <th className="px-3 py-2.5 text-left font-semibold">QA</th>
+                <th className="px-3 py-2.5" />
               </tr>
             </thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id} className="border-t border-[#E2E8F0]">
-                  <td className="px-3 py-2 text-[#1D4ED8] font-semibold whitespace-nowrap">{r.rework_lot_id}</td>
-                  <td className="px-3 py-2 text-[#0F294A] whitespace-nowrap">{fmtDay(r.rework_date)}</td>
-                  <td className="px-3 py-2 text-[#64748B]">
+                  <td className="px-3 py-2.5 text-[#1D4ED8] font-semibold whitespace-nowrap">{r.rework_lot_id}</td>
+                  <td className="px-3 py-2.5 text-[#0F294A] whitespace-nowrap">{fmtDay(r.rework_date)}</td>
+                  <td className="px-3 py-2.5 text-[#64748B] whitespace-nowrap">
                     {r.source_batch ? (
                       <Link to={`/traceability?batch=${encodeURIComponent(r.source_batch)}`} className="font-mono text-[#1D4ED8] hover:underline">
                         {r.source_batch}
@@ -128,19 +130,19 @@ export default function ReworkTab({ settings }) {
                     ) : "—"}
                     <span className="block text-[10px] text-[#64748B]">{r.product_name}</span>
                   </td>
-                  <td className="px-3 py-2 text-right text-[#334155]">{fmtKg(r.quantity_kg)}</td>
-                  <td className={`px-3 py-2 text-right font-semibold ${r.exceeds_max ? "text-rose-600" : "text-[#64748B]"}`}>{r.rework_pct ?? 0}%</td>
-                  <td className="px-3 py-2 text-[#64748B]">{r.reason}</td>
-                  <td className="px-3 py-2 text-[#64748B]">
+                  <td className="px-3 py-2.5 text-right text-[#334155] whitespace-nowrap">{fmtKg(r.quantity_kg)}</td>
+                  <td className={`px-3 py-2.5 text-right font-semibold whitespace-nowrap ${r.exceeds_max ? "text-rose-600" : "text-[#64748B]"}`}>{r.rework_pct ?? 0}%</td>
+                  <td className="px-3 py-2.5 text-[#64748B]">{r.reason}</td>
+                  <td className="px-3 py-2.5 text-[#64748B]">
                     {r.disposition}
                     {r.reused_batch && (
-                      <Link to={`/traceability?batch=${encodeURIComponent(r.reused_batch)}`} className="block text-[10px] text-[#1D4ED8] hover:underline">
+                      <Link to={`/traceability?batch=${encodeURIComponent(r.reused_batch)}`} className="block text-[10px] text-[#1D4ED8] hover:underline whitespace-nowrap">
                         → {r.reused_batch}{r.reused_qty_kg ? ` (${fmtKg(r.reused_qty_kg)})` : ""}
                       </Link>
                     )}
                   </td>
-                  <td className="px-3 py-2">
-                    <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full border ${
+                  <td className="px-3 py-2.5 whitespace-nowrap">
+                    <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
                       r.qa_clearance === "Cleared"
                         ? "text-emerald-700 border-emerald-300 bg-emerald-50"
                         : r.qa_clearance === "Rejected"
@@ -154,22 +156,23 @@ export default function ReworkTab({ settings }) {
                       </span>
                     )}
                   </td>
-                  <td className="px-3 py-2 text-right space-x-1 whitespace-nowrap">
+                  <td className="px-3 py-2.5 text-right whitespace-nowrap">
                     {canApproveRework(user) && r.qa_clearance === "Pending" && (
-                      <>
-                        <Button size="sm" variant="outline" disabled={busyId === r.id} onClick={() => decide(r, "Cleared")} title="Clear rework" className="border-emerald-300 bg-transparent text-emerald-700 hover:bg-emerald-50">
-                          <Check className="w-3.5 h-3.5" />
+                      <div className="inline-flex items-center gap-1.5">
+                        <Button size="sm" variant="outline" disabled={busyId === r.id} onClick={() => decide(r, "Cleared")} title="Clear rework" className="min-h-[36px] min-w-[36px] border-emerald-300 bg-transparent text-emerald-700 hover:bg-emerald-50">
+                          <Check className="w-4 h-4" />
                         </Button>
-                        <Button size="sm" variant="outline" disabled={busyId === r.id} onClick={() => decide(r, "Rejected")} title="Reject rework" className="border-rose-300 bg-transparent text-rose-600 hover:bg-rose-600/10">
-                          <X className="w-3.5 h-3.5" />
+                        <Button size="sm" variant="outline" disabled={busyId === r.id} onClick={() => decide(r, "Rejected")} title="Reject rework" className="min-h-[36px] min-w-[36px] border-rose-300 bg-transparent text-rose-600 hover:bg-rose-600/10">
+                          <X className="w-4 h-4" />
                         </Button>
-                      </>
+                      </div>
                     )}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
+          </TableScrollBox>
         </div>
       )}
 

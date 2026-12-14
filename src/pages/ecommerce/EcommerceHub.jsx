@@ -69,12 +69,12 @@ export default function EcommerceHub() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0a0e17] text-white p-4 md:p-6 w-full space-y-4">
+    <div className="min-h-screen bg-[#0a0e17] text-white p-4 sm:p-6 w-full space-y-4 sm:space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold text-white">E-commerce</h2>
+        <h2 className="text-lg sm:text-xl font-semibold text-white">E-commerce</h2>
       </div>
 
-      <div className="flex items-center gap-4 sm:gap-6 overflow-x-auto no-scrollbar border-b border-[#efd5b6]">
+      <div className="-mx-4 px-4 sm:mx-0 sm:px-0 flex items-center gap-4 sm:gap-6 overflow-x-auto no-scrollbar border-b border-[#efd5b6]">
         {availableTabs.map((item) => {
           const active = tab === item.key;
           return (
@@ -82,7 +82,7 @@ export default function EcommerceHub() {
               key={item.key}
               type="button"
               onClick={() => handleTabChange(item.key)}
-              className={`pb-2.5 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
+              className={`min-h-[44px] py-2.5 text-sm font-medium border-b-2 transition-colors whitespace-nowrap shrink-0 inline-flex items-center ${
                 active
                   ? 'border-cyan-400 text-cyan-300'
                   : 'border-transparent text-slate-400 hover:text-slate-200'

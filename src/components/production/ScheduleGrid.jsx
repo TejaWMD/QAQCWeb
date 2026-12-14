@@ -83,15 +83,15 @@ export default function ScheduleGrid({ machines = [], orders = [], dateStr, canM
 
   if (!machines.length) {
     return (
-      <div className="rounded-xl border border-[#E2E8F0] bg-white px-4 py-10 text-center text-sm text-[#64748B]">
-        No Machine (Tank) entries found for this location. Machine (Tank) columns are populated from Product Master.
+      <div className="rounded-2xl border border-[#E2E8F0] bg-white px-4 py-10 text-center text-sm text-[#64748B]">
+        No machines found for this location.
       </div>
     );
   }
 
   return (
     <div className="rounded-2xl border-2 border-[#efd5b6] bg-white overflow-hidden shadow-sm">
-      <TableScrollBox maxHeightClass="max-h-[68vh]">
+      <TableScrollBox maxHeightClass="max-h-[65vh] sm:max-h-[68vh]">
       <div className="flex min-w-max">
         <div className="w-16 sm:w-24 shrink-0 sticky left-0 z-30 bg-[#fdf8f1] border-r border-[#efd5b6]">
           <div className="h-11 sticky top-0 z-30 bg-[#fdf8f1] border-b border-[#efd5b6] px-1.5 sm:px-2 flex items-center justify-between">
@@ -130,7 +130,7 @@ export default function ScheduleGrid({ machines = [], orders = [], dateStr, canM
           const { placed, lanes } = laneLayout(ordersOf(machine.name));
           const maintenance = machine.status === "Under Maintenance";
           return (
-            <div key={machine.id} className="w-[230px] shrink-0 border-r border-[#E2E8F0]">
+            <div key={machine.id} className="w-[200px] sm:w-[230px] shrink-0 border-r border-[#E2E8F0]">
               <div className={`h-11 sticky top-0 z-20 border-b border-[#E2E8F0] px-2 flex items-center gap-1.5 ${maintenance ? "bg-rose-50" : "bg-[#F8FAFC]"}`}>
                 <span className="text-xs font-semibold text-[#0F294A] truncate" title={machine.name}>{machine.name}</span>
                 {maintenance && <Wrench className="w-3 h-3 text-rose-600 shrink-0" />}

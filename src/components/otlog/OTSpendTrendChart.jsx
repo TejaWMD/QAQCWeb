@@ -21,9 +21,9 @@ export default function OTSpendTrendChart({ data = [] }) {
   }));
 
   return (
-    <div className="h-full w-full min-h-[200px]">
+    <div className="h-full w-full min-h-[200px] min-w-0">
       <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+        <AreaChart data={chartData} margin={{ top: 10, right: isCompact ? 8 : 12, left: 0, bottom: 0 }}>
           <defs>
             <linearGradient id="otSpendGradient" x1="0" y1="0" x2="0" y2="1">
               <stop offset="5%" stopColor="#fab247" stopOpacity={0.45} />
@@ -42,8 +42,8 @@ export default function OTSpendTrendChart({ data = [] }) {
             tick={{ fontSize: 10, fill: "#aa907a" }}
             tickLine={false}
             axisLine={false}
-            width={isCompact ? 46 : 52}
-            tickFormatter={(v) => `RM${v}`}
+            width={isCompact ? 48 : 54}
+            tickFormatter={(v) => (v >= 1000 ? `RM${(v / 1000).toFixed(1)}k` : `RM${v}`)}
           />
           <Tooltip
             {...BRAND_TOOLTIP_PROPS}

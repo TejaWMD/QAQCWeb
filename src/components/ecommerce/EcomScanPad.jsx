@@ -6,9 +6,9 @@ const SCAN_IDLE_MS = 150;
 
 export default function EcomScanPad({
   onScan,
-  readyText = 'Press the scan button on the device to scan the order QR code',
-  manualLabel = 'Type order number manually',
-  manualPlaceholder = 'Enter order number',
+  readyText = 'Press scan button to scan order QR',
+  manualLabel = 'Manual entry',
+  manualPlaceholder = 'Order number',
 }) {
   const [lastScan, setLastScan] = useState('');
   const [buffer, setBuffer] = useState('');
@@ -104,7 +104,7 @@ export default function EcomScanPad({
   const openCamera = () => {
     setCameraError('');
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-      setCameraError('Camera API unavailable. Open over HTTPS or use the scanner / manual entry.');
+      setCameraError('Camera unavailable. Open over HTTPS or use manual entry.');
       return;
     }
     setCameraStarting(true);
@@ -157,9 +157,9 @@ export default function EcomScanPad({
         setCameraOpen(false);
         const msg = err?.message || '';
         if (/NotAllowedError|Permission/i.test(msg)) {
-          setCameraError('Camera permission denied. Allow camera access or use the scan button.');
+          setCameraError('Camera permission denied. Allow access or use scanner.');
         } else {
-          setCameraError('Camera is not available on this device. Use the scan button or manual entry.');
+          setCameraError('Camera unavailable. Use hardware scanner or manual entry.');
         }
         keepFocus();
       }
@@ -212,8 +212,8 @@ export default function EcomScanPad({
       />
 
       {cameraOpen ? (
-        <div className="relative rounded-2xl overflow-hidden bg-black border border-[#1e293b]" style={{ minHeight: '280px' }}>
-          <div id={regionId} className="w-full" />
+        <div className="relative rounded-2xl overflow-hidden bg-black border border-[#1e293b] min-h-[260px] sm:min-h-[280px]">
+          <div id={regionId} className="w-full max-w-full overflow-hidden" />
           {cameraStarting && (
             <div className="absolute inset-0 flex items-center justify-center bg-black/80">
               <Loader2 className="w-8 h-8 text-cyan-400 animate-spin" />
@@ -222,14 +222,14 @@ export default function EcomScanPad({
           <button
             type="button"
             onClick={closeCamera}
-            className="absolute top-2 right-2 z-10 px-3 py-1.5 rounded-lg bg-[#111827]/90 border border-[#1e293b] text-white text-xs font-medium flex items-center gap-1 hover:bg-[#1e293b]"
+            className="absolute top-2 right-2 z-10 min-h-[40px] px-3 py-2 rounded-lg bg-[#111827]/90 border border-[#1e293b] text-white text-xs font-medium flex items-center gap-1 hover:bg-[#1e293b]"
           >
             <X className="w-4 h-4" />
             Close
           </button>
         </div>
       ) : (
-        <div className="bg-[#111827] border border-[#1e293b] rounded-2xl p-6 text-center">
+        <div className="bg-[#111827] border border-[#1e293b] rounded-2xl p-5 sm:p-6 text-center">
           <div className="w-14 h-14 rounded-2xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center mx-auto mb-3">
             <ScanLine className="w-7 h-7 text-cyan-400" />
           </div>
@@ -251,16 +251,16 @@ export default function EcomScanPad({
         <button
           type="button"
           onClick={openCamera}
-          className="w-full bg-[#131926] border border-[#1e293b] text-slate-100 hover:bg-[#1e2740] font-semibold py-3 rounded-xl flex items-center justify-center gap-2 active:scale-[0.98] transition text-sm"
+          className="w-full min-h-[48px] bg-[#131926] border border-[#1e293b] text-slate-100 hover:bg-[#1e2740] font-semibold py-3 rounded-xl flex items-center justify-center gap-2 active:scale-[0.98] transition text-sm"
         >
           <Camera className="w-4 h-4 text-cyan-400" />
-          Use Camera Scanner
+          Camera Scanner
         </button>
       )}
 
       {!cameraOpen &&
         (manualOpen ? (
-          <form onSubmit={submitManual} className="flex gap-2">
+          <form onSubmit={submitManual} className="flex flex-col sm:flex-row gap-2">
             <input
               type="text"
               value={manualValue}
@@ -268,32 +268,35 @@ export default function EcomScanPad({
               placeholder={manualPlaceholder}
               autoComplete="off"
               autoFocus
-              className="flex-1 px-3 py-2.5 rounded-xl bg-[#0a0e17] border border-[#1e293b] text-slate-100 placeholder:text-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
+              className="w-full sm:flex-1 min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#0a0e17] border border-[#1e293b] text-slate-100 placeholder:text-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
             />
-            <button
-              type="submit"
-              disabled={!manualValue.trim()}
-              className="px-4 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-semibold text-sm disabled:opacity-50 transition"
-            >
-              Submit
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setManualOpen(false);
-                setManualValue('');
-                keepFocus();
-              }}
-              className="px-3 rounded-xl bg-[#131926] border border-[#1e293b] text-slate-300 hover:text-white text-sm"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            <div className="flex gap-2 shrink-0">
+              <button
+                type="submit"
+                disabled={!manualValue.trim()}
+                className="flex-1 sm:flex-none min-h-[44px] px-4 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-semibold text-sm disabled:opacity-50 transition"
+              >
+                Submit
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setManualOpen(false);
+                  setManualValue('');
+                  keepFocus();
+                }}
+                aria-label="Cancel manual entry"
+                className="min-h-[44px] min-w-[44px] px-3 rounded-xl bg-[#131926] border border-[#1e293b] text-slate-300 hover:text-white text-sm flex items-center justify-center"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </form>
         ) : (
           <button
             type="button"
             onClick={() => setManualOpen(true)}
-            className="w-full text-slate-400 hover:text-slate-200 font-medium py-2.5 flex items-center justify-center gap-1.5 text-sm transition"
+            className="w-full min-h-[44px] text-slate-400 hover:text-slate-200 font-medium py-2.5 flex items-center justify-center gap-1.5 text-sm transition"
           >
             <Keyboard className="w-4 h-4" />
             {manualLabel}

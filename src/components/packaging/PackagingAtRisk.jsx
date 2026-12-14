@@ -103,17 +103,17 @@ export default function PackagingAtRisk() {
   if (!risks.length) return null;
 
   return (
-    <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 mb-6">
+    <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 mb-4 sm:mb-6">
       <div className="flex flex-wrap items-center gap-2">
-        <AlertTriangle className="w-5 h-5 text-amber-600" />
+        <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
         <h3 className="text-sm font-semibold text-amber-800">Packaging at risk</h3>
-        <Link to="/" className="ml-auto text-xs font-medium text-amber-700 hover:underline">Overview</Link>
+        <Link to="/" className="ml-auto text-xs font-medium text-amber-700 hover:underline py-1">Overview</Link>
       </div>
-      <ul className="mt-2 space-y-1">
+      <ul className="mt-2 space-y-1.5">
         {risks.map(({ item, required, shortfall }) => (
-          <li key={item.id} className="text-xs text-amber-800">
-            <span className="font-semibold">{item.item_code}</span> · upcoming orders need {fmtQty(required)} {item.unit || ""},
-            only {fmtQty(item.quantity)} in stock (short {fmtQty(shortfall)})
+          <li key={item.id} className="text-xs text-amber-800 break-words">
+            <span className="font-semibold">{item.item_code}</span> · need {fmtQty(required)} {item.unit || ""},
+            on hand {fmtQty(item.quantity)} (short {fmtQty(shortfall)})
           </li>
         ))}
       </ul>

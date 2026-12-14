@@ -494,14 +494,12 @@ export default function ProductPositiveRelease() {
     (Number(scanForm.carton) || 0) * (Number(scanForm.pcs_per_carton) || 24) + (Number(scanForm.loose_pcs) || 0);
 
   return (
-    <div className="min-h-screen bg-[#F6F8FC] p-4 md:p-6 w-full space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-[#0F294A] text-lg font-semibold">Product Positive Release</h2>
-        </div>
+    <div className="min-h-screen bg-[#F6F8FC] p-4 sm:p-6 w-full space-y-4 sm:space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <h2 className="text-[#0F294A] text-lg sm:text-xl font-semibold">Product Positive Release</h2>
         <Button
           variant="outline"
-          className="bg-white border-[#E2E8F0] text-[#0F294A]"
+          className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] bg-white border-[#E2E8F0] text-[#0F294A]"
           onClick={async () => {
             try {
               if (activeTab === 'datasheet') {
@@ -563,18 +561,18 @@ export default function ProductPositiveRelease() {
       </div>
 
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'scan' | 'datasheet')}>
-        <TabsList className="bg-white border border-[#E2E8F0]">
-          <TabsTrigger value="scan">Scan &amp; Positive Release ({releases.length})</TabsTrigger>
+        <TabsList>
+          <TabsTrigger value="scan">Scan &amp; Release ({releases.length})</TabsTrigger>
           <TabsTrigger value="datasheet" className="gap-1.5">
-            <Lock className="w-3.5 h-3.5" /> Fixed Product Datasheet ({opts.products.length})
+            <Lock className="w-3.5 h-3.5" /> Fixed Datasheet ({opts.products.length})
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="scan" className="space-y-4 mt-3">
           {/* Step 1-4: Scan QR & Confirm Positive Release */}
           <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Scan Carton QR &amp; Fixed Datasheet Verification</CardTitle>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base">Scan Carton QR &amp; Verify</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <CameraQRScanner
@@ -583,7 +581,7 @@ export default function ProductPositiveRelease() {
                   handleQrDecode(decoded);
                 }}
               />
-              <div className="flex gap-2">
+              <div className="flex flex-col sm:flex-row gap-2.5">
                 <Input
                   placeholder="Paste or scan QR payload"
                   value={qrInput}
@@ -594,9 +592,9 @@ export default function ProductPositiveRelease() {
                       handleQrDecode(qrInput);
                     }
                   }}
-                  className="font-mono text-xs"
+                  className="font-mono text-xs min-h-[44px] sm:min-h-[40px]"
                 />
-                <Button type="button" variant="secondary" onClick={() => handleQrDecode(qrInput)}>
+                <Button type="button" variant="secondary" onClick={() => handleQrDecode(qrInput)} className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] shrink-0">
                   Decode &amp; Verify
                 </Button>
               </div>
@@ -624,13 +622,13 @@ export default function ProductPositiveRelease() {
                           }`}
                         >
                           {verification.status === 'Matched'
-                            ? 'QR Data Verified — Matches Fixed Datasheet'
-                            : 'QR Data Mismatch — Does Not Match Fixed Datasheet'}
+                            ? 'QR Verified — Matches Datasheet'
+                            : 'QR Mismatch — Check Datasheet'}
                         </p>
                         <p className="text-xs text-slate-600">
                           {verification.productFound
                             ? `${verification.datasheetProduct.product_code} · ${productDisplayName(verification.datasheetProduct)}`
-                            : 'No matching item found in Fixed Product Datasheet'}
+                            : 'No matching item in Fixed Datasheet'}
                         </p>
                       </div>
                     </div>
@@ -641,13 +639,13 @@ export default function ProductPositiveRelease() {
                           : 'bg-rose-600 text-white hover:bg-rose-600'
                       }
                     >
-                      {verification.status === 'Matched' ? 'VERIFIED MATCH' : `${verification.mismatches.length} MISMATCH(ES)`}
+                      {verification.status === 'Matched' ? 'VERIFIED' : `${verification.mismatches.length} MISMATCH(ES)`}
                     </Badge>
                   </div>
 
                   {/* Field-by-field comparison */}
                   <div className="rounded-lg border border-white/80 bg-white overflow-x-auto">
-                    <table className="w-full text-xs">
+                    <table className="w-full min-w-[520px] text-xs">
                       <thead className="bg-slate-50 border-b text-[10px] uppercase tracking-wider text-slate-500">
                         <tr>
                           <th className="text-left px-3 py-1.5 font-semibold">Field</th>
@@ -687,16 +685,16 @@ export default function ProductPositiveRelease() {
 
                   {/* Fixed Datasheet Barcodes & Spec Snapshot */}
                   {verification.datasheetProduct && (
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2 text-xs bg-white/80 rounded-lg p-2.5 border border-slate-200/70">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 md:grid-cols-6 gap-2.5 text-xs bg-white/80 rounded-lg p-3 border border-slate-200/70">
                       <div>
                         <span className="text-[10px] uppercase text-slate-500 block">SKU Barcode</span>
-                        <span className="font-mono font-semibold text-[#0F294A]">
+                        <span className="font-mono font-semibold text-[#0F294A] break-all">
                           {cleanBarcode(verification.datasheetProduct.barcode) || '—'}
                         </span>
                       </div>
                       <div>
                         <span className="text-[10px] uppercase text-slate-500 block">Carton Barcode</span>
-                        <span className="font-mono font-semibold text-[#0F294A]">
+                        <span className="font-mono font-semibold text-[#0F294A] break-all">
                           {cleanBarcode(verification.datasheetProduct.carton_barcode) || '—'}
                         </span>
                       </div>
@@ -732,7 +730,7 @@ export default function ProductPositiveRelease() {
               )}
 
               {decodedSummary && !verification && (
-                <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-xs grid grid-cols-2 sm:grid-cols-5 gap-2">
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-xs grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-2.5">
                   <div>
                     <span className="text-slate-500 block">Product</span>
                     <span className="font-semibold text-[#0F294A]">{decodedSummary.display_name || decodedSummary.product_name || '—'}</span>
@@ -761,7 +759,7 @@ export default function ProductPositiveRelease() {
 
               <form onSubmit={handleConfirmRelease} className="space-y-4">
                 {/* Auto-filled QR Product & Batch fields */}
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   <SearchableSelect
                     value={scanForm.item_code}
                     onValueChange={(v) => {
@@ -856,63 +854,65 @@ export default function ProductPositiveRelease() {
                       setScanForm({ ...scanForm, expiry_date: e.target.value });
                     }}
                     title="Expiry Date"
+                    className="min-h-[44px] sm:min-h-[40px]"
                   />
                 </div>
 
                 {/* Step 2: Parameter Control Check + Remarks */}
                 <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
                     <label className="text-sm font-semibold text-[#0F294A]">
                       All parameters in control?
                     </label>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 w-full sm:w-auto">
                       <button
                         type="button"
                         onClick={() => setScanForm({ ...scanForm, all_parameters_in_control: 'yes' })}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                        className={`flex-1 sm:flex-none min-h-[44px] sm:min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors ${
                           inControl
                             ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
                             : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
                         }`}
                       >
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Yes — In Control
+                        <CheckCircle2 className="w-4 h-4" /> Yes — In Control
                       </button>
                       <button
                         type="button"
                         onClick={() => setScanForm({ ...scanForm, all_parameters_in_control: 'no' })}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                        className={`flex-1 sm:flex-none min-h-[44px] sm:min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors ${
                           !inControl
                             ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
                             : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
                         }`}
                       >
-                        <AlertTriangle className="w-3.5 h-3.5" /> No — Not In Control
+                        <AlertTriangle className="w-4 h-4" /> No — Out of Control
                       </button>
                     </div>
                   </div>
-                  <div className="space-y-1">
+                  <div className="space-y-1.5">
                     <label className={`text-xs font-medium ${!inControl ? 'text-rose-600' : 'text-slate-600'}`}>
-                      {!inControl ? 'Remarks (required — specify out-of-control parameter) *' : 'Remarks (optional)'}
+                      {!inControl ? 'Remarks (required) *' : 'Remarks (optional)'}
                     </label>
                     <Input
                       value={scanForm.remarks}
                       onChange={(e) => setScanForm({ ...scanForm, remarks: e.target.value })}
                       placeholder={
                         !inControl
-                          ? 'Describe which parameter is not in control and action taken...'
-                          : 'Optional positive release remarks...'
+                          ? 'Specify out-of-control parameter & action...'
+                          : 'Optional remarks...'
                       }
-                      className={!inControl ? 'border-rose-300 bg-white focus-visible:ring-rose-400' : 'bg-white'}
+                      className={`min-h-[44px] sm:min-h-[40px] ${!inControl ? 'border-rose-300 bg-white focus-visible:ring-rose-400' : 'bg-white'}`}
                     />
                   </div>
                 </div>
 
                 {/* Step 3: Quantity (Cartons & Loose Pcs) */}
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-center">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-center">
                   <Input
                     type="number"
                     min={0}
                     placeholder="Cartons"
+                    className="min-h-[44px] sm:min-h-[40px]"
                     value={scanForm.carton}
                     onChange={(e) => setScanForm({ ...scanForm, carton: e.target.value })}
                   />
@@ -920,6 +920,7 @@ export default function ProductPositiveRelease() {
                     type="number"
                     min={1}
                     placeholder="Pcs / Carton"
+                    className="min-h-[44px] sm:min-h-[40px]"
                     value={scanForm.pcs_per_carton}
                     onChange={(e) => setScanForm({ ...scanForm, pcs_per_carton: e.target.value })}
                   />
@@ -927,11 +928,12 @@ export default function ProductPositiveRelease() {
                     type="number"
                     min={0}
                     placeholder="Loose Pcs"
+                    className="min-h-[44px] sm:min-h-[40px]"
                     value={scanForm.loose_pcs}
                     onChange={(e) => setScanForm({ ...scanForm, loose_pcs: e.target.value })}
                   />
-                  <div className="text-xs text-slate-600 bg-slate-100 rounded-md px-3 py-2 font-mono">
-                    Total:{' '}
+                  <div className="min-h-[44px] sm:min-h-[40px] flex items-center text-xs text-slate-600 bg-slate-100 rounded-md px-3 py-2 font-mono">
+                    Total:&nbsp;
                     <span className="font-semibold text-[#0F294A]">
                       {previewTotalQty > 0
                         ? formatQtyBreakdown(previewTotalQty, Number(scanForm.pcs_per_carton) || 24)
@@ -944,7 +946,7 @@ export default function ProductPositiveRelease() {
                 <Button
                   type="submit"
                   disabled={saving}
-                  className={`w-full font-semibold text-white ${
+                  className={`w-full min-h-[44px] sm:min-h-[42px] font-semibold text-white ${
                     inControl ? 'bg-[#0F294A] hover:bg-[#193B68]' : 'bg-rose-600 hover:bg-rose-700'
                   }`}
                 >
@@ -955,20 +957,20 @@ export default function ProductPositiveRelease() {
           </Card>
 
           {/* Positive Release Records Table */}
-          <Card>
-            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-              <CardTitle className="text-base">Positive Release Records ({filteredReleases.length})</CardTitle>
+          <Card className="overflow-hidden">
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <CardTitle className="text-base">Release Records ({filteredReleases.length})</CardTitle>
               <Input
                 placeholder="Search product, batch, remarks..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full sm:w-64 h-8 text-xs"
+                className="w-full sm:w-64 min-h-[44px] sm:min-h-[38px] text-sm sm:text-xs"
               />
             </CardHeader>
             <CardContent className="p-0 overflow-hidden">
               <TableScrollBox>
-              <table className="w-full text-sm">
-                <thead className="bg-slate-50 border-b text-xs text-slate-500">
+              <table className="w-full min-w-[960px] text-sm">
+                <thead className="bg-slate-50 border-b text-xs text-slate-500 whitespace-nowrap">
                   <tr>
                     <th className="text-left p-3">Product</th>
                     <th className="text-left p-3">Item Code</th>
@@ -992,22 +994,22 @@ export default function ProductPositiveRelease() {
                   ) : filteredReleases.length === 0 ? (
                     <tr>
                       <td colSpan={10} className="p-6 text-center text-slate-500">
-                        No positive release records yet. Scan a carton QR code above to begin.
+                        No release records yet. Scan a QR code above.
                       </td>
                     </tr>
                   ) : (
                     filteredReleases.map((item) => (
                       <tr key={item.id} className="hover:bg-slate-50">
-                        <td className="p-3 font-medium text-[#0F294A]">
+                        <td className="p-3 font-medium text-[#0F294A] min-w-[180px]">
                           <div>{item.display_name || item.item_name || '—'}</div>
                           {item.display_name && item.item_name && item.display_name !== item.item_name && (
                             <div className="text-[11px] text-slate-500 font-normal">{item.item_name}</div>
                           )}
                         </td>
-                        <td className="p-3 font-mono text-xs text-slate-600">{item.item_code}</td>
-                        <td className="p-3 font-mono font-semibold text-[#1D4ED8]">{item.batch_number}</td>
+                        <td className="p-3 font-mono text-xs text-slate-600 whitespace-nowrap">{item.item_code}</td>
+                        <td className="p-3 font-mono font-semibold text-[#1D4ED8] whitespace-nowrap">{item.batch_number}</td>
                         <td className="p-3 text-slate-600 whitespace-nowrap">{item.expiry_date ? fmtDay(item.expiry_date) : '—'}</td>
-                        <td className="p-3">
+                        <td className="p-3 whitespace-nowrap">
                           {item.datasheet_check_status === 'Matched' ? (
                             <Badge className="bg-emerald-100 text-emerald-700 border border-emerald-200 hover:bg-emerald-100">
                               Verified
@@ -1025,7 +1027,7 @@ export default function ProductPositiveRelease() {
                             </Badge>
                           )}
                         </td>
-                        <td className="p-3">
+                        <td className="p-3 whitespace-nowrap">
                           {item.all_parameters_in_control ? (
                             <Badge className="bg-emerald-100 text-emerald-700 border border-emerald-200 hover:bg-emerald-100">
                               In Control
@@ -1051,16 +1053,16 @@ export default function ProductPositiveRelease() {
                                 size="icon"
                                 variant="ghost"
                                 title="Place Product Hold & Raise CAPA"
-                                className="h-7 w-7 text-amber-600 hover:text-rose-700"
+                                className="h-9 w-9 sm:h-8 sm:w-8 text-amber-600 hover:text-rose-700"
                                 onClick={() => handlePlaceHold(item)}
                               >
-                                <ShieldAlert className="w-3.5 h-3.5" />
+                                <ShieldAlert className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                               </Button>
                             )}
                             <Button
                               size="icon"
                               variant="ghost"
-                              className="h-7 w-7 text-slate-500 hover:text-[#1D4ED8]"
+                              className="h-9 w-9 sm:h-8 sm:w-8 text-slate-500 hover:text-[#1D4ED8]"
                               onClick={() => {
                                 setEditTarget(item);
                                 setEditForm({
@@ -1071,15 +1073,15 @@ export default function ProductPositiveRelease() {
                                 });
                               }}
                             >
-                              <Pencil className="w-3.5 h-3.5" />
+                              <Pencil className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                             </Button>
                             <Button
                               size="icon"
                               variant="ghost"
-                              className="h-7 w-7 text-rose-500 hover:text-rose-700"
+                              className="h-9 w-9 sm:h-8 sm:w-8 text-rose-500 hover:text-rose-700"
                               onClick={() => handleDelete(item)}
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
+                              <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                             </Button>
                           </div>
                         </td>
@@ -1095,29 +1097,29 @@ export default function ProductPositiveRelease() {
 
         {/* Fixed Product Datasheet Tab (synced with Product Master; editable only by authorized QAQC accounts) */}
         <TabsContent value="datasheet" className="space-y-3 mt-3">
-          <Card>
-            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
+          <Card className="overflow-hidden">
+            <CardHeader className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 pb-3">
               <div>
                 <CardTitle className="text-base flex items-center gap-2">
-                  <Lock className="w-4 h-4 text-[#1D4ED8]" /> Fixed Product Master Datasheet
+                  <Lock className="w-4 h-4 text-[#1D4ED8] shrink-0" /> Fixed Product Datasheet
                 </CardTitle>
                 <p className="text-xs text-slate-500 mt-0.5">
                   {canEditDatasheet
-                    ? 'Editable by authorized QAQC editors. Changes sync directly with Product Master and are used for QR verification.'
-                    : 'Read-only reference synced from Product Master (incl. SKU Barcode & Carton Barcode). Every scanned QR is checked against this datasheet.'}
+                    ? 'Synced with Product Master · Used for QR verification.'
+                    : 'Read-only Product Master reference for QR verification.'}
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
                 <Input
                   value={dsSearch}
                   onChange={(e) => setDsSearch(e.target.value)}
-                  placeholder="Search code, product name, barcode..."
-                  className="w-full sm:w-60 h-8 text-xs"
+                  placeholder="Search code, name, barcode..."
+                  className="w-full sm:w-60 min-h-[44px] sm:min-h-[38px] text-sm sm:text-xs"
                 />
                 <select
                   value={dsBrand}
                   onChange={(e) => setDsBrand(e.target.value)}
-                  className="h-8 rounded-md border border-[#E2E8F0] bg-white px-2.5 text-xs text-[#0F294A]"
+                  className="w-full sm:w-auto min-h-[44px] sm:min-h-[38px] rounded-md border border-[#E2E8F0] bg-white px-3 text-sm sm:text-xs text-[#0F294A]"
                 >
                   <option value="all">All brands</option>
                   {dsBrands.map((b) => (
@@ -1129,17 +1131,17 @@ export default function ProductPositiveRelease() {
                     type="button"
                     size="sm"
                     onClick={() => setDsDialog({ open: true, product: null })}
-                    className="h-8 text-xs bg-[#0F294A] hover:bg-[#193B68] text-white"
+                    className="w-full sm:w-auto min-h-[44px] sm:min-h-[38px] text-xs bg-[#0F294A] hover:bg-[#193B68] text-white"
                   >
-                    <Plus className="w-3.5 h-3.5 mr-1" /> Add Product
+                    <Plus className="w-4 h-4 mr-1" /> Add Product
                   </Button>
                 )}
               </div>
             </CardHeader>
             <CardContent className="p-0 overflow-hidden">
               <TableScrollBox>
-              <table className="w-full text-xs">
-                <thead className="bg-slate-50 border-b text-[10px] uppercase tracking-wider text-slate-500">
+              <table className="w-full min-w-[1040px] text-xs">
+                <thead className="bg-slate-50 border-b text-[10px] uppercase tracking-wider text-slate-500 whitespace-nowrap">
                   <tr>
                     <th className="text-left p-2.5">Brand</th>
                     <th className="text-left p-2.5">Item Code</th>
@@ -1213,10 +1215,10 @@ export default function ProductPositiveRelease() {
                               variant="ghost"
                               size="icon"
                               onClick={() => setDsDialog({ open: true, product: p })}
-                              className="h-7 w-7 text-slate-500 hover:text-[#1D4ED8] hover:bg-[#EBF3FF]"
+                              className="h-9 w-9 sm:h-8 sm:w-8 text-slate-500 hover:text-[#1D4ED8] hover:bg-[#EBF3FF]"
                               title="Edit datasheet product"
                             >
-                              <Pencil className="w-3.5 h-3.5" />
+                              <Pencil className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                             </Button>
                           </td>
                         )}
@@ -1233,7 +1235,7 @@ export default function ProductPositiveRelease() {
 
       {/* Edit Dialog */}
       <Dialog open={!!editTarget} onOpenChange={(o) => !o && setEditTarget(null)}>
-        <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] sm:max-w-md max-h-[90dvh] overflow-y-auto">
+        <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] sm:max-w-md max-h-[90dvh] overflow-y-auto p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle>Edit · {editTarget?.batch_number}</DialogTitle>
           </DialogHeader>
@@ -1244,7 +1246,7 @@ export default function ProductPositiveRelease() {
                 <button
                   type="button"
                   onClick={() => setEditForm({ ...editForm, all_parameters_in_control: 'yes' })}
-                  className={`flex-1 py-1.5 rounded-md text-xs font-semibold border ${
+                  className={`flex-1 min-h-[44px] sm:min-h-[40px] py-2 rounded-md text-xs font-semibold border ${
                     editForm.all_parameters_in_control === 'yes'
                       ? 'bg-emerald-600 text-white border-emerald-600'
                       : 'bg-white text-slate-600 border-slate-200'
@@ -1255,13 +1257,13 @@ export default function ProductPositiveRelease() {
                 <button
                   type="button"
                   onClick={() => setEditForm({ ...editForm, all_parameters_in_control: 'no' })}
-                  className={`flex-1 py-1.5 rounded-md text-xs font-semibold border ${
+                  className={`flex-1 min-h-[44px] sm:min-h-[40px] py-2 rounded-md text-xs font-semibold border ${
                     editForm.all_parameters_in_control === 'no'
                       ? 'bg-rose-600 text-white border-rose-600'
                       : 'bg-white text-slate-600 border-slate-200'
                   }`}
                 >
-                  No — Not In Control
+                  No — Out of Control
                 </button>
               </div>
             </div>
@@ -1273,6 +1275,7 @@ export default function ProductPositiveRelease() {
                 value={editForm.remarks}
                 onChange={(e) => setEditForm({ ...editForm, remarks: e.target.value })}
                 placeholder="Remarks"
+                className="min-h-[44px] sm:min-h-[40px]"
               />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1281,6 +1284,7 @@ export default function ProductPositiveRelease() {
                 <Input
                   type="number"
                   min={0}
+                  className="min-h-[44px] sm:min-h-[40px]"
                   value={editForm.carton}
                   onChange={(e) => setEditForm({ ...editForm, carton: e.target.value })}
                 />
@@ -1290,6 +1294,7 @@ export default function ProductPositiveRelease() {
                 <Input
                   type="number"
                   min={0}
+                  className="min-h-[44px] sm:min-h-[40px]"
                   value={editForm.loose_pcs}
                   onChange={(e) => setEditForm({ ...editForm, loose_pcs: e.target.value })}
                 />
@@ -1301,7 +1306,7 @@ export default function ProductPositiveRelease() {
               type="button"
               variant="outline"
               onClick={() => setEditTarget(null)}
-              className="border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]"
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]"
             >
               Cancel
             </Button>
@@ -1309,7 +1314,7 @@ export default function ProductPositiveRelease() {
               type="button"
               onClick={handleSaveEdit}
               disabled={saving}
-              className="bg-[#0F294A] hover:bg-[#193B68] text-white font-semibold"
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] bg-[#0F294A] hover:bg-[#193B68] text-white font-semibold"
             >
               {saving ? 'Saving...' : 'Save'}
             </Button>

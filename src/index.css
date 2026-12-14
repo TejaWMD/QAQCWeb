@@ -153,7 +153,7 @@
 
   /* Responsive, effortless-to-read root typography scale */
   html {
-    font-size: 14.5px;
+    font-size: 15px;
     overflow-x: clip;
     scroll-behavior: smooth;
     -webkit-text-size-adjust: 100%;
@@ -189,7 +189,12 @@
       radial-gradient(circle at 92% 6%, rgba(245, 178, 110, 0.25) 0%, transparent 38%),
       radial-gradient(circle at 80% 92%, rgba(142, 186, 78, 0.14) 0%, transparent 40%),
       radial-gradient(circle at 18% 92%, rgba(239, 213, 182, 0.40) 0%, transparent 42%);
-    background-attachment: fixed;
+  }
+
+  @media (min-width: 1024px) {
+    body {
+      background-attachment: fixed;
+    }
   }
 
   * {
@@ -836,12 +841,31 @@ div.overflow-auto:has(> table:not(.rdp-table))::-webkit-scrollbar-thumb:hover {
   max-width: calc(100vw - 2rem);
 }
 
-/* Prevent horizontal overflow on small mobile modals/popovers */
+/* Prevent iOS Safari zoom on form focus & ensure comfortable mobile modals/touch */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea,
+  select,
+  [role="combobox"] {
+    font-size: 16px !important;
+  }
+}
+
 @media (max-width: 639px) {
   [role="dialog"],
   [role="alertdialog"] {
-    max-width: calc(100vw - 1.25rem) !important;
+    width: calc(100vw - 24px) !important;
+    max-width: calc(100vw - 24px) !important;
+    max-height: 90dvh !important;
   }
+}
+
+/* Safe-area padding utilities for notched phones */
+.safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.safe-bottom {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
 }
 
 /* =========================================================================

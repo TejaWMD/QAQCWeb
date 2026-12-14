@@ -82,59 +82,59 @@ export default function PackagingApprovals({ embedded = false, onChanged } = {})
   const decided = rows.filter((r) => r.status !== "Pending");
 
   const renderCard = (a, isPending) => (
-    <div key={a.id} className="rounded-xl border border-[#E2E8F0] bg-white p-3 space-y-2">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <p className="text-[#0F294A] text-sm font-semibold">{a.item_code} · {a.item_name}</p>
-          <p className="text-[11px] text-[#64748B] mt-0.5">{a.approval_type}</p>
+    <div key={a.id} className="rounded-xl border border-[#E2E8F0] bg-white p-4 space-y-3">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <p className="text-[#0F294A] text-sm font-semibold break-words">{a.item_code} · {a.item_name}</p>
+          <p className="text-xs text-[#64748B] mt-0.5">{a.approval_type}</p>
         </div>
-        <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${STATUS_STYLES[a.status] || ""}`}>{a.status}</span>
+        <span className={`shrink-0 text-[11px] font-semibold px-2.5 py-0.5 rounded-full border whitespace-nowrap ${STATUS_STYLES[a.status] || ""}`}>{a.status}</span>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-        <div>
-          <p className="text-[10px] uppercase tracking-widest text-[#64748B]">System</p>
-          <p className="text-[#64748B]">{fmtQty(a.system_qty)} {a.unit}</p>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+        <div className="min-w-0">
+          <p className="text-[11px] uppercase tracking-wider text-[#64748B]">System</p>
+          <p className="text-[#64748B] mt-0.5">{fmtQty(a.system_qty)} {a.unit}</p>
         </div>
-        <div>
-          <p className="text-[10px] uppercase tracking-widest text-[#64748B]">{a.approval_type === "Stock Adjustment" ? "Counted" : "Issue qty"}</p>
-          <p className="text-[#0F294A] font-medium">{fmtQty(a.requested_qty)} {a.unit}</p>
+        <div className="min-w-0">
+          <p className="text-[11px] uppercase tracking-wider text-[#64748B]">{a.approval_type === "Stock Adjustment" ? "Counted" : "Issue qty"}</p>
+          <p className="text-[#0F294A] font-medium mt-0.5">{fmtQty(a.requested_qty)} {a.unit}</p>
         </div>
-        <div>
-          <p className="text-[10px] uppercase tracking-widest text-[#64748B]">Difference</p>
-          <p className={Number(a.difference) === 0 ? "text-[#64748B]" : "text-amber-700 font-medium"}>
+        <div className="min-w-0">
+          <p className="text-[11px] uppercase tracking-wider text-[#64748B]">Difference</p>
+          <p className={`mt-0.5 ${Number(a.difference) === 0 ? "text-[#64748B]" : "text-amber-700 font-medium"}`}>
             {Number(a.difference) > 0 ? "+" : ""}{fmtQty(a.difference)}
           </p>
         </div>
-        <div>
-          <p className="text-[10px] uppercase tracking-widest text-[#64748B]">Batch</p>
-          <p className="text-[#64748B]">{a.batch_number || "—"}</p>
+        <div className="min-w-0">
+          <p className="text-[11px] uppercase tracking-wider text-[#64748B]">Batch</p>
+          <p className="text-[#64748B] mt-0.5 truncate">{a.batch_number || "—"}</p>
         </div>
       </div>
 
       {a.reason && <p className="text-xs text-[#64748B]">Reason: {a.reason}</p>}
       {a.production_order && <p className="text-xs text-[#64748B]">Order: {a.production_order}{a.production_line ? ` · ${a.production_line}` : ""}</p>}
 
-      <p className="text-[11px] text-[#64748B]">
-        Requested by {a.requested_by || "—"} · {fmtDateTime(a.requested_date || a.created_date)}
+      <p className="text-xs text-[#64748B]">
+        {a.requested_by || "—"} · {fmtDateTime(a.requested_date || a.created_date)}
         {a.decided_by ? ` · ${a.status} by ${a.decided_by}` : ""}
       </p>
-      {a.decision_comment && <p className="text-[11px] text-[#64748B]">Comment: {a.decision_comment}</p>}
+      {a.decision_comment && <p className="text-xs text-[#64748B]">Comment: {a.decision_comment}</p>}
 
       {isPending && canDecide && (
-        <div className="flex flex-col sm:flex-row gap-2 pt-1">
+        <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
           <Input
             value={comments[a.id] || ""}
             onChange={(e) => setComments((c) => ({ ...c, [a.id]: e.target.value }))}
             placeholder="Comment (required to reject)"
-            className="bg-[#F6F8FC] border-[#E2E8F0] text-[#0F294A]"
+            className="w-full min-h-[44px] sm:min-h-[40px] bg-[#F6F8FC] border-[#E2E8F0] text-[#0F294A]"
           />
-          <div className="flex gap-2">
-            <Button onClick={() => decide(a, "Approved")} disabled={busyId === a.id} className="bg-emerald-500 hover:bg-[#00e08a] text-[#0F294A] font-semibold">
-              <CheckCircle2 className="w-4 h-4" /> Approve
+          <div className="grid grid-cols-2 sm:flex gap-2 shrink-0">
+            <Button onClick={() => decide(a, "Approved")} disabled={busyId === a.id} className="min-h-[44px] sm:min-h-[40px] w-full sm:w-auto bg-emerald-500 hover:bg-[#00e08a] text-[#0F294A] font-semibold">
+              <CheckCircle2 className="w-4 h-4 mr-1.5" /> Approve
             </Button>
-            <Button onClick={() => decide(a, "Rejected")} disabled={busyId === a.id} variant="outline" className="border-rose-300 bg-transparent text-rose-600 hover:bg-rose-600/10">
-              <XCircle className="w-4 h-4" /> Reject
+            <Button onClick={() => decide(a, "Rejected")} disabled={busyId === a.id} variant="outline" className="min-h-[44px] sm:min-h-[40px] w-full sm:w-auto border-rose-300 bg-transparent text-rose-600 hover:bg-rose-600/10">
+              <XCircle className="w-4 h-4 mr-1.5" /> Reject
             </Button>
           </div>
         </div>
@@ -143,18 +143,15 @@ export default function PackagingApprovals({ embedded = false, onChanged } = {})
   );
 
   return (
-    <div className={embedded ? "space-y-4" : "min-h-screen bg-[#F6F8FC] p-4 md:p-6 space-y-4"}>
+    <div className={embedded ? "space-y-4 sm:space-y-5" : "min-h-screen bg-[#F6F8FC] p-4 sm:p-6 space-y-4 sm:space-y-5"}>
       {!embedded && (
-        <div>
-          <h2 className="text-[#0F294A] text-lg font-semibold">Stock Approvals</h2>
-          <p className="text-[#64748B] text-sm mt-1">Stock count adjustments and issues above the approval threshold.</p>
-        </div>
+        <h2 className="text-[#0F294A] text-xl sm:text-2xl font-bold tracking-tight">Stock Approvals</h2>
       )}
 
       {!canDecide && (
-        <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 flex items-center gap-2">
-          <ShieldAlert className="w-4 h-4 text-[#1D4ED8]" />
-          <p className="text-xs text-[#64748B]">Only a Warehouse Supervisor or Admin can approve or reject these requests.</p>
+        <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 flex items-center gap-2.5">
+          <ShieldAlert className="w-4 h-4 text-[#1D4ED8] shrink-0" />
+          <p className="text-xs text-[#64748B]">Supervisor or Admin required to approve or reject.</p>
         </div>
       )}
 
@@ -164,18 +161,18 @@ export default function PackagingApprovals({ embedded = false, onChanged } = {})
         </div>
       ) : (
         <>
-          <div className="space-y-2">
-            <h3 className="text-[10px] uppercase tracking-widest text-[#64748B] font-semibold">Pending ({pending.length})</h3>
+          <div className="space-y-3">
+            <h3 className="text-xs uppercase tracking-wider text-[#64748B] font-semibold">Pending ({pending.length})</h3>
             {pending.length === 0 ? (
-              <div className="rounded-xl border border-[#E2E8F0] bg-white p-6 text-center text-sm text-[#64748B]">Nothing waiting for approval.</div>
+              <div className="rounded-xl border border-[#E2E8F0] bg-white p-6 text-center text-sm text-[#64748B]">No pending approvals.</div>
             ) : (
               pending.map((a) => renderCard(a, true))
             )}
           </div>
 
           {decided.length > 0 && (
-            <div className="space-y-2">
-              <h3 className="text-[10px] uppercase tracking-widest text-[#64748B] font-semibold">Recent decisions</h3>
+            <div className="space-y-3">
+              <h3 className="text-xs uppercase tracking-wider text-[#64748B] font-semibold">Recent decisions</h3>
               {decided.slice(0, 20).map((a) => renderCard(a, false))}
             </div>
           )}

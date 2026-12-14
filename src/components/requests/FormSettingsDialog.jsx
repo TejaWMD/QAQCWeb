@@ -67,9 +67,9 @@ function OptionListCard({ label, placeholder, items, onAdd, onRemove, className 
                   type="button"
                   onClick={() => onRemove(item)}
                   aria-label={`Remove ${item}`}
-                  className="text-slate-400 hover:text-rose-400 transition-colors"
+                  className="p-0.5 -mr-1 text-slate-400 hover:text-rose-400 transition-colors"
                 >
-                  <X className="w-3 h-3" />
+                  <X className="w-3.5 h-3.5" />
                 </button>
               </span>
             ))
@@ -77,7 +77,7 @@ function OptionListCard({ label, placeholder, items, onAdd, onRemove, className 
         </div>
       </div>
 
-      <div className="flex items-center gap-2 pt-1">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
         <Input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
@@ -88,7 +88,7 @@ function OptionListCard({ label, placeholder, items, onAdd, onRemove, className 
             }
           }}
           placeholder={placeholder}
-          className="h-8 text-xs bg-[#131926] border-[#293548] text-white placeholder:text-slate-500"
+          className="min-h-[42px] sm:min-h-[34px] text-xs bg-[#131926] border-[#293548] text-white placeholder:text-slate-500"
         />
         <Button
           type="button"
@@ -96,7 +96,7 @@ function OptionListCard({ label, placeholder, items, onAdd, onRemove, className 
           variant="outline"
           disabled={!draft.trim()}
           onClick={submit}
-          className="h-8 px-2.5 text-xs shrink-0 border-[#293548] bg-[#131926] text-slate-200 hover:bg-[#1e293b] hover:text-white"
+          className="min-h-[42px] sm:min-h-[34px] px-3 text-xs shrink-0 border-[#293548] bg-[#131926] text-slate-200 hover:bg-[#1e293b] hover:text-white"
         >
           <Plus className="w-3.5 h-3.5 mr-1" /> Add
         </Button>
@@ -200,9 +200,6 @@ export default function FormSettingsDialog({ open, onOpenChange, config = DEFAUL
       <DialogContent className="bg-[#131926] border-[#1e2740] text-slate-100 flex flex-col p-0 gap-0 max-h-[90dvh] overflow-hidden sm:max-w-3xl">
         <DialogHeader className="shrink-0 px-4 sm:px-6 pt-5 pb-3.5 pr-12 border-b border-[#1e2740]">
           <DialogTitle className="text-white">Form Settings</DialogTitle>
-          <p className="text-xs text-slate-400">
-            Configure dropdown options, required fields, evidence rules, and spending limits.
-          </p>
         </DialogHeader>
 
         <Tabs defaultValue="lists" className="flex-1 min-h-0 flex flex-col">
@@ -210,21 +207,21 @@ export default function FormSettingsDialog({ open, onOpenChange, config = DEFAUL
             <TabsList className="grid grid-cols-3 w-full sm:w-auto sm:inline-flex bg-[#0e131d] border border-[#1e2740] h-auto p-1 gap-1">
               <TabsTrigger
                 value="lists"
-                className="text-xs sm:text-sm px-2 sm:px-4 py-1.5 text-slate-400 hover:text-slate-200 data-[state=active]:bg-[#2563eb] data-[state=active]:text-white"
+                className="min-h-[40px] sm:min-h-[34px] text-xs sm:text-sm px-2 sm:px-4 py-1.5 text-slate-400 hover:text-slate-200 data-[state=active]:bg-[#2563eb] data-[state=active]:text-white"
               >
                 Dropdowns
               </TabsTrigger>
               <TabsTrigger
                 value="required"
-                className="text-xs sm:text-sm px-2 sm:px-4 py-1.5 text-slate-400 hover:text-slate-200 data-[state=active]:bg-[#2563eb] data-[state=active]:text-white"
+                className="min-h-[40px] sm:min-h-[34px] text-xs sm:text-sm px-2 sm:px-4 py-1.5 text-slate-400 hover:text-slate-200 data-[state=active]:bg-[#2563eb] data-[state=active]:text-white"
               >
-                Required Fields
+                Required
               </TabsTrigger>
               <TabsTrigger
                 value="rules"
-                className="text-xs sm:text-sm px-2 sm:px-4 py-1.5 text-slate-400 hover:text-slate-200 data-[state=active]:bg-[#2563eb] data-[state=active]:text-white"
+                className="min-h-[40px] sm:min-h-[34px] text-xs sm:text-sm px-2 sm:px-4 py-1.5 text-slate-400 hover:text-slate-200 data-[state=active]:bg-[#2563eb] data-[state=active]:text-white"
               >
-                Evidence &amp; Limits
+                Rules
               </TabsTrigger>
             </TabsList>
           </div>
@@ -247,9 +244,6 @@ export default function FormSettingsDialog({ open, onOpenChange, config = DEFAUL
             </TabsContent>
 
             <TabsContent value="required" className="mt-0 space-y-4">
-              <p className="text-xs text-slate-400">
-                Choose which fields must be filled before a user can submit each request type.
-              </p>
               {REQUEST_TYPES.map((t) => {
                 const count = (required[t] || []).length;
                 return (
@@ -262,10 +256,10 @@ export default function FormSettingsDialog({ open, onOpenChange, config = DEFAUL
                       {TYPE_FIELDS[t].map((f) => (
                         <label
                           key={f.key}
-                          className="flex items-start gap-2.5 rounded-lg border border-[#1e2740] bg-[#131926] px-3 py-2 text-xs text-slate-200 cursor-pointer hover:border-[#293548] transition-colors"
+                          className="flex items-center gap-2.5 min-h-[44px] sm:min-h-[38px] rounded-lg border border-[#1e2740] bg-[#131926] px-3 py-2 text-xs text-slate-200 cursor-pointer hover:border-[#293548] transition-colors"
                         >
                           <Checkbox
-                            className="mt-0.5 shrink-0"
+                            className="shrink-0"
                             checked={(required[t] || []).includes(f.key)}
                             onCheckedChange={() => toggleRequired(t, f.key)}
                           />
@@ -280,25 +274,25 @@ export default function FormSettingsDialog({ open, onOpenChange, config = DEFAUL
 
             <TabsContent value="rules" className="mt-0 space-y-4">
               <div className="space-y-3 rounded-xl border border-[#1e2740] bg-[#0e131d] p-4">
-                <p className="text-xs font-semibold text-slate-200">Evidence photo requirements</p>
-                <label className="flex items-start gap-2.5 rounded-lg border border-[#1e2740] bg-[#131926] px-3 py-2.5 text-sm text-slate-200 cursor-pointer hover:border-[#293548]">
+                <p className="text-xs font-semibold text-slate-200">Evidence Photos</p>
+                <label className="flex items-center gap-2.5 min-h-[44px] sm:min-h-[40px] rounded-lg border border-[#1e2740] bg-[#131926] px-3 py-2.5 text-sm text-slate-200 cursor-pointer hover:border-[#293548]">
                   <Checkbox
-                    className="mt-0.5 shrink-0"
+                    className="shrink-0"
                     checked={evidenceDowntime}
                     onCheckedChange={(c) => setEvidenceDowntime(c === true)}
                   />
-                  <span className="leading-snug">Evidence photo required for Downtime / Stoppage</span>
+                  <span className="leading-snug">Require photo for Downtime / Stoppage</span>
                 </label>
                 <div className="space-y-2 pt-1">
-                  <p className="text-xs text-slate-400">Evidence photo required for these approval types:</p>
+                  <p className="text-xs text-slate-400">Require photo for approval types:</p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {APPROVAL_TYPES.map((t) => (
                       <label
                         key={t}
-                        className="flex items-start gap-2.5 rounded-lg border border-[#1e2740] bg-[#131926] px-3 py-2 text-xs text-slate-200 cursor-pointer hover:border-[#293548]"
+                        className="flex items-center gap-2.5 min-h-[44px] sm:min-h-[38px] rounded-lg border border-[#1e2740] bg-[#131926] px-3 py-2 text-xs text-slate-200 cursor-pointer hover:border-[#293548]"
                       >
                         <Checkbox
-                          className="mt-0.5 shrink-0"
+                          className="shrink-0"
                           checked={evidenceApprovals.includes(t)}
                           onCheckedChange={(c) =>
                             setEvidenceApprovals((list) => (c === true ? [...list, t] : list.filter((x) => x !== t)))
@@ -313,16 +307,16 @@ export default function FormSettingsDialog({ open, onOpenChange, config = DEFAUL
 
               <div className="space-y-2 rounded-xl border border-[#1e2740] bg-[#0e131d] p-4">
                 <Label className="text-xs font-semibold text-slate-200 block">
-                  Purchase / Spending Admin Routing Limit
+                  Purchase Admin Routing Limit
                 </Label>
                 <Input
                   type="number"
                   value={mdLimit}
                   onChange={(e) => setMdLimit(e.target.value)}
-                  className="bg-[#131926] border-[#293548] text-white max-w-xs"
+                  className="min-h-[44px] sm:min-h-[40px] bg-[#131926] border-[#293548] text-white w-full sm:max-w-xs"
                 />
                 <p className="text-xs text-slate-400">
-                  Purchase or spending approval requests above this amount are automatically routed to Admin.
+                  Purchase requests above this amount auto-route to Admin.
                 </p>
               </div>
             </TabsContent>
@@ -336,7 +330,7 @@ export default function FormSettingsDialog({ open, onOpenChange, config = DEFAUL
               type="button"
               variant="outline"
               onClick={() => onOpenChange(false)}
-              className="border-[#293548] bg-transparent text-slate-200 hover:bg-[#1e293b] hover:text-white"
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] border-[#293548] bg-transparent text-slate-200 hover:bg-[#1e293b] hover:text-white"
             >
               Cancel
             </Button>
@@ -344,7 +338,7 @@ export default function FormSettingsDialog({ open, onOpenChange, config = DEFAUL
               type="button"
               disabled={saving}
               onClick={save}
-              className="bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-semibold"
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-semibold"
             >
               {saving ? "Saving..." : "Save Settings"}
             </Button>

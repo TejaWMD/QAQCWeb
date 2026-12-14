@@ -123,12 +123,12 @@ function ResultBanner({ result, label }) {
   const shown = result.rowErrors.slice(0, 15);
   return (
     <div className={`rounded-lg border px-4 py-3 space-y-2 ${ok ? "border-emerald-300 bg-emerald-50" : "border-amber-300 bg-amber-50"}`}>
-      <div className="flex items-center gap-2 text-sm flex-wrap">
-        {ok ? <CheckCircle2 className="w-4 h-4 text-emerald-700" /> : <AlertTriangle className="w-4 h-4 text-amber-700" />}
-        <span className="text-[#0F294A] font-medium">
-          {result.created} new record{result.created === 1 ? "" : "s"} added to {label}
+      <div className="flex items-start gap-2 text-sm">
+        {ok ? <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" /> : <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />}
+        <span className="text-[#0F294A] font-medium min-w-0 break-words">
+          {result.created} added to {label}
           {result.duplicatesSkipped > 0 && `, ${result.duplicatesSkipped} duplicate${result.duplicatesSkipped === 1 ? "" : "s"} skipped`}
-          {result.ignoredSummary > 0 && `, ${result.ignoredSummary} TOTAL/test row${result.ignoredSummary === 1 ? "" : "s"} ignored`}
+          {result.ignoredSummary > 0 && `, ${result.ignoredSummary} summary/test row${result.ignoredSummary === 1 ? "" : "s"} ignored`}
           {result.rowErrors.length > 0 && `, ${result.rowErrors.length} error${result.rowErrors.length === 1 ? "" : "s"}`}
           .
         </span>
@@ -136,7 +136,7 @@ function ResultBanner({ result, label }) {
       {shown.length > 0 && (
         <ul className="text-xs text-[#64748B] space-y-1 max-h-40 overflow-y-auto">
           {shown.map((e, i) => (
-            <li key={i}>Row {e.row ?? "?"}: {e.error}</li>
+            <li key={i} className="break-words">Row {e.row ?? "?"}: {e.error}</li>
           ))}
           {result.rowErrors.length > shown.length && <li>… and {result.rowErrors.length - shown.length} more</li>}
         </ul>
@@ -168,7 +168,7 @@ export default function CsvImportPanel({ config }) {
     reader.onload = () => {
       const parsed = parseCsv(reader.result);
       if (!parsed.headers.length || !parsed.rows.length) {
-        toast({ title: "Could not read that CSV", description: "Make sure the file has a header row and at least one data row.", variant: "destructive" });
+        toast({ title: "Invalid CSV", description: "Needs a header row and at least one data row.", variant: "destructive" });
         return;
       }
       const auto = {};
@@ -271,21 +271,21 @@ export default function CsvImportPanel({ config }) {
   };
 
   return (
-    <div className="bg-[#F8FAFC] rounded-xl border border-[#E2E8F0] p-4 space-y-4">
+    <div className="bg-[#F8FAFC] rounded-xl border border-[#E2E8F0] p-4 sm:p-5 space-y-4">
       <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" onChange={onFile} disabled={importing} />
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
         <Button
           onClick={() => fileRef.current?.click()}
           disabled={importing}
           variant="outline"
-          className="bg-white border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9] hover:text-[#0F294A]"
+          className="w-full sm:w-auto min-h-[42px] bg-white border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9] hover:text-[#0F294A]"
         >
-          <Upload className="w-4 h-4 mr-1.5" /> Choose CSV file
+          <Upload className="w-4 h-4 mr-1.5" /> Choose CSV
         </Button>
         {fileName && (
-          <span className="inline-flex items-center gap-1.5 text-sm text-[#64748B]">
+          <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm text-[#64748B] min-w-0 break-all">
             <FileText className="w-4 h-4 text-[#1D4ED8] shrink-0" />
-            {fileName} — {rows.length} data rows, {headers.length} columns
+            <span>{fileName} ({rows.length} rows, {headers.length} cols)</span>
           </span>
         )}
       </div>
@@ -302,9 +302,9 @@ export default function CsvImportPanel({ config }) {
       )}
 
       {rows.length > 0 && (
-        <Button onClick={runImport} disabled={importing} className="bg-[#0F294A] hover:bg-[#193B68] text-white">
+        <Button onClick={runImport} disabled={importing} className="w-full sm:w-auto min-h-[44px] bg-[#0F294A] hover:bg-[#193B68] text-white">
           {importing && <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />}
-          {importing ? `Importing… ${progress.done} / ${progress.total}` : `Add ${rows.length} rows to ${label}`}
+          {importing ? `Importing ${progress.done} / ${progress.total}...` : `Import ${rows.length} rows to ${label}`}
         </Button>
       )}
 

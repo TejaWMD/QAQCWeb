@@ -32,10 +32,10 @@ const sheetVariants = cva(
       side: {
         top: "inset-x-0 top-0 max-h-[90dvh] overflow-y-auto border-b-2 rounded-b-3xl data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top",
         bottom:
-          "inset-x-0 bottom-0 max-h-[90dvh] overflow-y-auto border-t-2 rounded-t-3xl data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
-        left: "inset-y-0 left-0 h-full w-[90vw] sm:w-3/4 border-r-2 overflow-y-auto data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left sm:max-w-sm",
+          "inset-x-0 bottom-0 max-h-[90dvh] overflow-y-auto border-t-2 rounded-t-3xl safe-bottom data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
+        left: "inset-y-0 left-0 h-full w-[90vw] sm:w-3/4 border-r-2 overflow-y-auto safe-bottom data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left sm:max-w-sm",
         right:
-          "inset-y-0 right-0 h-full w-[90vw] sm:w-3/4 border-l-2 overflow-y-auto data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right sm:max-w-sm",
+          "inset-y-0 right-0 h-full w-[90vw] sm:w-3/4 border-l-2 overflow-y-auto safe-bottom data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right sm:max-w-sm",
       },
     },
     defaultVariants: {
@@ -49,7 +49,7 @@ const SheetContent = React.forwardRef(({ side = "right", className, children, ..
     <SheetOverlay />
     <SheetPrimitive.Content ref={ref} className={cn(sheetVariants({ side }), className)} {...props}>
       <SheetPrimitive.Close
-        className="absolute right-3 top-3 sm:right-4 sm:top-4 z-10 rounded-full p-1.5 text-[#5f4d43] opacity-90 ring-offset-background transition-all hover:opacity-100 hover:bg-[#efd5b6]/60 hover:text-[#51426e] focus:outline-none focus:ring-2 focus:ring-[#fab247] focus:ring-offset-2 disabled:pointer-events-none">
+        className="absolute right-3 top-3 sm:right-4 sm:top-4 z-10 rounded-full p-2 text-[#5f4d43] opacity-90 ring-offset-background transition-all hover:opacity-100 hover:bg-[#efd5b6]/60 hover:text-[#51426e] focus:outline-none focus:ring-2 focus:ring-[#fab247] focus:ring-offset-2 disabled:pointer-events-none">
         <X className="h-4 w-4" />
         <span className="sr-only">Close</span>
       </SheetPrimitive.Close>

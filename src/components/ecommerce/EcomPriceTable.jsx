@@ -40,12 +40,12 @@ export default function EcomPriceTable({
               <table className="w-full text-sm border-collapse">
                 <thead className="sticky top-0 z-10">
                   <tr className="bg-[#0e131d] text-xs font-semibold text-slate-400 uppercase">
-                    <th className="text-center py-2.5 px-2 w-12 border-b border-r border-[#1e293b]">#</th>
-                    <th className="text-left py-2.5 px-3 border-b border-r border-[#1e293b]">Product</th>
+                    <th className="text-center py-2.5 px-2 w-12 border-b border-r border-[#1e293b] whitespace-nowrap">#</th>
+                    <th className="text-left py-2.5 px-3 border-b border-r border-[#1e293b] whitespace-nowrap">Product</th>
                     {fields.map((f) => (
                       <th
                         key={f}
-                        className={`text-center py-2.5 px-3 border-b border-r border-[#1e293b] ${headerColor(f)}`}
+                        className={`text-center py-2.5 px-3 border-b border-r border-[#1e293b] whitespace-nowrap ${headerColor(f)}`}
                       >
                         {headerLabel(f)}
                       </th>
@@ -85,26 +85,26 @@ export default function EcomPriceTable({
                             )}
                           </td>
                           {fields.map((field) => (
-                            <td
-                              key={field}
-                              className="py-2 px-3 align-middle text-center border-r border-[#1e293b]/60"
-                            >
-                              {editMode ? (
-                                <input
-                                  type="number"
-                                  step="0.01"
-                                  min="0"
-                                  value={getFieldValue(product, field)}
-                                  onChange={(e) => onFieldChange(product.id, field, e.target.value)}
-                                  placeholder="0.00"
-                                  className="w-28 px-2 py-1.5 rounded-lg bg-[#0a0e17] border border-[#1e293b] text-slate-100 text-sm text-center focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
-                                />
-                              ) : (
-                                <span className="text-sm text-slate-200 tabular-nums">
-                                  {fmt(product[field])}
-                                </span>
-                              )}
-                            </td>
+                              <td
+                                key={field}
+                                className="py-2 px-3 align-middle text-center border-r border-[#1e293b]/60 whitespace-nowrap"
+                              >
+                                {editMode ? (
+                                  <input
+                                    type="number"
+                                    step="0.01"
+                                    min="0"
+                                    value={getFieldValue(product, field)}
+                                    onChange={(e) => onFieldChange(product.id, field, e.target.value)}
+                                    placeholder="0.00"
+                                    className="w-28 px-2 py-1.5 rounded-lg bg-[#0a0e17] border border-[#1e293b] text-slate-100 text-sm text-center focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
+                                  />
+                                ) : (
+                                  <span className="text-sm text-slate-200 tabular-nums whitespace-nowrap">
+                                    {fmt(product[field])}
+                                  </span>
+                                )}
+                              </td>
                           ))}
                           <td className="px-1 align-middle border-r border-[#1e293b]/60 text-center">
                             <button
@@ -139,7 +139,7 @@ export default function EcomPriceTable({
       </div>
       {products.length === 0 && (
         <p className="text-center text-sm text-slate-400 py-12">
-          No products yet. Click Add Product to create one.
+          No products yet.
         </p>
       )}
     </div>

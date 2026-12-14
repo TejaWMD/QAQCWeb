@@ -13,7 +13,7 @@ import {
 import { downloadBlankTemplate } from "@/lib/productMaster";
 import { primaryButton, subtleButton, labelClass } from "@/components/planning/styles";
 
-const STEPS = ["1 · Upload", "2 · Column mapping", "3 · Preview", "4 · Report"];
+const STEPS = ["1. Upload", "2. Map", "3. Preview", "4. Report"];
 
 // Four-step import: read the file, map the columns, check the rows, then report.
 export default function ProductImportWizard({ open, onClose, products = [], settings = {}, onSaved }) {
@@ -102,16 +102,16 @@ export default function ProductImportWizard({ open, onClose, products = [], sett
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && !importing && onClose()}>
-      <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] max-w-5xl max-h-[90dvh] overflow-y-auto">
+      <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] sm:max-w-5xl max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-[#0F294A]">Import Product Master</DialogTitle>
-          <p className="text-xs text-[#64748B]">CSV or Excel. Rows are matched on Item Code — nothing is ever deleted by an import.</p>
-          <div className="flex flex-wrap gap-2 pt-2">
+          <p className="text-xs text-[#64748B]">CSV or Excel · Matched by Item Code (no deletes).</p>
+          <div className="flex flex-wrap gap-1.5 pt-2">
             {STEPS.map((label, index) => (
               <span
                 key={label}
-                className={`text-[11px] px-2 py-1 rounded-full border ${
-                  index === step ? "border-[#BFD7FF] bg-[#EBF3FF] text-[#1D4ED8]" : index < step ? "border-emerald-300 bg-emerald-50 text-emerald-700" : "border-[#E2E8F0] text-[#64748B]"
+                className={`text-[11px] px-2.5 py-1 rounded-full border whitespace-nowrap ${
+                  index === step ? "border-[#BFD7FF] bg-[#EBF3FF] text-[#1D4ED8] font-medium" : index < step ? "border-emerald-300 bg-emerald-50 text-emerald-700" : "border-[#E2E8F0] text-[#64748B]"
                 }`}
               >
                 {label}
@@ -121,17 +121,17 @@ export default function ProductImportWizard({ open, onClose, products = [], sett
         </DialogHeader>
 
         {step === 0 && (
-          <div className="space-y-3">
-            <label className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[#E2E8F0] bg-white px-4 py-10 cursor-pointer hover:border-[#BFD7FF]">
+          <div className="space-y-3.5">
+            <label className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[#E2E8F0] bg-white px-4 py-8 sm:py-10 text-center cursor-pointer hover:border-[#BFD7FF]">
               <input type="file" accept=".csv,.xlsx,.xls,text/csv" className="hidden" onChange={onFile} disabled={reading} />
               {reading ? <Loader2 className="w-6 h-6 text-[#1D4ED8] animate-spin" /> : <Upload className="w-6 h-6 text-[#1D4ED8]" />}
-              <span className="text-sm text-[#0F294A]">{reading ? "Reading the file..." : "Choose the datasheet CSV or Excel file"}</span>
-              <span className="text-xs text-[#64748B]">Blank rows and a title row above the header are skipped automatically.</span>
+              <span className="text-sm font-medium text-[#0F294A]">{reading ? "Reading file..." : "Select CSV or Excel file"}</span>
+              <span className="text-xs text-[#64748B]">Blank and title rows skipped automatically.</span>
             </label>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs text-[#64748B]">Start from the template if you are building a new file.</p>
-              <Button variant="outline" onClick={downloadBlankTemplate} className={subtleButton}>
-                <Download className="w-4 h-4 mr-1.5" /> Download blank template
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+              <p className="text-xs text-[#64748B]">Need a starting file?</p>
+              <Button type="button" variant="outline" onClick={downloadBlankTemplate} className={`${subtleButton} min-h-[44px] sm:min-h-[40px] w-full sm:w-auto`}>
+                <Download className="w-4 h-4 mr-1.5" /> Blank template
               </Button>
             </div>
           </div>
@@ -151,12 +151,12 @@ export default function ProductImportWizard({ open, onClose, products = [], sett
         {step === 2 && (
           <>
             <div className="flex flex-wrap items-center gap-2 text-xs text-[#64748B]">
-              <FileText className="w-3.5 h-3.5 text-[#1D4ED8]" /> {fileName} · {table.rows.length} data row(s)
+              <FileText className="w-3.5 h-3.5 text-[#1D4ED8] shrink-0" /> <span className="break-all">{fileName}</span> · {table.rows.length} rows
             </div>
             <ImportPreviewStep preview={preview} />
             {importable === 0 && (
               <p className="flex items-center gap-1.5 text-sm text-rose-600">
-                <AlertTriangle className="w-4 h-4" /> Nothing can be imported yet — check the mapping and the rejected rows.
+                <AlertTriangle className="w-4 h-4 shrink-0" /> No valid rows — check mapping and errors.
               </p>
             )}
           </>
@@ -165,25 +165,25 @@ export default function ProductImportWizard({ open, onClose, products = [], sett
         {step === 3 && <ProductImportReport report={report} />}
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} className={subtleButton} disabled={importing}>
+          <Button type="button" variant="outline" onClick={onClose} className={`${subtleButton} min-h-[44px] sm:min-h-[40px] w-full sm:w-auto`} disabled={importing}>
             {step === 3 ? "Done" : "Cancel"}
           </Button>
           {step > 0 && step < 3 && (
-            <Button variant="outline" onClick={() => setStep(step - 1)} className={subtleButton} disabled={importing}>Back</Button>
+            <Button type="button" variant="outline" onClick={() => setStep(step - 1)} className={`${subtleButton} min-h-[44px] sm:min-h-[40px] w-full sm:w-auto`} disabled={importing}>Back</Button>
           )}
           {step === 1 && (
-            <Button onClick={() => setStep(2)} className={primaryButton} disabled={!hasRequiredMappings}>
-              Preview import
+            <Button type="button" onClick={() => setStep(2)} className={`${primaryButton} min-h-[44px] sm:min-h-[40px] w-full sm:w-auto`} disabled={!hasRequiredMappings}>
+              Preview
             </Button>
           )}
           {step === 2 && (
-            <Button onClick={confirm} disabled={importing || importable === 0} className={primaryButton}>
+            <Button type="button" onClick={confirm} disabled={importing || importable === 0} className={`${primaryButton} min-h-[44px] sm:min-h-[40px] w-full sm:w-auto`}>
               {importing && <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />}
-              {importing ? "Importing..." : `Confirm import (${importable})`}
+              {importing ? "Importing..." : `Import (${importable})`}
             </Button>
           )}
         </DialogFooter>
-        {step === 0 && <p className={labelClass}>Nothing is saved until you confirm on the preview step.</p>}
+        {step === 0 && <p className={labelClass}>Saved only after confirming preview.</p>}
       </DialogContent>
     </Dialog>
   );

@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { SearchableSelect } from '@/components/ui/searchable-select';
+import { TableScrollBox } from '@/components/ui/TableScrollBox';
 import { toast } from 'sonner';
 import { Truck, Users, Plus, ArrowRight, Trash2, XCircle } from 'lucide-react';
 import { loadMaterialAndPackagingOptions, loadUnitOptions } from '@/lib/masterOptions';
@@ -254,24 +255,21 @@ export default function Procurement() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F8FC] p-4 md:p-6 w-full space-y-4">
-      <div>
-        <h2 className="text-[#0F294A] text-lg font-semibold">Procurement</h2>
-        <p className="text-[#64748B] text-sm mt-1">Manage suppliers, purchase requests (PR), and purchase orders (PO).</p>
-      </div>
+    <div className="min-h-screen bg-[#F6F8FC] p-4 sm:p-6 w-full space-y-4 sm:space-y-5">
+      <h2 className="text-[#0F294A] text-lg sm:text-xl font-semibold">Procurement</h2>
 
       <Tabs defaultValue="requests">
         <TabsList>
-          <TabsTrigger value="requests">Purchase Requests ({requests.length})</TabsTrigger>
-          <TabsTrigger value="orders">Purchase Orders ({orders.length})</TabsTrigger>
+          <TabsTrigger value="requests">Requests ({requests.length})</TabsTrigger>
+          <TabsTrigger value="orders">Orders ({orders.length})</TabsTrigger>
           <TabsTrigger value="suppliers">Suppliers ({suppliers.length})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="requests" className="space-y-4 mt-4">
           <Card>
-            <CardHeader><CardTitle className="text-base">New Purchase Request</CardTitle></CardHeader>
+            <CardHeader className="pb-3"><CardTitle className="text-base">New Purchase Request</CardTitle></CardHeader>
             <CardContent>
-              <form onSubmit={addPr} className="grid grid-cols-1 md:grid-cols-5 gap-3">
+              <form onSubmit={addPr} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 <SearchableSelect
                   value={newPr.material_name}
                   onValueChange={(v) => {
@@ -292,6 +290,7 @@ export default function Procurement() {
                   type="number"
                   min="0"
                   placeholder="Qty"
+                  className="min-h-[44px] sm:min-h-[40px]"
                   value={newPr.required_quantity}
                   onChange={(e) => setNewPr({ ...newPr, required_quantity: e.target.value })}
                 />
@@ -311,15 +310,18 @@ export default function Procurement() {
                   searchPlaceholder="Search supplier..."
                   clearable
                 />
-                <Button type="submit" disabled={busy}><Plus className="w-4 h-4 mr-1" /> Create PR</Button>
+                <Button type="submit" disabled={busy} className="w-full min-h-[44px] sm:min-h-[40px] sm:col-span-2 lg:col-span-1">
+                  <Plus className="w-4 h-4 mr-1" /> Create PR
+                </Button>
               </form>
             </CardContent>
           </Card>
 
-          <Card>
-            <CardContent className="p-0 overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-slate-50 border-b">
+          <Card className="overflow-hidden">
+            <CardContent className="p-0 overflow-hidden">
+              <TableScrollBox>
+              <table className="w-full min-w-[640px] text-sm">
+                <thead className="bg-slate-50 border-b whitespace-nowrap">
                   <tr>
                     <th className="text-left p-3">Material</th>
                     <th className="text-right p-3">Qty</th>
@@ -330,36 +332,40 @@ export default function Procurement() {
                 </thead>
                 <tbody className="divide-y">
                   {requests.length === 0 ? (
-                    <tr><td colSpan={5} className="p-6 text-center text-slate-500">No purchase requests yet.</td></tr>
+                    <tr><td colSpan={5} className="p-6 text-center text-slate-500">No purchase requests.</td></tr>
                   ) : requests.map((pr) => (
                     <tr key={pr.id}>
                       <td className="p-3 font-medium">{pr.material_name}</td>
-                      <td className="p-3 text-right">{pr.required_quantity} {pr.unit}</td>
+                      <td className="p-3 text-right whitespace-nowrap">{pr.required_quantity} {pr.unit}</td>
                       <td className="p-3">{pr.supplier_name || '-'}</td>
-                      <td className="p-3 text-center"><Badge variant="outline">{pr.status}</Badge></td>
-                      <td className="p-3 text-right space-x-2">
-                        {(pr.status === 'pending' || pr.status === 'approved') && (
-                          <Button size="sm" variant="outline" disabled={busy} onClick={() => convertPrToPo(pr)}>
-                            <ArrowRight className="w-4 h-4 mr-1" /> Convert to PO
+                      <td className="p-3 text-center whitespace-nowrap"><Badge variant="outline">{pr.status}</Badge></td>
+                      <td className="p-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          {(pr.status === 'pending' || pr.status === 'approved') && (
+                            <Button size="sm" variant="outline" disabled={busy} onClick={() => convertPrToPo(pr)} className="min-h-[36px]">
+                              <ArrowRight className="w-4 h-4 mr-1" /> To PO
+                            </Button>
+                          )}
+                          <Button size="sm" variant="ghost" disabled={busy} className="min-h-[36px] min-w-[36px] text-rose-500" onClick={() => deleteRecord('purchase_requests', pr.id)}>
+                            <Trash2 className="w-4 h-4" />
                           </Button>
-                        )}
-                        <Button size="sm" variant="ghost" disabled={busy} className="text-rose-500" onClick={() => deleteRecord('purchase_requests', pr.id)}>
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
+                        </div>
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+              </TableScrollBox>
             </CardContent>
           </Card>
         </TabsContent>
 
         <TabsContent value="orders" className="mt-4">
-          <Card>
-            <CardContent className="p-0 overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-slate-50 border-b">
+          <Card className="overflow-hidden">
+            <CardContent className="p-0 overflow-hidden">
+              <TableScrollBox>
+              <table className="w-full min-w-[780px] text-sm">
+                <thead className="bg-slate-50 border-b whitespace-nowrap">
                   <tr>
                     <th className="text-left p-3">PO #</th>
                     <th className="text-left p-3">Material</th>
@@ -371,59 +377,63 @@ export default function Procurement() {
                 </thead>
                 <tbody className="divide-y">
                   {orders.length === 0 ? (
-                    <tr><td colSpan={6} className="p-6 text-center text-slate-500">No purchase orders yet.</td></tr>
+                    <tr><td colSpan={6} className="p-6 text-center text-slate-500">No purchase orders.</td></tr>
                   ) : orders.map((po) => (
                     <tr key={po.id}>
-                      <td className="p-3 font-mono font-semibold">{po.po_number}</td>
+                      <td className="p-3 font-mono font-semibold whitespace-nowrap">{po.po_number}</td>
                       <td className="p-3">{po.material_name}</td>
-                      <td className="p-3 text-right">{po.quantity} {po.unit}</td>
+                      <td className="p-3 text-right whitespace-nowrap">{po.quantity} {po.unit}</td>
                       <td className="p-3">{po.supplier_name || '-'}</td>
-                      <td className="p-3 text-center"><Badge>{PO_STATUS_LABELS[po.status] || po.status}</Badge></td>
-                      <td className="p-3 text-right space-x-2">
-                        {po.status === 'pending' && (
-                          <Button size="sm" variant="outline" disabled={busy} onClick={() => updatePoStatus(po, 'in_progress')}>
-                            <Truck className="w-4 h-4 mr-1" /> Mark In Transit
+                      <td className="p-3 text-center whitespace-nowrap"><Badge>{PO_STATUS_LABELS[po.status] || po.status}</Badge></td>
+                      <td className="p-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          {po.status === 'pending' && (
+                            <Button size="sm" variant="outline" disabled={busy} onClick={() => updatePoStatus(po, 'in_progress')} className="min-h-[36px]">
+                              <Truck className="w-4 h-4 mr-1" /> In Transit
+                            </Button>
+                          )}
+                          {po.status !== 'received' && po.status !== 'cancelled' && (
+                            <>
+                              <Button size="sm" disabled={busy} onClick={() => updatePoStatus(po, 'received')} className="min-h-[36px]">
+                                Received
+                              </Button>
+                              <Button size="sm" variant="outline" disabled={busy} className="min-h-[36px] text-rose-600 border-rose-200 hover:bg-rose-50" onClick={() => updatePoStatus(po, 'cancelled')}>
+                                <XCircle className="w-4 h-4 mr-1" /> Cancel
+                              </Button>
+                            </>
+                          )}
+                          <Button size="sm" variant="ghost" disabled={busy} className="min-h-[36px] min-w-[36px] text-rose-500" onClick={() => deleteRecord('purchase_orders', po.id)}>
+                            <Trash2 className="w-4 h-4" />
                           </Button>
-                        )}
-                        {po.status !== 'received' && po.status !== 'cancelled' && (
-                          <>
-                            <Button size="sm" disabled={busy} onClick={() => updatePoStatus(po, 'received')}>
-                              Mark Received
-                            </Button>
-                            <Button size="sm" variant="outline" disabled={busy} className="text-rose-600 border-rose-200 hover:bg-rose-50" onClick={() => updatePoStatus(po, 'cancelled')}>
-                              <XCircle className="w-4 h-4 mr-1" /> Cancel
-                            </Button>
-                          </>
-                        )}
-                        <Button size="sm" variant="ghost" disabled={busy} className="text-rose-500" onClick={() => deleteRecord('purchase_orders', po.id)}>
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
+                        </div>
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+              </TableScrollBox>
             </CardContent>
           </Card>
         </TabsContent>
 
         <TabsContent value="suppliers" className="space-y-4 mt-4">
           <Card>
-            <CardHeader><CardTitle className="text-base flex items-center gap-2"><Users className="w-4 h-4" /> Add Supplier</CardTitle></CardHeader>
+            <CardHeader className="pb-3"><CardTitle className="text-base flex items-center gap-2"><Users className="w-4 h-4" /> Add Supplier</CardTitle></CardHeader>
             <CardContent>
-              <form onSubmit={addSupplier} className="grid grid-cols-1 md:grid-cols-5 gap-3">
-                <Input placeholder="Supplier name" value={newSup.name} onChange={(e) => setNewSup({ ...newSup, name: e.target.value })} />
-                <Input placeholder="Contact person" value={newSup.contact_person} onChange={(e) => setNewSup({ ...newSup, contact_person: e.target.value })} />
-                <Input placeholder="Phone" value={newSup.phone} onChange={(e) => setNewSup({ ...newSup, phone: e.target.value })} />
-                <Input type="number" min="0" placeholder="Lead time (days)" value={newSup.lead_time_days} onChange={(e) => setNewSup({ ...newSup, lead_time_days: e.target.value })} />
-                <Button type="submit" disabled={busy}><Plus className="w-4 h-4 mr-1" /> Add</Button>
+              <form onSubmit={addSupplier} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                <Input placeholder="Supplier name" className="min-h-[44px] sm:min-h-[40px]" value={newSup.name} onChange={(e) => setNewSup({ ...newSup, name: e.target.value })} />
+                <Input placeholder="Contact person" className="min-h-[44px] sm:min-h-[40px]" value={newSup.contact_person} onChange={(e) => setNewSup({ ...newSup, contact_person: e.target.value })} />
+                <Input placeholder="Phone" className="min-h-[44px] sm:min-h-[40px]" value={newSup.phone} onChange={(e) => setNewSup({ ...newSup, phone: e.target.value })} />
+                <Input type="number" min="0" placeholder="Lead time (days)" className="min-h-[44px] sm:min-h-[40px]" value={newSup.lead_time_days} onChange={(e) => setNewSup({ ...newSup, lead_time_days: e.target.value })} />
+                <Button type="submit" disabled={busy} className="w-full min-h-[44px] sm:min-h-[40px] sm:col-span-2 lg:col-span-1"><Plus className="w-4 h-4 mr-1" /> Add</Button>
               </form>
             </CardContent>
           </Card>
-          <Card>
-            <CardContent className="p-0 overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-slate-50 border-b">
+          <Card className="overflow-hidden">
+            <CardContent className="p-0 overflow-hidden">
+              <TableScrollBox>
+              <table className="w-full min-w-[600px] text-sm">
+                <thead className="bg-slate-50 border-b whitespace-nowrap">
                   <tr>
                     <th className="text-left p-3">Name</th>
                     <th className="text-left p-3">Contact</th>
@@ -434,15 +444,15 @@ export default function Procurement() {
                 </thead>
                 <tbody className="divide-y">
                   {suppliers.length === 0 ? (
-                    <tr><td colSpan={5} className="p-6 text-center text-slate-500">No suppliers added yet.</td></tr>
+                    <tr><td colSpan={5} className="p-6 text-center text-slate-500">No suppliers yet.</td></tr>
                   ) : suppliers.map((s) => (
                     <tr key={s.id}>
                       <td className="p-3 font-medium">{s.name}</td>
                       <td className="p-3">{s.contact_person || '-'}</td>
-                      <td className="p-3">{s.phone || '-'}</td>
-                      <td className="p-3 text-right">{s.lead_time_days} days</td>
-                      <td className="p-3 text-right">
-                        <Button size="sm" variant="ghost" disabled={busy} className="text-rose-500" onClick={() => deleteRecord('suppliers', s.id)}>
+                      <td className="p-3 whitespace-nowrap">{s.phone || '-'}</td>
+                      <td className="p-3 text-right whitespace-nowrap">{s.lead_time_days} days</td>
+                      <td className="p-3 text-right whitespace-nowrap">
+                        <Button size="sm" variant="ghost" disabled={busy} className="min-h-[36px] min-w-[36px] text-rose-500" onClick={() => deleteRecord('suppliers', s.id)}>
                           <Trash2 className="w-4 h-4" />
                         </Button>
                       </td>
@@ -450,6 +460,7 @@ export default function Procurement() {
                   ))}
                 </tbody>
               </table>
+              </TableScrollBox>
             </CardContent>
           </Card>
         </TabsContent>

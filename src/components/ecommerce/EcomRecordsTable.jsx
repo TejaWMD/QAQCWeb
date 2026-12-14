@@ -92,7 +92,7 @@ export default function EcomRecordsTable({
                   <td className="px-4 py-3 text-slate-300 whitespace-nowrap">
                     {order.packer_name || 'Unassigned'}
                   </td>
-                  <td className="px-4 py-3 text-center text-slate-200 whitespace-nowrap">
+                  <td className="px-4 py-3 text-center text-slate-200 whitespace-nowrap tabular-nums">
                     {orderItems.length}
                   </td>
                   <td className="px-4 py-3 text-center whitespace-nowrap">
@@ -107,29 +107,29 @@ export default function EcomRecordsTable({
                   <tr className="bg-[#0b101b]">
                     <td colSpan={8} className="px-4 py-3 border-b border-[#1e293b]">
                       {orderItems.length === 0 ? (
-                        <p className="text-xs text-slate-400 text-center py-2">No items recorded</p>
+                        <p className="text-xs text-slate-400 text-center py-2">No items</p>
                       ) : (
                         <table className="w-full text-xs">
                           <thead>
                             <tr className="border-b border-[#1e293b] text-slate-400">
-                              <th className="text-left font-medium px-3 py-2">Item Name</th>
-                              <th className="text-left font-medium px-3 py-2">Batch Number</th>
-                              <th className="text-left font-medium px-3 py-2">Expiry Date</th>
-                              <th className="text-right font-medium px-3 py-2">Qty</th>
+                              <th className="text-left font-medium px-3 py-2 whitespace-nowrap">Item Name</th>
+                              <th className="text-left font-medium px-3 py-2 whitespace-nowrap">Batch Number</th>
+                              <th className="text-left font-medium px-3 py-2 whitespace-nowrap">Expiry Date</th>
+                              <th className="text-right font-medium px-3 py-2 whitespace-nowrap">Qty</th>
                             </tr>
                           </thead>
                           <tbody>
                             {orderItems.map((item) => (
                               <tr key={item.id} className="border-b border-[#1e293b]/60">
                                 <td className="px-3 py-2 font-medium text-slate-100">{item.item_name}</td>
-                                <td className="px-3 py-2 text-slate-300 font-mono">
+                                <td className="px-3 py-2 text-slate-300 font-mono whitespace-nowrap">
                                   <EcomHighlightText
                                     text={item.batch_number || '—'}
                                     query={batchNumberQuery}
                                   />
                                 </td>
-                                <td className="px-3 py-2 text-slate-400">{item.expiry_date || '—'}</td>
-                                <td className="px-3 py-2 text-right">
+                                <td className="px-3 py-2 text-slate-400 whitespace-nowrap">{item.expiry_date || '—'}</td>
+                                <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
                                   <span className="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 font-semibold">
                                     ×{item.quantity}
                                   </span>

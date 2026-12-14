@@ -130,44 +130,43 @@ export default function WastageLogs() {
   const dateGroups = groupByDate(logs, "shift_date");
 
   return (
-    <div className="min-h-screen bg-[#F6F8FC] p-4 sm:p-6 w-full">
-      <div className="mb-6">
-        <h2 className="text-xl font-bold text-[#0F294A] mb-0.5">Wastage Record</h2>
-        <p className="text-[#64748B] text-sm">Packaging material wastage recorded from daily shift and operation logs.</p>
-      </div>
+    <div className="min-h-screen bg-[#F6F8FC] p-4 sm:p-6 w-full space-y-4 sm:space-y-5">
+      <h2 className="text-xl font-bold text-[#0F294A]">Wastage Record</h2>
 
       {logs.length === 0 ? (
-        <div className="bg-slate-50 rounded-xl border border-slate-200 p-12 text-center">
-          <p className="text-slate-500">No wastage recorded yet. It appears when a shift log or an operation record reports wastage.</p>
+        <div className="bg-white rounded-xl border border-slate-200 p-8 sm:p-10 text-center">
+          <p className="text-slate-500 text-sm">No wastage recorded yet.</p>
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-6">
-            <div className="bg-white rounded-xl border border-slate-200 px-4 py-3">
-              <p className="text-xs text-slate-500">Total Wastage</p>
-              <p className="text-xl font-bold text-red-500">{totalWaste.toLocaleString()} Pcs</p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+            <div className="bg-white rounded-xl border border-slate-200 p-4">
+              <p className="text-xs text-slate-500 font-medium">Total Wastage</p>
+              <p className="text-xl sm:text-2xl font-bold text-red-500 mt-0.5 tabular-nums">{totalWaste.toLocaleString()} Pcs</p>
             </div>
-            <div className="bg-white rounded-xl border border-slate-200 px-4 py-3">
-              <p className="text-xs text-slate-500">Top Waste Source</p>
-              <p className="text-xl font-bold text-amber-600">{topWaste ? `${topWaste.name} (${topWaste.value.toLocaleString()})` : "—"}</p>
+            <div className="bg-white rounded-xl border border-slate-200 p-4 min-w-0">
+              <p className="text-xs text-slate-500 font-medium">Top Waste Source</p>
+              <p className="text-xl sm:text-2xl font-bold text-amber-600 mt-0.5 truncate" title={topWaste ? `${topWaste.name} (${topWaste.value.toLocaleString()})` : ""}>
+                {topWaste ? `${topWaste.name} (${topWaste.value.toLocaleString()})` : "—"}
+              </p>
             </div>
-            <div className="bg-white rounded-xl border border-slate-200 px-4 py-3">
-              <p className="text-xs text-slate-500">Entries with Wastage</p>
-              <p className="text-xl font-bold text-slate-800">{logs.length}</p>
+            <div className="bg-white rounded-xl border border-slate-200 p-4">
+              <p className="text-xs text-slate-500 font-medium">Entries</p>
+              <p className="text-xl sm:text-2xl font-bold text-slate-800 mt-0.5 tabular-nums">{logs.length}</p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 mb-6">
-            <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-4">
+          <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
+            <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-4 min-w-0">
               <h3 className="text-sm font-semibold text-slate-700 mb-2">Wastage by Component</h3>
               <WastageBreakdownChart data={componentTotals} />
             </div>
             <div className="lg:col-span-3 bg-white rounded-xl border border-slate-200 p-4 min-w-0">
               <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2">
                 <h3 className="text-sm font-semibold text-slate-700">Daily Wastage Trend</h3>
-                <span className="text-xs text-slate-400">Highest day in red</span>
+                <span className="text-xs text-slate-400">Peak in red</span>
               </div>
-              <div className="h-60 sm:h-64"><WastageTrendChart data={dailyTrend} /></div>
+              <div className="h-60 sm:h-64 w-full min-w-0"><WastageTrendChart data={dailyTrend} /></div>
             </div>
           </div>
 
@@ -176,24 +175,24 @@ export default function WastageLogs() {
               <table className="w-full text-sm whitespace-nowrap">
                 <thead className="bg-slate-50 border-b border-slate-200">
                   <tr className="text-slate-500 text-left">
-                    <th className="px-3 py-3 font-medium">Line</th>
-                    <th className="px-3 py-3 font-medium">Product</th>
-                    <th className="px-3 py-3 font-medium">Batch</th>
-                    <th className="px-3 py-3 font-medium">Type</th>
+                    <th className="px-3 py-2.5 font-medium">Line</th>
+                    <th className="px-3 py-2.5 font-medium">Product</th>
+                    <th className="px-3 py-2.5 font-medium">Batch</th>
+                    <th className="px-3 py-2.5 font-medium">Type</th>
                     {wasteColumns.map((c) => (
-                      <th key={c.key} className="px-3 py-3 font-medium text-right">{c.label}</th>
+                      <th key={c.key} className="px-3 py-2.5 font-medium text-right">{c.label}</th>
                     ))}
-                    <th className="px-3 py-3 font-medium text-right">Rejected (Op)</th>
-                    <th className="px-3 py-3 font-medium text-right">Total</th>
+                    <th className="px-3 py-2.5 font-medium text-right">Rejected (Op)</th>
+                    <th className="px-3 py-2.5 font-medium text-right">Total</th>
                   </tr>
                 </thead>
                 {dateGroups.map((group) => (
                   <tbody key={group.date} className="divide-y divide-slate-100">
                     <tr className="bg-slate-100 border-y-2 border-slate-200">
                       <td colSpan={wasteColumns.length + 6} className="px-0 py-0">
-                        <div className="flex items-center gap-3 px-4 py-2.5 border-l-4 border-sky-500">
+                        <div className="flex items-center gap-2.5 px-4 py-2.5 border-l-4 border-sky-500">
                           <span className="font-bold text-slate-800 text-sm">{formatDateHeader(group.date)}</span>
-                          <span className="text-xs text-slate-400">({group.items.length} {group.items.length === 1 ? "entry" : "entries"})</span>
+                          <span className="text-xs text-slate-500">({group.items.length})</span>
                         </div>
                       </td>
                     </tr>
@@ -202,15 +201,15 @@ export default function WastageLogs() {
                       const opRej = opOnlyWaste(log);
                       return (
                         <tr key={log.id} className="hover:bg-slate-50">
-                          <td className="px-3 py-3 text-slate-600">{log.production_line?.split(" - ")[0] || "—"}</td>
-                          <td className="px-3 py-3 text-slate-700 max-w-xs truncate">{log.product_name || "—"}</td>
-                          <td className="px-3 py-3 text-slate-600">{log.batch_number || "—"}</td>
-                          <td className="px-3 py-3 text-slate-600">{log.product_type || "—"}</td>
+                          <td className="px-3 py-2.5 text-slate-600">{log.production_line?.split(" - ")[0] || "—"}</td>
+                          <td className="px-3 py-2.5 text-slate-700 max-w-xs truncate">{log.product_name || "—"}</td>
+                          <td className="px-3 py-2.5 text-slate-600">{log.batch_number || "—"}</td>
+                          <td className="px-3 py-2.5 text-slate-600">{log.product_type || "—"}</td>
                           {wasteColumns.map((c) => (
-                            <td key={c.key} className="px-3 py-3 text-right text-slate-700">{log[c.key] ? Number(log[c.key]).toLocaleString() : "—"}</td>
+                            <td key={c.key} className="px-3 py-2.5 text-right text-slate-700 tabular-nums">{log[c.key] ? Number(log[c.key]).toLocaleString() : "—"}</td>
                           ))}
-                          <td className="px-3 py-3 text-right text-amber-700">{opRej > 0 ? opRej.toLocaleString() : "—"}</td>
-                          <td className="px-3 py-3 text-right font-semibold text-red-500">{rowTotal > 0 ? rowTotal.toLocaleString() : "—"}</td>
+                          <td className="px-3 py-2.5 text-right text-amber-700 tabular-nums">{opRej > 0 ? opRej.toLocaleString() : "—"}</td>
+                          <td className="px-3 py-2.5 text-right font-semibold text-red-500 tabular-nums">{rowTotal > 0 ? rowTotal.toLocaleString() : "—"}</td>
                         </tr>
                       );
                     })}

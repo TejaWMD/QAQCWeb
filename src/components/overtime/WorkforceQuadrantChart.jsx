@@ -11,8 +11,8 @@ const OT_HIGH = 60;
 const OT_LOW = 30;
 
 const zoneOf = (manpower, otHrs) => {
-  if (otHrs > OT_HIGH) return "High Overtime — Burnout & High Cost Risk";
-  if (otHrs < OT_LOW) return "Low Overtime — Normal Baseline";
+  if (otHrs > OT_HIGH) return "High OT — Burnout & Cost Risk";
+  if (otHrs < OT_LOW) return "Low OT — Normal Baseline";
   return "Normal Zone";
 };
 
@@ -37,8 +37,9 @@ export default function WorkforceQuadrantChart({ data = [] }) {
   const maxY = Math.max(OT_HIGH + 20, ...points.map((p) => p.y)) + 10;
 
   return (
-    <ResponsiveContainer width="100%" height="100%">
-      <ScatterChart margin={{ top: 12, right: isCompact ? 10 : 20, bottom: 26, left: isCompact ? 0 : 6 }}>
+    <div className="h-full w-full min-h-[240px] min-w-0">
+      <ResponsiveContainer width="100%" height="100%">
+        <ScatterChart margin={{ top: 12, right: isCompact ? 8 : 20, bottom: 28, left: isCompact ? 0 : 8 }}>
         <CartesianGrid strokeDasharray="3 3" stroke="#efd5b6" />
         <XAxis
           type="number"
@@ -106,6 +107,7 @@ export default function WorkforceQuadrantChart({ data = [] }) {
           }}
         />
       </ScatterChart>
-    </ResponsiveContainer>
+      </ResponsiveContainer>
+    </div>
   );
 }

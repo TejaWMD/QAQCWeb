@@ -257,11 +257,11 @@ export default function RequestFormDialog({ open, onOpenChange, user, config = D
       }
     });
     if (missing.length) {
-      setError(`Please fill the required fields: ${missing.join(", ")}.`);
+      setError(`Required: ${missing.join(", ")}.`);
       return;
     }
     if (evidenceRequired && evidenceFiles.length === 0 && existingEvidence.length === 0) {
-      setError("A photo is required for this request type. Add evidence before submitting.");
+      setError("Add at least one evidence photo before submitting.");
       return;
     }
     setSaving(true);
@@ -407,20 +407,21 @@ export default function RequestFormDialog({ open, onOpenChange, user, config = D
     const required = requiredKeys.includes(key);
     if (def.type === "checkbox") {
       return (
-        <div key={key} className="flex items-center gap-2 pt-1">
+        <div key={key} className="sm:col-span-2 flex items-center gap-2.5 min-h-[40px] pt-1">
           <Checkbox id={key} checked={!!values[key]} onCheckedChange={(c) => set(key, c === true)} />
-          <Label htmlFor={key} className="text-sm text-[#64748B] font-normal">{label}</Label>
+          <Label htmlFor={key} className="text-sm text-[#64748B] font-normal cursor-pointer">{label}</Label>
         </div>
       );
     }
+    const isFullWidth = def.type === "textarea";
     return (
-      <div key={key} className="space-y-1.5">
+      <div key={key} className={`space-y-1.5 ${isFullWidth ? "sm:col-span-2" : ""}`}>
         <Label htmlFor={key} className="text-xs text-[#64748B]">
           {label} {required && <span className="text-rose-600">*</span>}
         </Label>
         {def.type === "select" ? (
           <Select value={values[key] || undefined} onValueChange={(v) => (key === "approval_type" ? setApprovalType(v) : set(key, v))}>
-            <SelectTrigger id={key} className="bg-white border-[#E2E8F0] text-[#0F294A]">
+            <SelectTrigger id={key} className="min-h-[44px] sm:min-h-[40px] bg-white border-[#E2E8F0] text-[#0F294A]">
               <SelectValue placeholder={`Select ${label}`} />
             </SelectTrigger>
             <SelectContent>
@@ -516,7 +517,7 @@ export default function RequestFormDialog({ open, onOpenChange, user, config = D
             step={def.type === "number" ? "any" : undefined}
             value={values[key] ?? ""}
             onChange={(e) => set(key, e.target.value)}
-            className="bg-white border-[#E2E8F0] text-[#0F294A]"
+            className="min-h-[44px] sm:min-h-[40px] bg-white border-[#E2E8F0] text-[#0F294A]"
           />
         )}
       </div>
@@ -525,71 +526,73 @@ export default function RequestFormDialog({ open, onOpenChange, user, config = D
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] max-h-[90dvh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle className="text-[#0F294A]">{isEdit ? "Edit Request" : "New Request"}</DialogTitle>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label className="text-xs text-[#64748B]">
-              Request Type <span className="text-rose-600">*</span>
-            </Label>
-            <Select value={type} onValueChange={switchType} disabled={isEdit}>
-              <SelectTrigger className="bg-white border-[#E2E8F0] text-[#0F294A]">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {REQUEST_TYPES.map((t) => (
-                  <SelectItem key={t} value={t}>{t}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div className="space-y-1.5">
+              <Label className="text-xs text-[#64748B]">
+                Request Type <span className="text-rose-600">*</span>
+              </Label>
+              <Select value={type} onValueChange={switchType} disabled={isEdit}>
+                <SelectTrigger className="min-h-[44px] sm:min-h-[40px] bg-white border-[#E2E8F0] text-[#0F294A]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {REQUEST_TYPES.map((t) => (
+                    <SelectItem key={t} value={t}>{t}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
 
-          <div className="space-y-1.5">
-            <Label className="text-xs text-[#64748B]">Requester</Label>
-            <p className="text-sm text-[#334155] bg-[#F8FAFC] border border-[#E2E8F0] rounded-md px-3 py-2">
-              {requesterName || "—"}
-            </p>
+            <div className="space-y-1.5">
+              <Label className="text-xs text-[#64748B]">Requester</Label>
+              <p className="min-h-[44px] sm:min-h-[40px] flex items-center text-sm text-[#334155] bg-[#F8FAFC] border border-[#E2E8F0] rounded-md px-3 py-2 truncate">
+                {requesterName || "—"}
+              </p>
+            </div>
           </div>
 
           <div className="space-y-1.5">
             <Label className="text-xs text-[#64748B]">
               Owner <span className="text-rose-600">*</span>
             </Label>
-            <div className="flex flex-wrap gap-4">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 sm:gap-4">
               {(config.owner_teams || []).map((t) => (
-                <label key={t} className="flex items-center gap-2 text-sm text-[#334155] cursor-pointer">
+                <label key={t} className="flex items-center gap-2 min-h-[38px] sm:min-h-0 text-sm text-[#334155] cursor-pointer">
                   <Checkbox
                     checked={(values.owners || []).includes(t)}
                     onCheckedChange={(c) => toggleOwner(t, c === true)}
                     disabled={qaForced && t === "QAQC"}
                   />
-                  {t}
+                  <span>{t}</span>
                 </label>
               ))}
             </div>
             {qaForced && (
-              <p className="text-[10px] text-[#64748B]">Labelling / Packaging Error requests are always routed to QAQC.</p>
+              <p className="text-[11px] text-[#64748B]">Always routed to QAQC.</p>
             )}
           </div>
 
           <div className="space-y-1.5">
             <Label className="text-xs text-[#64748B]">
-              Evidence / Proof {evidenceRequired && <span className="text-rose-600">*</span>}
+              Evidence {evidenceRequired && <span className="text-rose-600">*</span>}
             </Label>
             {existingEvidence.length > 0 && (
               <div className="flex flex-wrap gap-1.5">
                 {existingEvidence.map((ef, i) => (
                   <span
                     key={i}
-                    className="inline-flex items-center gap-1.5 text-[11px] bg-[#F8FAFC] border border-[#E2E8F0] rounded px-2 py-1 text-[#334155]"
+                    className="inline-flex items-center gap-1.5 text-xs bg-[#F8FAFC] border border-[#E2E8F0] rounded px-2.5 py-1 text-[#334155]"
                   >
-                    {ef?.file_name || `Attachment ${i + 1}`}
+                    <span className="truncate max-w-[180px]">{ef?.file_name || `Attachment ${i + 1}`}</span>
                     <button
                       type="button"
                       onClick={() => setExistingEvidence((prev) => prev.filter((_, idx) => idx !== i))}
-                      className="text-rose-500 hover:text-rose-700 font-bold"
+                      className="text-rose-500 hover:text-rose-700 font-bold px-1"
                       title="Remove attachment"
                     >
                       ×
@@ -599,17 +602,19 @@ export default function RequestFormDialog({ open, onOpenChange, user, config = D
               </div>
             )}
             <EvidenceUploader files={evidenceFiles} onChange={setEvidenceFiles} />
-            {evidenceRequired && <p className="text-[10px] text-[#64748B]">A photo is required for this request type.</p>}
+            {evidenceRequired && <p className="text-[11px] text-[#64748B]">Photo required.</p>}
           </div>
 
-          {visibleKeys.map(renderField)}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            {visibleKeys.map(renderField)}
+          </div>
 
           {error && <p className="text-xs text-rose-600">{error}</p>}
           <DialogFooter className="pt-2">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]">
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]">
               Cancel
             </Button>
-            <Button type="submit" disabled={saving} className="bg-[#0F294A] hover:bg-[#193B68] text-white font-semibold">
+            <Button type="submit" disabled={saving} className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] bg-[#0F294A] hover:bg-[#193B68] text-white font-semibold">
               {saving ? (isEdit ? "Saving..." : "Submitting...") : (isEdit ? "Save Changes" : "Submit Request")}
             </Button>
           </DialogFooter>

@@ -726,12 +726,12 @@ export default function WmsWarehouse() {
   );
 
   return (
-    <div className="min-h-screen bg-[#F6F8FC] p-4 md:p-6 w-full space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-[#0F294A] text-lg font-semibold">Finished Goods WMS</h2>
+    <div className="min-h-screen bg-[#F6F8FC] p-4 sm:p-6 w-full space-y-4 sm:space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <h2 className="text-[#0F294A] text-lg sm:text-xl font-semibold">Finished Goods WMS</h2>
         <Button
           variant="outline"
-          className="bg-white border-[#E2E8F0] text-[#0F294A]"
+          className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] bg-white border-[#E2E8F0] text-[#0F294A]"
           onClick={async () => {
             try {
               await exportToXlsx(
@@ -763,17 +763,17 @@ export default function WmsWarehouse() {
       </div>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="p-4 sm:p-6 pb-3 sm:pb-4">
           <CardTitle className="text-base">Scan Carton QR</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="p-4 sm:p-6 pt-0 space-y-4">
           <CameraQRScanner
             onDecode={(decoded) => {
               setQrInput(decoded);
               handleQrDecode(decoded);
             }}
           />
-          <div className="flex gap-2">
+          <div className="flex flex-col sm:flex-row gap-2">
             <Input
               placeholder="Paste or scan QR payload"
               value={qrInput}
@@ -784,23 +784,25 @@ export default function WmsWarehouse() {
                   handleQrDecode(qrInput);
                 }
               }}
-              className="font-mono text-xs"
+              className="w-full sm:flex-1 min-h-[44px] sm:min-h-[40px] font-mono text-xs"
             />
-            <Button type="button" variant="secondary" onClick={() => handleQrDecode(qrInput)}>Decode</Button>
+            <Button type="button" variant="secondary" onClick={() => handleQrDecode(qrInput)} className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] shrink-0">
+              Decode
+            </Button>
           </div>
 
           {(currentBatchHold || currentBatchNotInControl) && (
             <div className="rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-rose-800">
               <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-              <div className="space-y-0.5">
+              <div className="space-y-0.5 min-w-0">
                 {currentBatchHold && (
-                  <p className="font-semibold">
-                    Active QA Product Hold on batch {scanForm.batch_number}: {currentBatchHold.hold_reason || 'Quarantine'}.
+                  <p className="font-semibold break-words">
+                    QA Hold on {scanForm.batch_number}: {currentBatchHold.hold_reason || 'Quarantine'}.
                   </p>
                 )}
                 {currentBatchNotInControl && (
-                  <p className="font-semibold">
-                    Positive Release flagged &ldquo;Not In Control&rdquo;: {currentBatchPr?.remarks || 'Review QA Positive Release before releasing stock.'}
+                  <p className="font-semibold break-words">
+                    Positive Release &ldquo;Not In Control&rdquo;: {currentBatchPr?.remarks || 'Review before releasing.'}
                   </p>
                 )}
               </div>
@@ -810,132 +812,160 @@ export default function WmsWarehouse() {
           {verification && verification.status === 'Mismatch' && (
             <div className="rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-amber-800">
               <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-              <div>
-                <p className="font-semibold">QR Datasheet Mismatch ({verification.mismatches.length})</p>
-                <p>{verification.mismatches.join(' · ')}</p>
+              <div className="min-w-0">
+                <p className="font-semibold">Datasheet Mismatch ({verification.mismatches.length})</p>
+                <p className="break-words">{verification.mismatches.join(' · ')}</p>
               </div>
             </div>
           )}
 
           {decodedSummary && (
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-xs grid grid-cols-2 sm:grid-cols-5 gap-2">
-              <div>
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+              <div className="col-span-2 sm:col-span-1 min-w-0">
                 <span className="text-slate-500 block">Product</span>
-                <span className="font-semibold text-[#0F294A]">{decodedSummary.product_name || '—'}</span>
+                <span className="font-semibold text-[#0F294A] break-words">{decodedSummary.product_name || '—'}</span>
               </div>
-              <div>
+              <div className="min-w-0">
                 <span className="text-slate-500 block">Item Code</span>
-                <span className="font-mono font-semibold text-[#0F294A]">{decodedSummary.item_code || '—'}</span>
+                <span className="font-mono font-semibold text-[#0F294A] break-all">{decodedSummary.item_code || '—'}</span>
               </div>
-              <div>
+              <div className="min-w-0">
                 <span className="text-slate-500 block">Batch</span>
-                <span className="font-mono font-semibold text-[#1D4ED8]">{decodedSummary.batch_number || '—'}</span>
+                <span className="font-mono font-semibold text-[#1D4ED8] break-all">{decodedSummary.batch_number || '—'}</span>
               </div>
-              <div>
+              <div className="min-w-0">
                 <span className="text-slate-500 block">Barcode</span>
-                <span className="font-mono">{decodedSummary.barcode || '—'}</span>
+                <span className="font-mono break-all">{decodedSummary.barcode || '—'}</span>
               </div>
-              <div>
+              <div className="col-span-2 sm:col-span-1 min-w-0">
                 <span className="text-slate-500 block">Prod / Exp</span>
-                <span>{decodedSummary.production_date ? `${fmtDay(decodedSummary.production_date)} → ` : ''}{decodedSummary.expiry_date ? fmtDay(decodedSummary.expiry_date) : '—'}</span>
+                <span className="whitespace-nowrap">{decodedSummary.production_date ? `${fmtDay(decodedSummary.production_date)} → ` : ''}{decodedSummary.expiry_date ? fmtDay(decodedSummary.expiry_date) : '—'}</span>
               </div>
             </div>
           )}
 
-          <form onSubmit={handleSaveScanIn} className="grid grid-cols-1 md:grid-cols-4 gap-3">
-            <SearchableSelect
-              value={scanForm.item_code}
-              onValueChange={(v) => {
-                setVerification(null);
-                const match = opts.products.find((p) => p.product_code === v);
-                setScanForm({
-                  ...scanForm,
-                  item_code: v,
-                  batch_number: '',
-                  production_date: '',
-                  expiry_date: '',
-                  barcode: match ? (match.carton_barcode || match.barcode || '') : '',
-                  ...(match ? { item_name: match.product_name, pcs_per_carton: String(Number(match.carton_size) || 24) } : {}),
-                });
-              }}
-              options={opts.products.map((p) => ({
-                value: p.product_code,
-                label: `${p.product_code} — ${productDisplayName(p) || p.product_name}`,
-              }))}
-              placeholder="Item Code"
-              searchPlaceholder="Search code..."
-              allowCustom
-            />
-            <SearchableSelect
-              value={scanForm.item_name}
-              onValueChange={(v) => {
-                setVerification(null);
-                const match = opts.products.find((p) => p.product_name === v);
-                setScanForm({
-                  ...scanForm,
-                  item_name: v,
-                  ...(match
-                    ? {
-                        item_code: match.product_code,
-                        barcode: match.carton_barcode || match.barcode || '',
-                        pcs_per_carton: String(Number(match.carton_size) || 24),
-                      }
-                    : {}),
-                });
-              }}
-              options={opts.products.map((p) => ({
-                value: p.product_name,
-                label: productDisplayName(p) || p.product_name,
-                sublabel: p.product_code,
-              }))}
-              placeholder="Product Name"
-              searchPlaceholder="Search product..."
-              allowCustom
-            />
-            <SearchableSelect
-              value={scanForm.batch_number}
-              onValueChange={(v) => {
-                setVerification(null);
-                const bMatch = opts.batchRecords.find(
-                  (b) => normUpper(b.batch_number) === normUpper(v)
-                );
-                const pMatch = bMatch
-                  ? opts.products.find((p) => p.product_code === bMatch.product_code || p.product_name === bMatch.product_name)
-                  : null;
-                setScanForm({
-                  ...scanForm,
-                  batch_number: v,
-                  ...(bMatch
-                    ? {
-                        item_code: bMatch.product_code || pMatch?.product_code || scanForm.item_code,
-                        item_name: bMatch.product_name || pMatch?.product_name || scanForm.item_name,
-                        production_date: bMatch.production_date ? String(bMatch.production_date).slice(0, 10) : '',
-                        expiry_date: bMatch.expiry_date ? String(bMatch.expiry_date).slice(0, 10) : scanForm.expiry_date,
-                        barcode: bMatch.carton_barcode || pMatch?.carton_barcode || pMatch?.barcode || '',
-                        pcs_per_carton: String(Number(bMatch.pcs_per_carton) || Number(pMatch?.carton_size) || scanForm.pcs_per_carton),
-                        carton: scanForm.carton || (bMatch.quantity_cartons ? String(bMatch.quantity_cartons) : ''),
-                      }
-                    : {}),
-                });
-              }}
-              options={opts.batches}
-              placeholder="Batch #"
-              searchPlaceholder="Search batch..."
-              allowCustom
-            />
-            <Input type="date" title="Expiry Date" value={scanForm.expiry_date} onChange={(e) => setScanForm({ ...scanForm, expiry_date: e.target.value })} />
-            <Input type="number" min={0} step={1} placeholder="Cartons" value={scanForm.carton} onChange={(e) => setScanForm({ ...scanForm, carton: e.target.value })} />
-            <Input type="number" min={1} step={1} placeholder="Pcs / Carton" value={scanForm.pcs_per_carton} onChange={(e) => setScanForm({ ...scanForm, pcs_per_carton: e.target.value })} />
-            <Input type="number" min={0} step={1} placeholder="Loose Pcs" value={scanForm.loose_pcs} onChange={(e) => setScanForm({ ...scanForm, loose_pcs: e.target.value })} />
-            <SearchableSelect
-              value={scanForm.rack}
-              onValueChange={(v) => setScanForm({ ...scanForm, rack: v })}
-              options={rackOptions}
-              placeholder="Rack"
-              searchPlaceholder="Search rack..."
-              allowCustom
-            />
-            <Button type="submit" disabled={busy} className="md:col-span-4 bg-[#0F294A] hover:bg-[#193B68] text-white">
+          <form onSubmit={handleSaveScanIn} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-slate-500">Item Code</label>
+              <SearchableSelect
+                value={scanForm.item_code}
+                onValueChange={(v) => {
+                  setVerification(null);
+                  const match = opts.products.find((p) => p.product_code === v);
+                  setScanForm({
+                    ...scanForm,
+                    item_code: v,
+                    batch_number: '',
+                    production_date: '',
+                    expiry_date: '',
+                    barcode: match ? (match.carton_barcode || match.barcode || '') : '',
+                    ...(match ? { item_name: match.product_name, pcs_per_carton: String(Number(match.carton_size) || 24) } : {}),
+                  });
+                }}
+                options={opts.products.map((p) => ({
+                  value: p.product_code,
+                  label: `${p.product_code} — ${productDisplayName(p) || p.product_name}`,
+                }))}
+                placeholder="Item Code"
+                searchPlaceholder="Search code..."
+                className="min-h-[44px] sm:min-h-[40px]"
+                allowCustom
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-slate-500">Product Name</label>
+              <SearchableSelect
+                value={scanForm.item_name}
+                onValueChange={(v) => {
+                  setVerification(null);
+                  const match = opts.products.find((p) => p.product_name === v);
+                  setScanForm({
+                    ...scanForm,
+                    item_name: v,
+                    ...(match
+                      ? {
+                          item_code: match.product_code,
+                          barcode: match.carton_barcode || match.barcode || '',
+                          pcs_per_carton: String(Number(match.carton_size) || 24),
+                        }
+                      : {}),
+                  });
+                }}
+                options={opts.products.map((p) => ({
+                  value: p.product_name,
+                  label: productDisplayName(p) || p.product_name,
+                  sublabel: p.product_code,
+                }))}
+                placeholder="Product Name"
+                searchPlaceholder="Search product..."
+                className="min-h-[44px] sm:min-h-[40px]"
+                allowCustom
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-slate-500">Batch #</label>
+              <SearchableSelect
+                value={scanForm.batch_number}
+                onValueChange={(v) => {
+                  setVerification(null);
+                  const bMatch = opts.batchRecords.find(
+                    (b) => normUpper(b.batch_number) === normUpper(v)
+                  );
+                  const pMatch = bMatch
+                    ? opts.products.find((p) => p.product_code === bMatch.product_code || p.product_name === bMatch.product_name)
+                    : null;
+                  setScanForm({
+                    ...scanForm,
+                    batch_number: v,
+                    ...(bMatch
+                      ? {
+                          item_code: bMatch.product_code || pMatch?.product_code || scanForm.item_code,
+                          item_name: bMatch.product_name || pMatch?.product_name || scanForm.item_name,
+                          production_date: bMatch.production_date ? String(bMatch.production_date).slice(0, 10) : '',
+                          expiry_date: bMatch.expiry_date ? String(bMatch.expiry_date).slice(0, 10) : scanForm.expiry_date,
+                          barcode: bMatch.carton_barcode || pMatch?.carton_barcode || pMatch?.barcode || '',
+                          pcs_per_carton: String(Number(bMatch.pcs_per_carton) || Number(pMatch?.carton_size) || scanForm.pcs_per_carton),
+                          carton: scanForm.carton || (bMatch.quantity_cartons ? String(bMatch.quantity_cartons) : ''),
+                        }
+                      : {}),
+                  });
+                }}
+                options={opts.batches}
+                placeholder="Batch #"
+                searchPlaceholder="Search batch..."
+                className="min-h-[44px] sm:min-h-[40px]"
+                allowCustom
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-slate-500">Expiry Date</label>
+              <Input type="date" title="Expiry Date" value={scanForm.expiry_date} onChange={(e) => setScanForm({ ...scanForm, expiry_date: e.target.value })} className="min-h-[44px] sm:min-h-[40px]" />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-slate-500">Cartons</label>
+              <Input type="number" min={0} step={1} placeholder="Cartons" value={scanForm.carton} onChange={(e) => setScanForm({ ...scanForm, carton: e.target.value })} className="min-h-[44px] sm:min-h-[40px]" />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-slate-500">Pcs / Carton</label>
+              <Input type="number" min={1} step={1} placeholder="Pcs / Carton" value={scanForm.pcs_per_carton} onChange={(e) => setScanForm({ ...scanForm, pcs_per_carton: e.target.value })} className="min-h-[44px] sm:min-h-[40px]" />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-slate-500">Loose Pcs</label>
+              <Input type="number" min={0} step={1} placeholder="Loose Pcs" value={scanForm.loose_pcs} onChange={(e) => setScanForm({ ...scanForm, loose_pcs: e.target.value })} className="min-h-[44px] sm:min-h-[40px]" />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-slate-500">Rack</label>
+              <SearchableSelect
+                value={scanForm.rack}
+                onValueChange={(v) => setScanForm({ ...scanForm, rack: v })}
+                options={rackOptions}
+                placeholder="Rack"
+                searchPlaceholder="Search rack..."
+                className="min-h-[44px] sm:min-h-[40px]"
+                allowCustom
+              />
+            </div>
+            <Button type="submit" disabled={busy} className="sm:col-span-2 lg:col-span-4 min-h-[46px] bg-[#0F294A] hover:bg-[#193B68] text-white font-semibold mt-1">
               {busy ? 'Saving...' : 'Receive Stock-In'}
             </Button>
           </form>
@@ -943,22 +973,22 @@ export default function WmsWarehouse() {
       </Card>
 
       <Card>
-        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+        <CardHeader className="p-4 sm:p-6 pb-3 sm:pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <CardTitle className="text-base">Warehouse Stock ({filteredStock.length})</CardTitle>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full sm:w-auto">
+            <div className="relative w-full sm:w-60">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <Input
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Search product, code, batch..."
-                className="pl-8 h-8 w-56 text-xs"
+                className="pl-9 min-h-[44px] sm:min-h-[36px] sm:h-9 w-full text-sm sm:text-xs"
               />
             </div>
             <select
               value={rackFilter}
               onChange={(e) => setRackFilter(e.target.value)}
-              className="h-8 rounded-md border border-[#E2E8F0] bg-white px-2.5 text-xs text-[#0F294A]"
+              className="min-h-[44px] sm:min-h-[36px] sm:h-9 w-full sm:w-auto sm:min-w-[140px] rounded-md border border-[#E2E8F0] bg-white px-3 text-sm sm:text-xs text-[#0F294A]"
             >
               <option value="all">All racks</option>
               {activeRacksInStock.map((r) => (
@@ -972,20 +1002,20 @@ export default function WmsWarehouse() {
           <table className="w-full text-sm">
             <thead className="bg-slate-50 border-b text-xs text-slate-500">
               <tr>
-                <th className="text-left p-3">Product</th>
-                <th className="text-left p-3">Item Code</th>
-                <th className="text-left p-3">Batch #</th>
-                <th className="text-left p-3">Expiry</th>
-                <th className="text-left p-3">Rack</th>
-                <th className="text-right p-3">Balance</th>
-                <th className="text-right p-3">Actions</th>
+                <th className="text-left p-3 whitespace-nowrap">Product</th>
+                <th className="text-left p-3 whitespace-nowrap">Item Code</th>
+                <th className="text-left p-3 whitespace-nowrap">Batch #</th>
+                <th className="text-left p-3 whitespace-nowrap">Expiry</th>
+                <th className="text-left p-3 whitespace-nowrap">Rack</th>
+                <th className="text-right p-3 whitespace-nowrap">Balance</th>
+                <th className="text-right p-3 whitespace-nowrap">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y">
               {filteredStock.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="p-6 text-center text-slate-500">
-                    {stockItems.length === 0 ? 'No stock items yet.' : 'No stock items match your filter.'}
+                    {stockItems.length === 0 ? 'No stock items.' : 'No matching stock items.'}
                   </td>
                 </tr>
               ) : (
@@ -993,27 +1023,27 @@ export default function WmsWarehouse() {
                   const rowHold = holdByBatch.get(normUpper(item.batch_number));
                   return (
                     <tr key={item.id} className="hover:bg-slate-50">
-                      <td className="p-3 font-medium text-[#0F294A]">
+                      <td className="p-3 font-medium text-[#0F294A] min-w-[160px]">
                         {item.item_name || '—'}
                         {rowHold && (
-                          <Badge className="ml-2 bg-rose-100 text-rose-700 border border-rose-200 hover:bg-rose-100 text-[10px]">
+                          <Badge className="ml-2 bg-rose-100 text-rose-700 border border-rose-200 hover:bg-rose-100 text-[10px] whitespace-nowrap">
                             QA HOLD
                           </Badge>
                         )}
                       </td>
-                      <td className="p-3 font-mono text-xs text-slate-600">{item.item_code}</td>
-                      <td className="p-3 font-mono font-semibold text-[#1D4ED8]">
+                      <td className="p-3 font-mono text-xs text-slate-600 whitespace-nowrap">{item.item_code}</td>
+                      <td className="p-3 font-mono font-semibold text-[#1D4ED8] whitespace-nowrap">
                         <Link to={`/traceability?batch=${encodeURIComponent(item.batch_number)}`} className="hover:underline">
                           {item.batch_number}
                         </Link>
                       </td>
-                      <td className="p-3 text-slate-600">{item.expiry_date ? fmtDay(item.expiry_date) : '—'}</td>
-                      <td className="p-3"><Badge variant="outline">{item.rack || DEFAULT_STAGING_AREA}</Badge></td>
-                      <td className="p-3 text-right font-mono font-medium">
+                      <td className="p-3 text-slate-600 whitespace-nowrap">{item.expiry_date ? fmtDay(item.expiry_date) : '—'}</td>
+                      <td className="p-3 whitespace-nowrap"><Badge variant="outline">{item.rack || DEFAULT_STAGING_AREA}</Badge></td>
+                      <td className="p-3 text-right font-mono font-medium whitespace-nowrap tabular-nums">
                         {formatQtyBreakdown(Number(item.quantity) || 0, Number(item.pcs_per_carton) || 24)}
                       </td>
                       <td className="p-3 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1">
+                        <div className="inline-flex items-center gap-1.5">
                           <Button
                             size="sm"
                             variant="outline"
@@ -1025,14 +1055,15 @@ export default function WmsWarehouse() {
                               setIssueLoose('');
                               setIssueRef('');
                             }}
-                            className="h-7 px-2 text-xs"
+                            className="h-9 sm:h-8 px-2.5 text-xs"
                           >
                             <ArrowUpFromLine className="w-3.5 h-3.5 mr-1" /> Issue
                           </Button>
                           <Button
                             size="icon"
                             variant="ghost"
-                            className="h-7 w-7 text-slate-500 hover:text-[#1D4ED8]"
+                            aria-label="Edit stock"
+                            className="h-9 w-9 sm:h-8 sm:w-8 text-slate-500 hover:text-[#1D4ED8]"
                             onClick={() => {
                               setEditTarget(item);
                               const ppc = Math.max(Number(item.pcs_per_carton) || 24, 1);
@@ -1044,15 +1075,16 @@ export default function WmsWarehouse() {
                               });
                             }}
                           >
-                            <Pencil className="w-3.5 h-3.5" />
+                            <Pencil className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                           </Button>
                           <Button
                             size="icon"
                             variant="ghost"
-                            className="h-7 w-7 text-rose-500 hover:text-rose-700"
+                            aria-label="Delete stock"
+                            className="h-9 w-9 sm:h-8 sm:w-8 text-rose-500 hover:text-rose-700"
                             onClick={() => handleDeleteStock(item)}
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                           </Button>
                         </div>
                       </td>
@@ -1067,39 +1099,39 @@ export default function WmsWarehouse() {
       </Card>
 
       <Dialog open={!!issueTarget} onOpenChange={(o) => !o && setIssueTarget(null)}>
-        <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] sm:max-w-md max-h-[90dvh] overflow-y-auto">
+        <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] w-[calc(100%-2rem)] sm:max-w-md max-h-[90dvh] overflow-y-auto p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle>Issue · {issueTarget?.batch_number}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3.5 text-sm">
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 break-words">
               {issueTarget?.item_name} ({issueTarget?.item_code}) · Available:{' '}
               {formatQtyBreakdown(Number(issueTarget?.quantity) || 0, Number(issueTarget?.pcs_per_carton) || 24)}
             </p>
             <div className="space-y-1.5">
-              <label className="text-xs text-slate-500">Packing List / Dispatch Ref (optional)</label>
-              <Input value={issueRef} onChange={(e) => setIssueRef(e.target.value)} placeholder="Auto-generated if left blank (e.g. PL-2026...)" />
+              <label className="text-xs text-slate-500">Dispatch Ref (optional)</label>
+              <Input value={issueRef} onChange={(e) => setIssueRef(e.target.value)} placeholder="Auto-generated if blank" className="min-h-[44px] sm:min-h-[40px]" />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <label className="text-xs text-slate-500">Cartons</label>
-                <Input type="number" min={0} step={1} value={issueCartons} onChange={(e) => setIssueCartons(e.target.value)} placeholder="0" />
+                <Input type="number" min={0} step={1} value={issueCartons} onChange={(e) => setIssueCartons(e.target.value)} placeholder="0" className="min-h-[44px] sm:min-h-[40px]" />
               </div>
               <div className="space-y-1.5">
                 <label className="text-xs text-slate-500">Loose Pcs</label>
-                <Input type="number" min={0} step={1} value={issueLoose} onChange={(e) => setIssueLoose(e.target.value)} placeholder="0" />
+                <Input type="number" min={0} step={1} value={issueLoose} onChange={(e) => setIssueLoose(e.target.value)} placeholder="0" className="min-h-[44px] sm:min-h-[40px]" />
               </div>
             </div>
           </div>
-          <DialogFooter className="pt-2">
-            <Button type="button" variant="outline" onClick={() => setIssueTarget(null)} className="border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]">Cancel</Button>
-            <Button type="button" disabled={busy} onClick={handleIssueStock} className="bg-[#0F294A] hover:bg-[#193B68] text-white font-semibold">{busy ? 'Saving...' : 'Confirm'}</Button>
+          <DialogFooter className="pt-2 flex flex-col-reverse sm:flex-row gap-2 sm:justify-end">
+            <Button type="button" variant="outline" onClick={() => setIssueTarget(null)} className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]">Cancel</Button>
+            <Button type="button" disabled={busy} onClick={handleIssueStock} className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] bg-[#0F294A] hover:bg-[#193B68] text-white font-semibold">{busy ? 'Saving...' : 'Confirm'}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       <Dialog open={!!editTarget} onOpenChange={(o) => !o && setEditTarget(null)}>
-        <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] sm:max-w-md max-h-[90dvh] overflow-y-auto">
+        <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] w-[calc(100%-2rem)] sm:max-w-md max-h-[90dvh] overflow-y-auto p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle>Edit · {editTarget?.batch_number}</DialogTitle>
           </DialogHeader>
@@ -1107,11 +1139,11 @@ export default function WmsWarehouse() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <label className="text-xs text-slate-500">Cartons</label>
-                <Input type="number" min={0} step={1} value={editForm.carton} onChange={(e) => setEditForm({ ...editForm, carton: e.target.value })} />
+                <Input type="number" min={0} step={1} value={editForm.carton} onChange={(e) => setEditForm({ ...editForm, carton: e.target.value })} className="min-h-[44px] sm:min-h-[40px]" />
               </div>
               <div className="space-y-1.5">
                 <label className="text-xs text-slate-500">Loose Pcs</label>
-                <Input type="number" min={0} step={1} value={editForm.loose_pcs} onChange={(e) => setEditForm({ ...editForm, loose_pcs: e.target.value })} />
+                <Input type="number" min={0} step={1} value={editForm.loose_pcs} onChange={(e) => setEditForm({ ...editForm, loose_pcs: e.target.value })} className="min-h-[44px] sm:min-h-[40px]" />
               </div>
             </div>
             <div className="space-y-1.5">
@@ -1121,13 +1153,14 @@ export default function WmsWarehouse() {
                 onValueChange={(v) => setEditForm({ ...editForm, rack: v })}
                 options={rackOptions}
                 placeholder="Rack"
+                className="min-h-[44px] sm:min-h-[40px]"
                 allowCustom
               />
             </div>
           </div>
-          <DialogFooter className="pt-2">
-            <Button type="button" variant="outline" onClick={() => setEditTarget(null)} className="border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]">Cancel</Button>
-            <Button type="button" disabled={busy} onClick={handleSaveEditStock} className="bg-[#0F294A] hover:bg-[#193B68] text-white font-semibold">{busy ? 'Saving...' : 'Save'}</Button>
+          <DialogFooter className="pt-2 flex flex-col-reverse sm:flex-row gap-2 sm:justify-end">
+            <Button type="button" variant="outline" onClick={() => setEditTarget(null)} className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]">Cancel</Button>
+            <Button type="button" disabled={busy} onClick={handleSaveEditStock} className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] bg-[#0F294A] hover:bg-[#193B68] text-white font-semibold">{busy ? 'Saving...' : 'Save'}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

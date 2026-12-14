@@ -1,5 +1,6 @@
 import React from "react";
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table";
+import { TableScrollBox } from "@/components/ui/TableScrollBox";
 import { Button } from "@/components/ui/button";
 import StatusBadge from "@/components/factoryops/StatusBadge";
 import { ITEM_TYPE, TYPE_STYLES, URGENCY_STYLES, requestSummary } from "@/lib/requestConstants";
@@ -12,8 +13,8 @@ const URGENCY_RANK = { "Line stopped": 0, Urgent: 1, Normal: 2 };
 export default function IncomingRequestsTab({ requests, onReview }) {
   if (!requests.length) {
     return (
-      <div className="bg-white rounded-xl border border-[#E2E8F0] px-4 py-10 text-center text-[#64748B] text-sm">
-        No incoming requests waiting on you right now.
+      <div className="bg-white rounded-xl border border-[#E2E8F0] px-4 py-8 sm:py-10 text-center text-[#64748B] text-sm">
+        No incoming requests.
       </div>
     );
   }
@@ -25,31 +26,31 @@ export default function IncomingRequestsTab({ requests, onReview }) {
   );
 
   return (
-    <div className="bg-white rounded-xl border border-[#E2E8F0]">
-      <div className="overflow-x-auto">
+    <div className="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden">
+      <TableScrollBox>
         <Table>
           <TableHeader>
             <TableRow className="border-[#E2E8F0] hover:bg-transparent">
-              <TableHead className="text-[#64748B]">Type</TableHead>
-              <TableHead className="text-[#64748B]">Requester</TableHead>
-              <TableHead className="text-[#64748B]">Request</TableHead>
-              <TableHead className="text-[#64748B]">Priority / Approval</TableHead>
-              <TableHead className="text-[#64748B]">Needed By</TableHead>
-              <TableHead className="text-[#64748B]">Status</TableHead>
-              <TableHead className="text-[#64748B] w-[90px]"></TableHead>
+              <TableHead className="text-[#64748B] whitespace-nowrap">Type</TableHead>
+              <TableHead className="text-[#64748B] whitespace-nowrap">Requester</TableHead>
+              <TableHead className="text-[#64748B] min-w-[200px]">Request</TableHead>
+              <TableHead className="text-[#64748B] whitespace-nowrap">Priority / Approval</TableHead>
+              <TableHead className="text-[#64748B] whitespace-nowrap">Needed By</TableHead>
+              <TableHead className="text-[#64748B] whitespace-nowrap">Status</TableHead>
+              <TableHead className="text-[#64748B] w-[96px]"></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {sorted.map((r) => (
               <TableRow key={r.id} className="border-[#E2E8F0]">
-                <TableCell>
+                <TableCell className="whitespace-nowrap">
                   <span className={`inline-block text-[10px] font-semibold tracking-wide border rounded px-1.5 py-0.5 ${TYPE_STYLES[r.request_type] || ""}`}>
                     {r.request_type}
                   </span>
                 </TableCell>
-                <TableCell className="text-sm text-[#334155]">{r.requester_name || "—"}</TableCell>
-                <TableCell className="text-sm text-[#334155]">{requestSummary(r)}</TableCell>
-                <TableCell>
+                <TableCell className="text-sm text-[#334155] whitespace-nowrap">{r.requester_name || "—"}</TableCell>
+                <TableCell className="text-sm text-[#334155] min-w-[200px]">{requestSummary(r)}</TableCell>
+                <TableCell className="whitespace-nowrap">
                   {r.request_type === ITEM_TYPE ? (
                     <span className={`inline-block text-[10px] font-semibold border rounded px-1.5 py-0.5 ${URGENCY_STYLES[r.urgency] || URGENCY_STYLES.Normal}`}>
                       {r.urgency || "Normal"}
@@ -58,10 +59,10 @@ export default function IncomingRequestsTab({ requests, onReview }) {
                     <span className="text-sm text-[#334155]">{r.approval_type || "—"}</span>
                   )}
                 </TableCell>
-                <TableCell className="text-sm text-[#334155]">{r.needed_by_date || r.needed_by_datetime || r.requested_datetime || "—"}</TableCell>
-                <TableCell><StatusBadge status={r.status} /></TableCell>
-                <TableCell>
-                  <Button size="sm" onClick={() => onReview(r)} className="bg-[#0F294A] hover:bg-[#193B68] text-white h-7 text-xs">
+                <TableCell className="text-sm text-[#334155] whitespace-nowrap">{r.needed_by_date || r.needed_by_datetime || r.requested_datetime || "—"}</TableCell>
+                <TableCell className="whitespace-nowrap"><StatusBadge status={r.status} /></TableCell>
+                <TableCell className="whitespace-nowrap">
+                  <Button size="sm" onClick={() => onReview(r)} className="bg-[#0F294A] hover:bg-[#193B68] text-white min-h-[38px] sm:min-h-[32px] px-3 text-xs">
                     Review
                   </Button>
                 </TableCell>
@@ -69,7 +70,7 @@ export default function IncomingRequestsTab({ requests, onReview }) {
             ))}
           </TableBody>
         </Table>
-      </div>
+      </TableScrollBox>
     </div>
   );
 }

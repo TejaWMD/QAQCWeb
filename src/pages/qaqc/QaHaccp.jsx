@@ -21,6 +21,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { TableScrollBox } from "@/components/ui/TableScrollBox";
 import { ChevronLeft, ChevronRight, Pencil, Plus, Settings2, Trash2, Upload } from "lucide-react";
 import {
   DEFAULT_HACCP_DOCS,
@@ -690,11 +691,11 @@ export default function QaHaccp() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f7ecde] text-[#3d3154] p-4 md:p-6 space-y-4">
+    <div className="min-h-screen bg-[#f7ecde] text-[#3d3154] p-4 sm:p-6 space-y-4 sm:space-y-5">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold text-[#51426e]">QA &amp; HACCP Safety</h2>
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <h2 className="text-lg sm:text-xl font-semibold text-[#51426e]">QA &amp; HACCP Safety</h2>
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           {tab === "certifications" && canEditQa && (
             <>
               <input
@@ -708,16 +709,16 @@ export default function QaHaccp() {
                 variant="outline"
                 size="sm"
                 onClick={() => fileInputRef.current?.click()}
-                className="bg-[#fffdf9] border-[#bfbcb4] text-[#51426e] hover:bg-[#efd5b6]"
+                className="flex-1 sm:flex-none min-h-[44px] sm:min-h-[38px] bg-[#fffdf9] border-[#bfbcb4] text-[#51426e] hover:bg-[#efd5b6]"
               >
-                <Upload className="w-3.5 h-3.5 mr-1.5" /> Import spreadsheet
+                <Upload className="w-4 h-4 mr-1.5" /> Import
               </Button>
               <Button
                 size="sm"
                 onClick={() => openAddDate("")}
-                className="bg-[#51426e] hover:bg-[#3f3257] text-white"
+                className="flex-1 sm:flex-none min-h-[44px] sm:min-h-[38px] bg-[#51426e] hover:bg-[#3f3257] text-white"
               >
-                <Plus className="w-3.5 h-3.5 mr-1" /> Add important date
+                <Plus className="w-4 h-4 mr-1" /> Add Date
               </Button>
             </>
           )}
@@ -725,9 +726,9 @@ export default function QaHaccp() {
             <Button
               size="sm"
               onClick={openAddSample}
-              className="bg-[#51426e] hover:bg-[#3f3257] text-white"
+              className="flex-1 sm:flex-none min-h-[44px] sm:min-h-[38px] bg-[#51426e] hover:bg-[#3f3257] text-white"
             >
-              <Plus className="w-3.5 h-3.5 mr-1" /> Add item
+              <Plus className="w-4 h-4 mr-1" /> Add Item
             </Button>
           )}
           {tab === "rework" && canEditYieldSettings(user) && (
@@ -735,21 +736,21 @@ export default function QaHaccp() {
               variant="outline"
               size="sm"
               onClick={() => setReworkSettingsOpen(true)}
-              className="bg-[#fffdf9] border-[#bfbcb4] text-[#51426e] hover:bg-[#efd5b6]"
+              className="flex-1 sm:flex-none min-h-[44px] sm:min-h-[38px] bg-[#fffdf9] border-[#bfbcb4] text-[#51426e] hover:bg-[#efd5b6]"
             >
-              <Settings2 className="w-3.5 h-3.5 mr-1.5" /> Rework Settings
+              <Settings2 className="w-4 h-4 mr-1.5" /> Rework Settings
             </Button>
           )}
-          {canRaiseCapa && <RaiseCapaButton />}
+          {canRaiseCapa && <RaiseCapaButton className="w-full sm:w-auto" />}
         </div>
       </div>
 
       {/* Tabs */}
-      <div className="flex flex-wrap items-center gap-6 border-b border-[#bfbcb4]">
+      <div className="flex items-center gap-4 sm:gap-6 overflow-x-auto no-scrollbar border-b border-[#bfbcb4] -mx-1 px-1">
         <button
           type="button"
           onClick={() => handleTabChange("certifications")}
-          className={`pb-2.5 text-sm font-medium border-b-2 transition-colors ${
+          className={`shrink-0 whitespace-nowrap min-h-[44px] pb-2.5 pt-1 text-sm font-medium border-b-2 transition-colors ${
             tab === "certifications" ? "border-[#51426e] text-[#51426e] font-semibold" : "border-transparent text-[#756256] hover:text-[#51426e]"
           }`}
         >
@@ -758,7 +759,7 @@ export default function QaHaccp() {
         <button
           type="button"
           onClick={() => handleTabChange("control")}
-          className={`pb-2.5 text-sm font-medium border-b-2 transition-colors ${
+          className={`shrink-0 whitespace-nowrap min-h-[44px] pb-2.5 pt-1 text-sm font-medium border-b-2 transition-colors ${
             tab === "control" ? "border-[#51426e] text-[#51426e] font-semibold" : "border-transparent text-[#756256] hover:text-[#51426e]"
           }`}
         >
@@ -767,7 +768,7 @@ export default function QaHaccp() {
         <button
           type="button"
           onClick={() => handleTabChange("holds")}
-          className={`pb-2.5 text-sm font-medium border-b-2 transition-colors ${
+          className={`shrink-0 whitespace-nowrap min-h-[44px] pb-2.5 pt-1 text-sm font-medium border-b-2 transition-colors ${
             tab === "holds" ? "border-[#51426e] text-[#51426e] font-semibold" : "border-transparent text-[#756256] hover:text-[#51426e]"
           }`}
         >
@@ -776,7 +777,7 @@ export default function QaHaccp() {
         <button
           type="button"
           onClick={() => handleTabChange("rework")}
-          className={`pb-2.5 text-sm font-medium border-b-2 transition-colors ${
+          className={`shrink-0 whitespace-nowrap min-h-[44px] pb-2.5 pt-1 text-sm font-medium border-b-2 transition-colors ${
             tab === "rework" ? "border-[#51426e] text-[#51426e] font-semibold" : "border-transparent text-[#756256] hover:text-[#51426e]"
           }`}
         >
@@ -785,7 +786,7 @@ export default function QaHaccp() {
         <button
           type="button"
           onClick={() => handleTabChange("tasks")}
-          className={`pb-2.5 text-sm font-medium border-b-2 transition-colors ${
+          className={`shrink-0 whitespace-nowrap min-h-[44px] pb-2.5 pt-1 text-sm font-medium border-b-2 transition-colors ${
             tab === "tasks" ? "border-[#51426e] text-[#51426e] font-semibold" : "border-transparent text-[#756256] hover:text-[#51426e]"
           }`}
         >
@@ -797,13 +798,13 @@ export default function QaHaccp() {
       {tab === "certifications" && (
         <div className="space-y-4">
           {/* 4 KPI Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <div className="rounded-xl bg-[#111827] border border-[#1e293b] p-4">
-              <p className="text-xs text-slate-400">HACCP documents done</p>
+              <p className="text-xs text-slate-400">HACCP docs done</p>
               <p className="text-xl font-semibold text-cyan-400 mt-1">{doneDocsCount} of {docs.length}</p>
             </div>
             <div className="rounded-xl bg-[#111827] border border-[#1e293b] p-4">
-              <p className="text-xs text-slate-400">Dates due in 7 days</p>
+              <p className="text-xs text-slate-400">Due in 7 days</p>
               <p className="text-xl font-semibold text-amber-400 mt-1">{dueIn7Days}</p>
             </div>
             <div className="rounded-xl bg-[#111827] border border-[#1e293b] p-4">
@@ -811,16 +812,16 @@ export default function QaHaccp() {
               <p className="text-xl font-semibold text-rose-400 mt-1">{overdueDatesCount}</p>
             </div>
             <div className="rounded-xl bg-[#111827] border border-[#1e293b] p-4">
-              <p className="text-xs text-slate-400">Certifications expiring in 90 days</p>
+              <p className="text-xs text-slate-400">Certs expiring (90d)</p>
               <p className="text-xl font-semibold text-white mt-1">{certsExpiring90}</p>
             </div>
           </div>
 
           {/* Calendar + Upcoming dates */}
           <div className="grid grid-cols-1 lg:grid-cols-[1.45fr_1fr] gap-4">
-            <div className="rounded-xl bg-[#111827] border border-[#1e293b] p-4 space-y-3">
+            <div className="rounded-xl bg-[#111827] border border-[#1e293b] p-3.5 sm:p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
                   {calMode !== "agenda" ? (
                     <>
                       <button
@@ -832,7 +833,7 @@ export default function QaHaccp() {
                               : new Date(calYear, calMonth - 1, 1)
                           )
                         }
-                        className="p-1 rounded hover:bg-[#1e293b] text-slate-400"
+                        className="h-9 w-9 sm:h-8 sm:w-8 inline-flex items-center justify-center rounded-lg hover:bg-[#1e293b] text-slate-400"
                       >
                         <ChevronLeft className="w-4 h-4" />
                       </button>
@@ -848,16 +849,16 @@ export default function QaHaccp() {
                               : new Date(calYear, calMonth + 1, 1)
                           )
                         }
-                        className="p-1 rounded hover:bg-[#1e293b] text-slate-400"
+                        className="h-9 w-9 sm:h-8 sm:w-8 inline-flex items-center justify-center rounded-lg hover:bg-[#1e293b] text-slate-400"
                       >
                         <ChevronRight className="w-4 h-4" />
                       </button>
                     </>
                   ) : (
-                    <span className="text-sm font-semibold text-white">All Scheduled Dates ({sortedDates.length})</span>
+                    <span className="text-sm font-semibold text-white">Scheduled Dates ({sortedDates.length})</span>
                   )}
                 </div>
-                <div className="flex items-center gap-2 text-xs text-slate-400">
+                <div className="flex items-center gap-1 text-xs text-slate-400">
                   {["month", "week", "agenda"].map((m, idx) => (
                     <React.Fragment key={m}>
                       {idx > 0 && <span className="text-slate-600">·</span>}
@@ -872,7 +873,7 @@ export default function QaHaccp() {
                           }
                           setCalMode(m);
                         }}
-                        className={`capitalize ${calMode === m ? "text-cyan-300 font-semibold" : "text-slate-400 hover:text-slate-200"}`}
+                        className={`min-h-[36px] px-2 py-1 rounded capitalize ${calMode === m ? "text-cyan-300 font-semibold" : "text-slate-400 hover:text-slate-200"}`}
                       >
                         {m}
                       </button>
@@ -884,18 +885,18 @@ export default function QaHaccp() {
               {calMode === "agenda" ? (
                 <div className="space-y-2 max-h-64 overflow-y-auto">
                   {sortedDates.length === 0 && (
-                    <p className="text-xs text-slate-500 py-4 text-center">No scheduled events in agenda.</p>
+                    <p className="text-xs text-slate-500 py-4 text-center">No scheduled events.</p>
                   )}
                   {sortedDates.map((d) => {
                     const cat = categoryMeta(d.category);
                     return (
-                      <div key={d.id} className="flex items-center justify-between rounded-lg bg-[#0b1120] border border-[#1e293b] px-3 py-2 text-xs">
-                        <div className="flex items-center gap-2">
-                          <span className={`w-2 h-2 rounded-full ${cat.dot}`} />
-                          <span className="text-slate-200 font-medium">{d.title}</span>
-                          <span className="text-slate-500">· {d.category}</span>
+                      <div key={d.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 rounded-lg bg-[#0b1120] border border-[#1e293b] px-3 py-2 text-xs">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className={`w-2 h-2 rounded-full shrink-0 ${cat.dot}`} />
+                          <span className="text-slate-200 font-medium truncate">{d.title}</span>
+                          <span className="text-slate-500 shrink-0">· {d.category}</span>
                         </div>
-                        <span className="text-slate-400">{fmtShortDate(d.date)}</span>
+                        <span className="text-slate-400 whitespace-nowrap pl-4 sm:pl-0">{fmtShortDate(d.date)}</span>
                       </div>
                     );
                   })}
@@ -910,7 +911,7 @@ export default function QaHaccp() {
                   <div className="grid grid-cols-7 gap-1">
                     {(calMode === "week" ? weekCells : calendarCells).map((cell, idx) =>
                       !cell ? (
-                        <div key={`empty-${idx}`} className="h-12 rounded-md bg-[#0b1120]/40" />
+                        <div key={`empty-${idx}`} className="min-h-[44px] sm:h-12 rounded-md bg-[#0b1120]/40" />
                       ) : (
                         <button
                           key={cell.iso}
@@ -918,7 +919,7 @@ export default function QaHaccp() {
                           disabled={!canEditQa}
                           onClick={() => canEditQa && openAddDate(cell.iso)}
                           title={canEditQa ? `Add important date on ${fmtLongDate(cell.iso)}` : undefined}
-                          className={`h-12 rounded-md bg-[#0b1120] border border-[#1e293b]/70 p-1.5 flex flex-col justify-between text-left ${
+                          className={`min-h-[44px] sm:h-12 rounded-md bg-[#0b1120] border border-[#1e293b]/70 p-1 sm:p-1.5 flex flex-col justify-between text-left ${
                             canEditQa ? "hover:border-cyan-400/60 hover:bg-[#132238] cursor-pointer transition-colors" : "cursor-default"
                           }`}
                         >
@@ -936,7 +937,7 @@ export default function QaHaccp() {
                 </>
               )}
 
-              <div className="flex flex-wrap items-center gap-4 pt-1 text-[11px] text-slate-400">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1 text-[11px] text-slate-400">
                 {DATE_CATEGORIES.map((c) => (
                   <span key={c.key} className="inline-flex items-center gap-1.5">
                     <span className={`w-2 h-2 rounded-full ${c.dot}`} />
@@ -946,14 +947,14 @@ export default function QaHaccp() {
               </div>
             </div>
 
-            <div className="rounded-xl bg-[#111827] border border-[#1e293b] p-4 space-y-3">
+            <div className="rounded-xl bg-[#111827] border border-[#1e293b] p-3.5 sm:p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold text-white">Upcoming dates</h3>
                 {canEditQa && (
                   <button
                     type="button"
                     onClick={() => openAddDate("")}
-                    className="text-cyan-300 hover:text-cyan-200 inline-flex items-center gap-1 text-xs font-medium"
+                    className="min-h-[36px] px-2 text-cyan-300 hover:text-cyan-200 inline-flex items-center gap-1 text-xs font-medium"
                   >
                     <Plus className="w-3.5 h-3.5" /> Add date
                   </button>
@@ -989,7 +990,7 @@ export default function QaHaccp() {
                           <button
                             type="button"
                             onClick={() => openEditDate(item)}
-                            className="p-1 rounded text-slate-400 hover:text-cyan-300 hover:bg-[#1e293b]"
+                            className="h-8 w-8 inline-flex items-center justify-center rounded text-slate-400 hover:text-cyan-300 hover:bg-[#1e293b]"
                             title="Edit date"
                           >
                             <Pencil className="w-3.5 h-3.5" />
@@ -997,7 +998,7 @@ export default function QaHaccp() {
                           <button
                             type="button"
                             onClick={() => deleteDate(item.id)}
-                            className="p-1 rounded text-slate-400 hover:text-rose-400 hover:bg-[#1e293b]"
+                            className="h-8 w-8 inline-flex items-center justify-center rounded text-slate-400 hover:text-rose-400 hover:bg-[#1e293b]"
                             title="Delete date"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1007,7 +1008,7 @@ export default function QaHaccp() {
                     </div>
                   );
                 })}
-                {sortedDates.length === 0 && <p className="text-xs text-slate-500">No upcoming dates recorded.</p>}
+                {sortedDates.length === 0 && <p className="text-xs text-slate-500">No upcoming dates.</p>}
               </div>
             </div>
           </div>
@@ -1015,17 +1016,17 @@ export default function QaHaccp() {
           {/* Progress of HACCP documentation */}
           <div className="rounded-xl bg-[#111827] border border-[#1e293b] overflow-hidden">
             <div className="px-4 py-3 border-b border-[#1e293b] space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold text-white">Progress of HACCP documentation</h3>
-                <div className="flex items-center gap-3">
-                  <span className="text-xs text-slate-400">{doneDocsCount} of {docs.length} documents done · {pctDone}%</span>
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <h3 className="text-sm font-semibold text-white">HACCP Documentation</h3>
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="text-xs text-slate-400">{doneDocsCount}/{docs.length} done · {pctDone}%</span>
                   {canEditQa && (
                     <Button
                       size="sm"
                       onClick={openAddDoc}
-                      className="h-7 px-2.5 text-xs bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 hover:bg-cyan-500/30"
+                      className="min-h-[38px] sm:min-h-[34px] px-3 text-xs bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 hover:bg-cyan-500/30"
                     >
-                      <Plus className="w-3.5 h-3.5 mr-1" /> Add document
+                      <Plus className="w-3.5 h-3.5 mr-1" /> Add doc
                     </Button>
                   )}
                 </div>
@@ -1034,9 +1035,9 @@ export default function QaHaccp() {
                 <div className="h-full bg-emerald-500 transition-all duration-300" style={{ width: `${pctDone}%` }} />
               </div>
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead className="bg-[#0b1120]/60 text-slate-400 border-b border-[#1e293b]">
+            <TableScrollBox>
+              <table className="w-full min-w-[680px] text-xs">
+                <thead className="bg-[#0b1120]/60 text-slate-400 border-b border-[#1e293b] whitespace-nowrap">
                   <tr>
                     <th className="text-left px-4 py-2.5 font-medium">Document name</th>
                     <th className="text-left px-4 py-2.5 font-medium">PIC</th>
@@ -1050,7 +1051,7 @@ export default function QaHaccp() {
                   {docs.length === 0 && (
                     <tr>
                       <td colSpan={canEditQa ? 6 : 5} className="px-4 py-6 text-center text-slate-500">
-                        No HACCP documents yet. Click &ldquo;+ Add document&rdquo; or &ldquo;Import spreadsheet&rdquo;.
+                        No HACCP documents yet.
                       </td>
                     </tr>
                   )}
@@ -1059,10 +1060,10 @@ export default function QaHaccp() {
                     return (
                       <tr key={doc.id} className="hover:bg-[#1e293b]/30">
                         <td className="px-4 py-2.5 text-slate-100 font-medium">{doc.document_name}</td>
-                        <td className="px-4 py-2.5 text-slate-200 font-medium">{doc.pic || "—"}</td>
+                        <td className="px-4 py-2.5 text-slate-200 font-medium whitespace-nowrap">{doc.pic || "—"}</td>
                         <td className="px-4 py-2.5 text-slate-400">{doc.remarks || "—"}</td>
-                        <td className="px-4 py-2.5 text-slate-200 font-medium">{fmtShortDate(doc.due_date)}</td>
-                        <td className="px-4 py-2.5">
+                        <td className="px-4 py-2.5 text-slate-200 font-medium whitespace-nowrap">{fmtShortDate(doc.due_date)}</td>
+                        <td className="px-4 py-2.5 whitespace-nowrap">
                           {canEditQa ? (
                             <Select
                               value={currentStatus}
@@ -1072,7 +1073,7 @@ export default function QaHaccp() {
                               }}
                             >
                               <SelectTrigger
-                                className={`h-7 w-[130px] text-[11px] font-medium px-2.5 ${STATUS_PILL[currentStatus] || STATUS_PILL["In progress"]}`}
+                                className={`h-8 w-[130px] text-[11px] font-medium px-2.5 ${STATUS_PILL[currentStatus] || STATUS_PILL["In progress"]}`}
                               >
                                 <SelectValue />
                               </SelectTrigger>
@@ -1093,18 +1094,18 @@ export default function QaHaccp() {
                             <button
                               type="button"
                               onClick={() => openEditDoc(doc)}
-                              className="p-1 rounded text-slate-400 hover:text-cyan-300 hover:bg-[#1e293b] mr-1"
+                              className="h-8 w-8 inline-flex items-center justify-center rounded text-slate-400 hover:text-cyan-300 hover:bg-[#1e293b] mr-1"
                               title="Edit document"
                             >
-                              <Pencil className="w-3.5 h-3.5 inline" />
+                              <Pencil className="w-3.5 h-3.5" />
                             </button>
                             <button
                               type="button"
                               onClick={() => deleteDoc(doc.id)}
-                              className="p-1 rounded text-slate-400 hover:text-rose-400 hover:bg-[#1e293b]"
+                              className="h-8 w-8 inline-flex items-center justify-center rounded text-slate-400 hover:text-rose-400 hover:bg-[#1e293b]"
                               title="Delete document"
                             >
-                              <Trash2 className="w-3.5 h-3.5 inline" />
+                              <Trash2 className="w-3.5 h-3.5" />
                             </button>
                           </td>
                         )}
@@ -1113,17 +1114,17 @@ export default function QaHaccp() {
                   })}
                 </tbody>
               </table>
-            </div>
+            </TableScrollBox>
           </div>
 
           {/* Documents verified weekly (incl. all HACCP documents) */}
           <div className="rounded-xl bg-[#111827] border border-[#1e293b] overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#1e293b] space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="px-4 py-3 border-b border-[#1e293b] space-y-2.5">
+              <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
                 <div>
-                  <h3 className="text-sm font-semibold text-white">Documents verified weekly</h3>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    Includes all HACCP documents above plus any additional weekly verification records
+                  <h3 className="text-sm font-semibold text-white">Weekly Document Verification</h3>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    All HACCP docs + custom weekly checks.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -1133,10 +1134,10 @@ export default function QaHaccp() {
                       onClick={() =>
                         setWeekMonday((prev) => new Date(prev.getFullYear(), prev.getMonth(), prev.getDate() - 7))
                       }
-                      className="p-0.5 rounded hover:bg-[#1e293b] text-slate-400 hover:text-white"
+                      className="h-8 w-8 inline-flex items-center justify-center rounded hover:bg-[#1e293b] text-slate-400 hover:text-white"
                       title="Previous week"
                     >
-                      <ChevronLeft className="w-3.5 h-3.5" />
+                      <ChevronLeft className="w-4 h-4" />
                     </button>
                     <span className="px-1.5 text-[11px] font-medium text-slate-200 whitespace-nowrap">
                       {formatWeekRange(weekMonday)}
@@ -1146,29 +1147,29 @@ export default function QaHaccp() {
                       onClick={() =>
                         setWeekMonday((prev) => new Date(prev.getFullYear(), prev.getMonth(), prev.getDate() + 7))
                       }
-                      className="p-0.5 rounded hover:bg-[#1e293b] text-slate-400 hover:text-white"
+                      className="h-8 w-8 inline-flex items-center justify-center rounded hover:bg-[#1e293b] text-slate-400 hover:text-white"
                       title="Next week"
                     >
-                      <ChevronRight className="w-3.5 h-3.5" />
+                      <ChevronRight className="w-4 h-4" />
                     </button>
                     <button
                       type="button"
                       onClick={() => setWeekMonday(getWeekStartMonday(new Date()))}
-                      className="ml-1 px-1.5 py-0.5 rounded text-[10px] text-cyan-300 hover:bg-[#1e293b]"
+                      className="ml-0.5 px-2 py-1 min-h-[32px] rounded text-[11px] text-cyan-300 hover:bg-[#1e293b]"
                     >
                       This week
                     </button>
                   </div>
                   <span className="text-xs text-slate-400">
-                    {verifiedWeeklyCount} of {allWeeklyDocs.length} verified · {weeklyPct}%
+                    {verifiedWeeklyCount}/{allWeeklyDocs.length} verified · {weeklyPct}%
                   </span>
                   {canEditQa && (
                     <Button
                       size="sm"
                       onClick={openAddWeeklyDoc}
-                      className="h-7 px-2.5 text-xs bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 hover:bg-cyan-500/30"
+                      className="min-h-[38px] sm:min-h-[34px] px-3 text-xs bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 hover:bg-cyan-500/30"
                     >
-                      <Plus className="w-3.5 h-3.5 mr-1" /> Add weekly document
+                      <Plus className="w-3.5 h-3.5 mr-1" /> Add weekly doc
                     </Button>
                   )}
                 </div>
@@ -1177,16 +1178,16 @@ export default function QaHaccp() {
                 <div className="h-full bg-emerald-500 transition-all duration-300" style={{ width: `${weeklyPct}%` }} />
               </div>
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead className="bg-[#0b1120]/60 text-slate-400 border-b border-[#1e293b]">
+            <TableScrollBox>
+              <table className="w-full min-w-[820px] text-xs">
+                <thead className="bg-[#0b1120]/60 text-slate-400 border-b border-[#1e293b] whitespace-nowrap">
                   <tr>
                     <th className="w-10 px-4 py-2.5 text-center font-medium">Done</th>
                     <th className="text-left px-4 py-2.5 font-medium">Document name</th>
                     <th className="text-left px-4 py-2.5 font-medium">Source</th>
                     <th className="text-left px-4 py-2.5 font-medium">PIC</th>
                     <th className="text-left px-4 py-2.5 font-medium">Status</th>
-                    <th className="text-left px-4 py-2.5 font-medium">Verified by / date</th>
+                    <th className="text-left px-4 py-2.5 font-medium">Verified</th>
                     <th className="text-left px-4 py-2.5 font-medium">Weekly remarks</th>
                     {canEditQa && <th className="text-right px-4 py-2.5 font-medium">Actions</th>}
                   </tr>
@@ -1195,7 +1196,7 @@ export default function QaHaccp() {
                   {allWeeklyDocs.length === 0 && (
                     <tr>
                       <td colSpan={canEditQa ? 8 : 7} className="px-4 py-6 text-center text-slate-500">
-                        No weekly documents yet. Add HACCP documents above or click &ldquo;+ Add weekly document&rdquo;.
+                        No weekly documents yet.
                       </td>
                     </tr>
                   )}
@@ -1216,7 +1217,7 @@ export default function QaHaccp() {
                         <td className={`px-4 py-2.5 font-medium ${isVerified ? "text-slate-300" : "text-slate-100"}`}>
                           {row.document_name}
                         </td>
-                        <td className="px-4 py-2.5">
+                        <td className="px-4 py-2.5 whitespace-nowrap">
                           <span
                             className={`px-2 py-0.5 rounded text-[10px] font-medium ${
                               row.source === "HACCP"
@@ -1227,8 +1228,8 @@ export default function QaHaccp() {
                             {row.source}
                           </span>
                         </td>
-                        <td className="px-4 py-2.5 text-slate-200">{row.pic || "—"}</td>
-                        <td className="px-4 py-2.5">
+                        <td className="px-4 py-2.5 text-slate-200 whitespace-nowrap">{row.pic || "—"}</td>
+                        <td className="px-4 py-2.5 whitespace-nowrap">
                           <span
                             className={`px-2 py-0.5 rounded text-[11px] font-medium ${
                               isVerified
@@ -1261,8 +1262,8 @@ export default function QaHaccp() {
                                   if (!ok && inputEl) inputEl.value = remarkVal || "";
                                 }
                               }}
-                              placeholder="Add weekly remark..."
-                              className="h-7 text-xs bg-[#0b1120] border-[#293548] text-slate-200"
+                              placeholder="Add remark..."
+                              className="h-8 text-xs bg-[#0b1120] border-[#293548] text-slate-200"
                             />
                           ) : (
                             <span className="text-slate-400">{remarkVal || "—"}</span>
@@ -1275,18 +1276,18 @@ export default function QaHaccp() {
                                 <button
                                   type="button"
                                   onClick={() => openEditWeeklyDoc(row)}
-                                  className="p-1 rounded text-slate-400 hover:text-cyan-300 hover:bg-[#1e293b] mr-1"
+                                  className="h-8 w-8 inline-flex items-center justify-center rounded text-slate-400 hover:text-cyan-300 hover:bg-[#1e293b] mr-1"
                                   title="Edit weekly document"
                                 >
-                                  <Pencil className="w-3.5 h-3.5 inline" />
+                                  <Pencil className="w-3.5 h-3.5" />
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => deleteWeeklyDoc(row.rawId)}
-                                  className="p-1 rounded text-slate-400 hover:text-rose-400 hover:bg-[#1e293b]"
+                                  className="h-8 w-8 inline-flex items-center justify-center rounded text-slate-400 hover:text-rose-400 hover:bg-[#1e293b]"
                                   title="Delete weekly document"
                                 >
-                                  <Trash2 className="w-3.5 h-3.5 inline" />
+                                  <Trash2 className="w-3.5 h-3.5" />
                                 </button>
                               </>
                             ) : (
@@ -1299,7 +1300,7 @@ export default function QaHaccp() {
                   })}
                 </tbody>
               </table>
-            </div>
+            </TableScrollBox>
           </div>
         </div>
       )}
@@ -1308,7 +1309,7 @@ export default function QaHaccp() {
       {tab === "control" && (
         <div className="space-y-4">
           {/* Cooked yesterday */}
-          <div className="rounded-xl bg-[#0d1c2e] border border-cyan-500/40 p-4 space-y-3">
+          <div className="rounded-xl bg-[#0d1c2e] border border-cyan-500/40 p-3.5 sm:p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-semibold text-cyan-300">
                 Cooked yesterday · {fmtWeekdayDate(cookedDisplayDate)}
@@ -1317,9 +1318,9 @@ export default function QaHaccp() {
                 {cookedGroups.reduce((s, g) => s + g.batchesCount, 0)} batches · {cookedGroups.length} products
               </span>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {cookedGroups.length === 0 && (
-                <p className="text-xs text-slate-400 md:col-span-3">No batches recorded for yesterday.</p>
+                <p className="text-xs text-slate-400 sm:col-span-2 lg:col-span-3">No batches recorded for yesterday.</p>
               )}
               {cookedGroups.map((g) => (
                 <div key={`${g.code}-${g.product}`} className="rounded-lg bg-[#111827] border border-[#1e293b] p-3">
@@ -1333,7 +1334,7 @@ export default function QaHaccp() {
           {/* Retention sample storage */}
           <div className="rounded-xl bg-[#111827] border border-[#1e293b] overflow-hidden">
             <div className="px-4 py-3 border-b border-[#1e293b] flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-white">Retention sample storage</h3>
+              <h3 className="text-sm font-semibold text-white">Retention Samples</h3>
               <div className="flex items-center gap-3">
                 <span className="text-xs text-slate-400">
                   {samples.length} sample{samples.length === 1 ? "" : "s"}
@@ -1342,20 +1343,20 @@ export default function QaHaccp() {
                   <Button
                     size="sm"
                     onClick={openAddSample}
-                    className="h-7 px-2.5 text-xs bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 hover:bg-cyan-500/30"
+                    className="min-h-[38px] sm:min-h-[34px] px-3 text-xs bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 hover:bg-cyan-500/30"
                   >
                     <Plus className="w-3.5 h-3.5 mr-1" /> Add item
                   </Button>
                 )}
               </div>
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead className="bg-[#0b1120]/60 text-slate-400 border-b border-[#1e293b]">
+            <TableScrollBox>
+              <table className="w-full min-w-[700px] text-xs">
+                <thead className="bg-[#0b1120]/60 text-slate-400 border-b border-[#1e293b] whitespace-nowrap">
                   <tr>
                     <th className="text-left px-4 py-2.5 font-medium">Product</th>
                     <th className="text-left px-4 py-2.5 font-medium">Batch no.</th>
-                    <th className="text-left px-4 py-2.5 font-medium">Number of sample</th>
+                    <th className="text-left px-4 py-2.5 font-medium">Samples</th>
                     <th className="text-left px-4 py-2.5 font-medium">pH</th>
                     <th className="text-left px-4 py-2.5 font-medium">Brix</th>
                     <th className="text-left px-4 py-2.5 font-medium">Keep until</th>
@@ -1366,7 +1367,7 @@ export default function QaHaccp() {
                   {samples.length === 0 && (
                     <tr>
                       <td colSpan={7} className="px-4 py-6 text-center text-slate-500">
-                        No retention samples registered yet.
+                        No retention samples yet.
                       </td>
                     </tr>
                   )}
@@ -1375,17 +1376,17 @@ export default function QaHaccp() {
                     return (
                       <tr key={s.id} className="hover:bg-[#1e293b]/30">
                         <td className="px-4 py-2.5 text-slate-100 font-medium">{s.product || "—"}</td>
-                        <td className="px-4 py-2.5 font-mono text-slate-300">{batchDisplay || "—"}</td>
-                        <td className="px-4 py-2.5 text-slate-200">
+                        <td className="px-4 py-2.5 font-mono text-slate-300 whitespace-nowrap">{batchDisplay || "—"}</td>
+                        <td className="px-4 py-2.5 text-slate-200 whitespace-nowrap">
                           {s.number_of_sample !== undefined && s.number_of_sample !== "" ? s.number_of_sample : "—"}
                         </td>
-                        <td className="px-4 py-2.5 text-slate-200">
+                        <td className="px-4 py-2.5 text-slate-200 whitespace-nowrap">
                           {s.ph !== undefined && s.ph !== "" ? s.ph : "—"}
                         </td>
-                        <td className="px-4 py-2.5 text-slate-200">
+                        <td className="px-4 py-2.5 text-slate-200 whitespace-nowrap">
                           {s.brix !== undefined && s.brix !== "" ? s.brix : "—"}
                         </td>
-                        <td className="px-4 py-2.5 text-slate-300">{fmtLongDate(s.keep_until)}</td>
+                        <td className="px-4 py-2.5 text-slate-300 whitespace-nowrap">{fmtLongDate(s.keep_until)}</td>
                         <td className="px-4 py-2.5">
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-slate-300">{s.remarks || "—"}</span>
@@ -1394,7 +1395,7 @@ export default function QaHaccp() {
                                 <button
                                   type="button"
                                   onClick={() => openEditSample(s)}
-                                  className="p-1 rounded text-slate-400 hover:text-cyan-300 hover:bg-[#1e293b]"
+                                  className="h-8 w-8 inline-flex items-center justify-center rounded text-slate-400 hover:text-cyan-300 hover:bg-[#1e293b]"
                                   title="Edit item"
                                 >
                                   <Pencil className="w-3.5 h-3.5" />
@@ -1402,7 +1403,7 @@ export default function QaHaccp() {
                                 <button
                                   type="button"
                                   onClick={() => deleteSample(s.id)}
-                                  className="p-1 rounded text-slate-400 hover:text-rose-400 hover:bg-[#1e293b]"
+                                  className="h-8 w-8 inline-flex items-center justify-center rounded text-slate-400 hover:text-rose-400 hover:bg-[#1e293b]"
                                   title="Delete item"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
@@ -1416,18 +1417,18 @@ export default function QaHaccp() {
                   })}
                 </tbody>
               </table>
-            </div>
+            </TableScrollBox>
           </div>
         </div>
       )}
 
       {/* TAB 3: Product Holds */}
       {tab === "holds" && (
-        <div className="rounded-xl bg-[#F6F8FC] text-[#0F294A] p-4">
+        <div className="rounded-xl bg-[#F6F8FC] text-[#0F294A] p-3 sm:p-4">
           <RecordsTable
             entity="ProductHold"
             title="Product Holds & Quarantine"
-            subtitle="Manage quarantined batches, hold reasons, and QA release approvals."
+            subtitle="Quarantined batches and QA release approvals."
             addLabel="Place Hold"
             columns={HOLD_COLUMNS}
             fields={holdFields}
@@ -1454,7 +1455,7 @@ export default function QaHaccp() {
 
       {/* TAB 4: Rework Items */}
       {tab === "rework" && (
-        <div className="rounded-xl bg-[#F6F8FC] text-[#0F294A] p-4">
+        <div className="rounded-xl bg-[#F6F8FC] text-[#0F294A] p-3 sm:p-4">
           <Suspense fallback={<div className="p-8 text-center text-sm text-slate-400">Loading rework items...</div>}>
             <ReworkTab settings={reworkSettings} />
           </Suspense>
@@ -1477,7 +1478,7 @@ export default function QaHaccp() {
 
       {/* Modal: Add / Edit Important Date */}
       <Dialog open={dateModalOpen} onOpenChange={setDateModalOpen}>
-        <DialogContent className="bg-[#111827] border-[#1e293b] text-slate-100 sm:max-w-md max-h-[90dvh] overflow-y-auto">
+        <DialogContent className="bg-[#111827] border-[#1e293b] text-slate-100 sm:max-w-md max-h-[90dvh] overflow-y-auto p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle className="text-white">{editingDateId ? "Edit important date" : "Add important date"}</DialogTitle>
           </DialogHeader>
@@ -1488,13 +1489,13 @@ export default function QaHaccp() {
                 value={newDate.title}
                 onChange={(e) => setNewDate({ ...newDate, title: e.target.value })}
                 placeholder="e.g. Internal GMP audit"
-                className="bg-[#0b1120] border-[#293548] text-white"
+                className="min-h-[44px] sm:min-h-[40px] bg-[#0b1120] border-[#293548] text-white"
               />
             </div>
             <div className="space-y-1.5">
               <label className="text-xs text-slate-400">Category</label>
               <Select value={newDate.category} onValueChange={(v) => setNewDate({ ...newDate, category: v })}>
-                <SelectTrigger className="bg-[#0b1120] border-[#293548] text-white">
+                <SelectTrigger className="min-h-[44px] sm:min-h-[40px] bg-[#0b1120] border-[#293548] text-white">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -1508,12 +1509,12 @@ export default function QaHaccp() {
                 type="date"
                 value={newDate.date}
                 onChange={(e) => setNewDate({ ...newDate, date: e.target.value })}
-                className="bg-[#0b1120] border-[#293548] text-white"
+                className="min-h-[44px] sm:min-h-[40px] bg-[#0b1120] border-[#293548] text-white"
               />
             </div>
           </div>
           <DialogFooter className="pt-2">
-            <Button type="button" variant="outline" onClick={() => setDateModalOpen(false)} className="border-[#293548] bg-transparent text-slate-300 hover:bg-[#1e293b] hover:text-white">Cancel</Button>
+            <Button type="button" variant="outline" onClick={() => setDateModalOpen(false)} className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] border-[#293548] bg-transparent text-slate-300 hover:bg-[#1e293b] hover:text-white">Cancel</Button>
             <Button
               type="button"
               disabled={modalSaving}
@@ -1534,7 +1535,7 @@ export default function QaHaccp() {
                   setModalSaving(false);
                 }
               }}
-              className="bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 hover:bg-cyan-500/30 font-semibold"
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 hover:bg-cyan-500/30 font-semibold"
             >
               {modalSaving ? "Saving..." : "Save"}
             </Button>
@@ -1544,39 +1545,39 @@ export default function QaHaccp() {
 
       {/* Modal: Add / Edit HACCP Document */}
       <Dialog open={docModalOpen} onOpenChange={setDocModalOpen}>
-        <DialogContent className="bg-[#111827] border-[#1e293b] text-slate-100 sm:max-w-md max-h-[90dvh] overflow-y-auto">
+        <DialogContent className="bg-[#111827] border-[#1e293b] text-slate-100 sm:max-w-md max-h-[90dvh] overflow-y-auto p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle className="text-white">{editingDocId ? "Edit HACCP document" : "Add HACCP document"}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3.5">
             <div className="space-y-1.5">
               <label className="text-xs text-slate-400">Document name *</label>
-              <Input value={newDoc.document_name} onChange={(e) => setNewDoc({ ...newDoc, document_name: e.target.value })} className="bg-[#0b1120] border-[#293548] text-white" />
+              <Input value={newDoc.document_name} onChange={(e) => setNewDoc({ ...newDoc, document_name: e.target.value })} className="min-h-[44px] sm:min-h-[40px] bg-[#0b1120] border-[#293548] text-white" />
             </div>
             <div className="space-y-1.5">
               <label className="text-xs text-slate-400">PIC</label>
-              <Input value={newDoc.pic} onChange={(e) => setNewDoc({ ...newDoc, pic: e.target.value })} placeholder="Person in charge" className="bg-[#0b1120] border-[#293548] text-white" />
+              <Input value={newDoc.pic} onChange={(e) => setNewDoc({ ...newDoc, pic: e.target.value })} placeholder="Person in charge" className="min-h-[44px] sm:min-h-[40px] bg-[#0b1120] border-[#293548] text-white" />
             </div>
             <div className="space-y-1.5">
               <label className="text-xs text-slate-400">Remarks</label>
-              <Input value={newDoc.remarks} onChange={(e) => setNewDoc({ ...newDoc, remarks: e.target.value })} className="bg-[#0b1120] border-[#293548] text-white" />
+              <Input value={newDoc.remarks} onChange={(e) => setNewDoc({ ...newDoc, remarks: e.target.value })} className="min-h-[44px] sm:min-h-[40px] bg-[#0b1120] border-[#293548] text-white" />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <label className="text-xs text-slate-400">Due date</label>
-                <Input type="date" value={newDoc.due_date} onChange={(e) => setNewDoc({ ...newDoc, due_date: e.target.value })} className="bg-[#0b1120] border-[#293548] text-white" />
+                <Input type="date" value={newDoc.due_date} onChange={(e) => setNewDoc({ ...newDoc, due_date: e.target.value })} className="min-h-[44px] sm:min-h-[40px] bg-[#0b1120] border-[#293548] text-white" />
               </div>
               <div className="space-y-1.5">
                 <label className="text-xs text-slate-400">Status</label>
                 <Select value={newDoc.status} onValueChange={(v) => setNewDoc({ ...newDoc, status: v })}>
-                  <SelectTrigger className="bg-[#0b1120] border-[#293548] text-white"><SelectValue /></SelectTrigger>
+                  <SelectTrigger className="min-h-[44px] sm:min-h-[40px] bg-[#0b1120] border-[#293548] text-white"><SelectValue /></SelectTrigger>
                   <SelectContent>{DOC_STATUSES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
             </div>
           </div>
           <DialogFooter className="pt-2">
-            <Button type="button" variant="outline" onClick={() => setDocModalOpen(false)} className="border-[#293548] bg-transparent text-slate-300 hover:bg-[#1e293b] hover:text-white">Cancel</Button>
+            <Button type="button" variant="outline" onClick={() => setDocModalOpen(false)} className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] border-[#293548] bg-transparent text-slate-300 hover:bg-[#1e293b] hover:text-white">Cancel</Button>
             <Button
               type="button"
               disabled={modalSaving}
@@ -1597,7 +1598,7 @@ export default function QaHaccp() {
                   setModalSaving(false);
                 }
               }}
-              className="bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 hover:bg-cyan-500/30 font-semibold"
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 hover:bg-cyan-500/30 font-semibold"
             >
               {modalSaving ? "Saving..." : editingDocId ? "Save changes" : "Add document"}
             </Button>
@@ -1607,10 +1608,10 @@ export default function QaHaccp() {
 
       {/* Modal: Add / Edit Weekly Verified Document */}
       <Dialog open={weeklyDocModalOpen} onOpenChange={setWeeklyDocModalOpen}>
-        <DialogContent className="bg-[#111827] border-[#1e293b] text-slate-100 sm:max-w-md max-h-[90dvh] overflow-y-auto">
+        <DialogContent className="bg-[#111827] border-[#1e293b] text-slate-100 sm:max-w-md max-h-[90dvh] overflow-y-auto p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle className="text-white">
-              {editingWeeklyDocId ? "Edit weekly document" : "Add weekly verified document"}
+              {editingWeeklyDocId ? "Edit weekly document" : "Add weekly document"}
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-3.5">
@@ -1619,8 +1620,8 @@ export default function QaHaccp() {
               <Input
                 value={newWeeklyDoc.document_name}
                 onChange={(e) => setNewWeeklyDoc({ ...newWeeklyDoc, document_name: e.target.value })}
-                placeholder="e.g. CCP Monitoring Log, Sanitation Verification"
-                className="bg-[#0b1120] border-[#293548] text-white"
+                placeholder="e.g. CCP Monitoring Log"
+                className="min-h-[44px] sm:min-h-[40px] bg-[#0b1120] border-[#293548] text-white"
               />
             </div>
             <div className="space-y-1.5">
@@ -1629,7 +1630,7 @@ export default function QaHaccp() {
                 value={newWeeklyDoc.pic}
                 onChange={(e) => setNewWeeklyDoc({ ...newWeeklyDoc, pic: e.target.value })}
                 placeholder="Person in charge"
-                className="bg-[#0b1120] border-[#293548] text-white"
+                className="min-h-[44px] sm:min-h-[40px] bg-[#0b1120] border-[#293548] text-white"
               />
             </div>
             <div className="space-y-1.5">
@@ -1638,7 +1639,7 @@ export default function QaHaccp() {
                 value={newWeeklyDoc.remarks}
                 onChange={(e) => setNewWeeklyDoc({ ...newWeeklyDoc, remarks: e.target.value })}
                 placeholder="Optional notes"
-                className="bg-[#0b1120] border-[#293548] text-white"
+                className="min-h-[44px] sm:min-h-[40px] bg-[#0b1120] border-[#293548] text-white"
               />
             </div>
           </div>
@@ -1647,7 +1648,7 @@ export default function QaHaccp() {
               type="button"
               variant="outline"
               onClick={() => setWeeklyDocModalOpen(false)}
-              className="border-[#293548] bg-transparent text-slate-300 hover:bg-[#1e293b] hover:text-white"
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] border-[#293548] bg-transparent text-slate-300 hover:bg-[#1e293b] hover:text-white"
             >
               Cancel
             </Button>
@@ -1674,7 +1675,7 @@ export default function QaHaccp() {
                   setModalSaving(false);
                 }
               }}
-              className="bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 hover:bg-cyan-500/30 font-semibold"
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 hover:bg-cyan-500/30 font-semibold"
             >
               {modalSaving ? "Saving..." : editingWeeklyDocId ? "Save changes" : "Add document"}
             </Button>
@@ -1684,18 +1685,18 @@ export default function QaHaccp() {
 
       {/* Modal: Add / Edit Retention Sample */}
       <Dialog open={sampleModalOpen} onOpenChange={setSampleModalOpen}>
-        <DialogContent className="bg-[#111827] border-[#1e293b] text-slate-100 sm:max-w-md max-h-[90dvh] overflow-y-auto">
+        <DialogContent className="bg-[#111827] border-[#1e293b] text-slate-100 sm:max-w-md max-h-[90dvh] overflow-y-auto p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle className="text-white">{editingSampleId ? "Edit retention sample" : "Add retention sample"}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3.5">
             <div className="space-y-1.5">
-              <label className="text-xs text-slate-400">Product (from Product Master) *</label>
+              <label className="text-xs text-slate-400">Product *</label>
               <SearchableSelect
                 value={newSample.product}
                 onValueChange={(v) => setNewSample({ ...newSample, product: v })}
                 options={productOptions}
-                placeholder="Select product from Product Master..."
+                placeholder="Select product..."
                 searchPlaceholder="Search product name or code..."
                 allowCustom={productOptions.length === 0}
                 clearable
@@ -1708,11 +1709,11 @@ export default function QaHaccp() {
                   value={newSample.batch_number}
                   onChange={(e) => setNewSample({ ...newSample, batch_number: e.target.value.toUpperCase() })}
                   placeholder="e.g. DSJ291026A"
-                  className="bg-[#0b1120] border-[#293548] text-white"
+                  className="min-h-[44px] sm:min-h-[40px] bg-[#0b1120] border-[#293548] text-white"
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-xs text-slate-400">Number of sample</label>
+                <label className="text-xs text-slate-400">Samples</label>
                 <Input
                   type="number"
                   min="1"
@@ -1720,7 +1721,7 @@ export default function QaHaccp() {
                   value={newSample.number_of_sample}
                   onChange={(e) => setNewSample({ ...newSample, number_of_sample: e.target.value })}
                   placeholder="e.g. 2"
-                  className="bg-[#0b1120] border-[#293548] text-white"
+                  className="min-h-[44px] sm:min-h-[40px] bg-[#0b1120] border-[#293548] text-white"
                 />
               </div>
             </div>
@@ -1733,7 +1734,7 @@ export default function QaHaccp() {
                   value={newSample.ph}
                   onChange={(e) => setNewSample({ ...newSample, ph: e.target.value })}
                   placeholder="e.g. 4.2"
-                  className="bg-[#0b1120] border-[#293548] text-white"
+                  className="min-h-[44px] sm:min-h-[40px] bg-[#0b1120] border-[#293548] text-white"
                 />
               </div>
               <div className="space-y-1.5">
@@ -1744,7 +1745,7 @@ export default function QaHaccp() {
                   value={newSample.brix}
                   onChange={(e) => setNewSample({ ...newSample, brix: e.target.value })}
                   placeholder="e.g. 12.5"
-                  className="bg-[#0b1120] border-[#293548] text-white"
+                  className="min-h-[44px] sm:min-h-[40px] bg-[#0b1120] border-[#293548] text-white"
                 />
               </div>
             </div>
@@ -1754,7 +1755,7 @@ export default function QaHaccp() {
                 type="date"
                 value={newSample.keep_until}
                 onChange={(e) => setNewSample({ ...newSample, keep_until: e.target.value })}
-                className="bg-[#0b1120] border-[#293548] text-white"
+                className="min-h-[44px] sm:min-h-[40px] bg-[#0b1120] border-[#293548] text-white"
               />
             </div>
             <div className="space-y-1.5">
@@ -1763,12 +1764,12 @@ export default function QaHaccp() {
                 value={newSample.remarks}
                 onChange={(e) => setNewSample({ ...newSample, remarks: e.target.value })}
                 placeholder="Optional remarks"
-                className="bg-[#0b1120] border-[#293548] text-white"
+                className="min-h-[44px] sm:min-h-[40px] bg-[#0b1120] border-[#293548] text-white"
               />
             </div>
           </div>
           <DialogFooter className="pt-2">
-            <Button type="button" variant="outline" onClick={() => setSampleModalOpen(false)} className="border-[#293548] bg-transparent text-slate-300 hover:bg-[#1e293b] hover:text-white">Cancel</Button>
+            <Button type="button" variant="outline" onClick={() => setSampleModalOpen(false)} className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] border-[#293548] bg-transparent text-slate-300 hover:bg-[#1e293b] hover:text-white">Cancel</Button>
             <Button
               type="button"
               disabled={modalSaving}
@@ -1798,7 +1799,7 @@ export default function QaHaccp() {
                   setModalSaving(false);
                 }
               }}
-              className="bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 hover:bg-cyan-500/30 font-semibold"
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 hover:bg-cyan-500/30 font-semibold"
             >
               {modalSaving ? "Saving..." : editingSampleId ? "Save changes" : "Add item"}
             </Button>

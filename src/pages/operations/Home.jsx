@@ -276,39 +276,49 @@ export default function Home() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F6F8FC]">
-      <main className="p-4 sm:p-6 w-full">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
+    <div className="min-h-screen bg-[#F6F8FC] w-full">
+      <main className="p-4 sm:p-6 space-y-4 sm:space-y-5 w-full">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4">
           <h2 className="text-xl sm:text-2xl text-[#0F294A] font-bold">Operations &amp; Loss Overview</h2>
-          <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
-            {logs.length > 0 && (
-              <>
-                <div className="w-full sm:w-64">
-                  <Select value={lineFilter} onValueChange={setLineFilter}>
-                    <SelectTrigger className="rounded-full bg-white"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All Lines</SelectItem>
-                      {availableLineChoices.map((l) => (
-                        <SelectItem key={l} value={l}>{l}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
-                  <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="w-full sm:w-36 rounded-full bg-white" />
-                  <span className="text-slate-500 text-xs shrink-0 hidden sm:inline">to</span>
-                  <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="w-full sm:w-36 rounded-full bg-white" />
-                </div>
-              </>
-            )}
-          </div>
+          {logs.length > 0 && (
+            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 w-full lg:w-auto">
+              <div className="w-full sm:w-56">
+                <Select value={lineFilter} onValueChange={setLineFilter}>
+                  <SelectTrigger className="rounded-full bg-white"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Lines</SelectItem>
+                    {availableLineChoices.map((l) => (
+                      <SelectItem key={l} value={l}>{l}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
+                <Input
+                  type="date"
+                  aria-label="From date"
+                  value={dateFrom}
+                  onChange={(e) => setDateFrom(e.target.value)}
+                  className="w-full sm:w-40 rounded-full bg-white"
+                />
+                <span className="text-slate-500 text-xs shrink-0 hidden sm:inline">to</span>
+                <Input
+                  type="date"
+                  aria-label="To date"
+                  value={dateTo}
+                  onChange={(e) => setDateTo(e.target.value)}
+                  className="w-full sm:w-40 rounded-full bg-white"
+                />
+              </div>
+            </div>
+          )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3 sm:gap-4 mb-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3 sm:gap-4">
           <MetricCard
             label="Avg Achievement"
             value={`${avgAchieve.toFixed(1)}%`}
-            subtext={avgAchieve >= 90 ? `↑ +${(avgAchieve - 90).toFixed(1)}% vs target (90%)` : `↓ ${(90 - avgAchieve).toFixed(1)}% vs target (90%)`}
+            subtext={avgAchieve >= 90 ? `↑ +${(avgAchieve - 90).toFixed(1)}% vs 90% target` : `↓ ${(90 - avgAchieve).toFixed(1)}% vs 90% target`}
             icon={TrendingUp}
             tone="marigold"
             subtextColor={avgAchieve >= 90 ? "text-green-600" : "text-red-500"} />
@@ -316,22 +326,22 @@ export default function Home() {
           <MetricCard
             label="Actual Output"
             value={metrics.actual.toLocaleString()}
-            subtext={`Target: ${metrics.planned.toLocaleString()} Units`}
+            subtext={`Target: ${metrics.planned.toLocaleString()} units`}
             icon={Package}
             tone="plum" />
 
           <MetricCard
             label="Avg Line UPM"
             value={`${avgActualUpm.toFixed(2)} UPM`}
-            subtext={avgBaselineUpm > 0 ? `Baseline: ${avgBaselineUpm.toFixed(2)} UPM (${upmVsBaselinePct.toFixed(1)}%)` : "Baseline: —"}
+            subtext={avgBaselineUpm > 0 ? `Baseline: ${avgBaselineUpm.toFixed(2)} (${upmVsBaselinePct.toFixed(1)}%)` : "No baseline"}
             icon={Gauge}
             tone="green"
             subtextColor={avgBaselineUpm > 0 ? (avgActualUpm >= avgBaselineUpm ? "text-green-600" : "text-red-500") : "text-slate-500"} />
 
           <MetricCard
             label="Wasted Components"
-            value={`${totalWaste.toLocaleString()} Pcs`}
-            subtext={`Est. Loss Value: RM ${lossValue}`}
+            value={`${totalWaste.toLocaleString()} pcs`}
+            subtext={`Est. loss: RM ${lossValue}`}
             icon={Trash2}
             tone="vermilion"
             valueColor="text-red-500" />
@@ -339,38 +349,37 @@ export default function Home() {
           <MetricCard
             label="Total OT Spend"
             value={`RM ${metrics.otSpend.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
-            subtext={`OT Man-Hours: ${metrics.otHours.toFixed(1)} hrs`}
+            subtext={`${metrics.otHours.toFixed(1)} man-hrs`}
             icon={Clock}
             tone="apricot" />
-
         </div>
 
         {logs.length === 0 ?
-        <div className="bg-slate-50 rounded-xl border border-slate-200 p-12 text-center">
-            <p className="text-slate-500">No shift logs yet. Use <span className="font-semibold text-[#0F294A]">Daily Packaging Data</span> in the sidebar to add your first entry.</p>
+        <div className="bg-slate-50 rounded-xl border border-slate-200 p-8 sm:p-12 text-center">
+            <p className="text-sm text-slate-500">No shift logs yet. Add a shift log to see metrics.</p>
           </div> :
 
         <>
-            <div className="mb-6">
+            <div className="min-w-0">
               <TheoreticalVsActualUpmChart data={skuUpmData} />
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-4 gap-4 mb-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-4 gap-3 sm:gap-4 [&>*]:min-w-0">
               <ScrapBreakdownChart data={{ caps: metrics.caps, bottles: metrics.bottles, labels: metrics.labels, cartons: metrics.cartons, other: metrics.otherWaste }} />
               <LineEfficiencyChart data={efficiencyData} />
               <LineUpmBaselineChart data={lineUpmData} />
               <OTEfficiencyChart data={lineData} />
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4 [&>*]:min-w-0">
               <DowntimeByLineChart data={downtimeData.lines} />
               <DowntimeParetoChart data={downtimeData.pareto} />
             </div>
 
             <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
-              <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+              <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold text-slate-700">Recent Shift Logs</h3>
-                <span className="text-xs text-slate-400">{recentLogs.length} of {filtered.length} entries</span>
+                <span className="text-xs text-slate-400">{recentLogs.length} of {filtered.length}</span>
               </div>
               <TableScrollBox>
                 <table className="w-full text-sm whitespace-nowrap">
@@ -403,7 +412,7 @@ export default function Home() {
                             {l.shift_date ? fmtDay(l.shift_date) : "—"}
                           </td>
                           <td className="px-4 py-3 text-slate-700">{l.production_line?.split(" - ")[0]}</td>
-                          <td className="px-4 py-3 text-slate-600 max-w-xs truncate">{l.product_name || "—"}</td>
+                          <td className="px-4 py-3 text-slate-600 max-w-[180px] sm:max-w-xs truncate" title={l.product_name || ""}>{l.product_name || "—"}</td>
                           <td className="px-4 py-3">
                             <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full ${isComplete ? "text-green-700 bg-green-50" : "text-amber-700 bg-amber-50"}`}>
                               {isComplete ? <CheckCircle2 className="w-3 h-3" /> : <AlertCircle className="w-3 h-3" />}
@@ -433,7 +442,6 @@ export default function Home() {
           </>
         }
       </main>
-
     </div>);
 
 }

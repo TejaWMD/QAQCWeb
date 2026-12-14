@@ -209,19 +209,19 @@ export default function ReworkDialog({ open, onClose, settings, records = [], pr
           )}
         </div>
 
-        <div className={`${panelClass} p-3 grid grid-cols-2 sm:grid-cols-3 gap-2`}>
+        <div className={`${panelClass} p-3.5 grid grid-cols-1 sm:grid-cols-3 gap-3`}>
           <div><p className={labelClass}>Batch output</p><p className="text-[#0F294A] text-sm font-semibold">{batchOutputKg ? fmtKg(batchOutputKg) : "unknown"}</p></div>
-          <div><p className={labelClass}>Rework % of batch</p><p className={`text-sm font-semibold ${exceeds ? "text-rose-600" : "text-emerald-700"}`}>{pct}%</p></div>
-          <div><p className={labelClass}>Maximum allowed</p><p className="text-[#0F294A] text-sm font-semibold">{settings.max_rework_pct}%</p></div>
+          <div><p className={labelClass}>Rework %</p><p className={`text-sm font-semibold ${exceeds ? "text-rose-600" : "text-emerald-700"}`}>{pct}%</p></div>
+          <div><p className={labelClass}>Max allowed</p><p className="text-[#0F294A] text-sm font-semibold">{settings.max_rework_pct}%</p></div>
         </div>
-        {exceeds && <p className="text-xs text-rose-600">This rework is above the maximum set in Settings — it will be flagged for QA.</p>}
+        {exceeds && <p className="text-xs text-rose-600">Exceeds max rework % — will be flagged for QA.</p>}
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
-          <label className="flex items-center gap-2 text-xs text-[#64748B]">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
+          <label className="flex items-center gap-2.5 text-sm sm:text-xs text-[#64748B] min-h-[40px] cursor-pointer">
             <Checkbox checked={form.allergen_concern} onCheckedChange={(v) => set("allergen_concern", !!v)} />
             Allergen concern
           </label>
-          <label className="flex items-center gap-2 text-xs text-[#64748B]">
+          <label className="flex items-center gap-2.5 text-sm sm:text-xs text-[#64748B] min-h-[40px] cursor-pointer">
             <Checkbox checked={form.halal_concern} onCheckedChange={(v) => set("halal_concern", !!v)} />
             Halal concern
           </label>
@@ -237,23 +237,23 @@ export default function ReworkDialog({ open, onClose, settings, records = [], pr
               </Select>
             </Field>
           ) : (
-            <p className="text-[11px] text-amber-700">QA approval is recorded by QA, a manager or an Admin.</p>
+            <p className="text-xs text-amber-700">QA approval required (QA, Manager, or Admin).</p>
           )}
         </div>
 
         {(form.allergen_concern || form.halal_concern) && (
-          <p className="text-xs text-amber-700">Allergen / halal concerns must be cleared by QA before this rework is reused.</p>
+          <p className="text-xs text-amber-700">QA clearance required before reusing allergen/halal rework.</p>
         )}
 
         <Field label="Notes">
-          <Textarea value={form.notes} onChange={(e) => set("notes", e.target.value)} className={`${inputClass} min-h-[60px]`} placeholder="Optional" />
+          <Textarea value={form.notes} onChange={(e) => set("notes", e.target.value)} className={`${inputClass} min-h-[70px]`} placeholder="Optional" />
         </Field>
 
         {error && <p className="text-sm text-rose-600">{error}</p>}
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} className={subtleButton}>Cancel</Button>
-          <Button onClick={save} disabled={saving} className={primaryButton}>{saving ? "Saving..." : "Save rework"}</Button>
+          <Button variant="outline" onClick={onClose} className={`${subtleButton} w-full sm:w-auto`}>Cancel</Button>
+          <Button onClick={save} disabled={saving} className={`${primaryButton} w-full sm:w-auto`}>{saving ? "Saving..." : "Save rework"}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

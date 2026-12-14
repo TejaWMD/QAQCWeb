@@ -52,13 +52,13 @@ export default function DashboardFilterBar({ date, shift, line, status, onChange
       </Select>
       <Button
         variant="ghost"
-        size="icon"
         onClick={onReset}
         title="Reset filters"
         aria-label="Reset filters"
-        className="justify-self-end lg:ml-auto h-10 w-10 rounded-full text-[#6e5c52] hover:text-[#51426e] hover:bg-[#f6e7d3]"
+        className="w-full sm:col-span-2 lg:w-10 lg:col-span-1 lg:ml-auto min-h-[44px] sm:min-h-[40px] lg:px-0 rounded-full text-[#6e5c52] hover:text-[#51426e] hover:bg-[#f6e7d3] border border-[#efd5b6] lg:border-0"
       >
         <RotateCcw className="w-4 h-4" />
+        <span className="lg:hidden">Reset</span>
       </Button>
     </div>
   );

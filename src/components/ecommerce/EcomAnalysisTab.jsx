@@ -128,9 +128,9 @@ export default function EcomAnalysisTab() {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl bg-[#111827] border border-[#1e293b] p-4 grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="rounded-xl bg-[#111827] border border-[#1e293b] p-4 grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-4">
         <div>
-          <label className="text-xs font-medium text-slate-400">Period Type</label>
+          <label className="text-xs font-medium text-slate-400">Period</label>
           <div className="grid grid-cols-2 gap-2 mt-1.5">
             {[
               { key: 'month', label: 'By Month' },
@@ -140,7 +140,7 @@ export default function EcomAnalysisTab() {
                 key={opt.key}
                 type="button"
                 onClick={() => setFilterType(opt.key)}
-                className={`py-2 rounded-lg text-xs font-medium border transition ${
+                className={`min-h-[44px] sm:min-h-[38px] py-2 rounded-lg text-xs font-medium border transition ${
                   filterType === opt.key
                     ? 'bg-cyan-500/15 border-cyan-500/40 text-cyan-300'
                     : 'bg-[#0a0e17] border-[#1e293b] text-slate-400 hover:text-white'
@@ -154,21 +154,21 @@ export default function EcomAnalysisTab() {
 
         <div>
           <label className="text-xs font-medium text-slate-400">
-            {filterType === 'month' ? 'Select Month' : 'Select Date'}
+            {filterType === 'month' ? 'Month' : 'Date'}
           </label>
           {filterType === 'month' ? (
             <input
               type="month"
               value={month}
               onChange={(e) => setMonth(e.target.value)}
-              className="w-full mt-1.5 px-3 py-2 rounded-lg bg-[#0a0e17] border border-[#1e293b] text-slate-100 text-sm"
+              className="w-full min-h-[44px] sm:min-h-[38px] mt-1.5 px-3 py-2 rounded-lg bg-[#0a0e17] border border-[#1e293b] text-slate-100 text-sm"
             />
           ) : (
             <input
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="w-full mt-1.5 px-3 py-2 rounded-lg bg-[#0a0e17] border border-[#1e293b] text-slate-100 text-sm"
+              className="w-full min-h-[44px] sm:min-h-[38px] mt-1.5 px-3 py-2 rounded-lg bg-[#0a0e17] border border-[#1e293b] text-slate-100 text-sm"
             />
           )}
         </div>
@@ -185,7 +185,7 @@ export default function EcomAnalysisTab() {
                 key={opt.key}
                 type="button"
                 onClick={() => setPlatform(opt.key)}
-                className={`py-2 rounded-lg text-xs font-medium border transition ${
+                className={`min-h-[44px] sm:min-h-[38px] py-2 rounded-lg text-xs font-medium border transition ${
                   platform === opt.key
                     ? 'bg-cyan-500/15 border-cyan-500/40 text-cyan-300'
                     : 'bg-[#0a0e17] border-[#1e293b] text-slate-400 hover:text-white'
@@ -211,86 +211,86 @@ export default function EcomAnalysisTab() {
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
             <div className="rounded-xl bg-[#2563eb]/20 border border-[#3b82f6]/40 p-4">
               <div className="flex items-center gap-2 text-blue-300 text-xs font-medium">
-                <TrendingUp className="w-4 h-4" />
+                <TrendingUp className="w-4 h-4 shrink-0" />
                 Sales
               </div>
-              <p className="text-2xl font-bold text-white mt-1.5 tabular-nums">
+              <p className="text-xl sm:text-2xl font-bold text-white mt-1.5 tabular-nums break-words">
                 {formatMoney(stats.revenue)}
               </p>
             </div>
 
             <div className="rounded-xl bg-[#111827] border border-[#1e293b] p-4">
               <div className="flex items-center gap-2 text-amber-400 text-xs font-medium">
-                <Coins className="w-4 h-4" />
+                <Coins className="w-4 h-4 shrink-0" />
                 Cost
               </div>
-              <p className="text-2xl font-bold text-white mt-1.5 tabular-nums">
+              <p className="text-xl sm:text-2xl font-bold text-white mt-1.5 tabular-nums break-words">
                 {formatMoney(stats.totalCost)}
               </p>
             </div>
 
             <div className="rounded-xl bg-emerald-500/15 border border-emerald-500/35 p-4">
               <div className="flex items-center gap-2 text-emerald-300 text-xs font-medium">
-                <Wallet className="w-4 h-4" />
+                <Wallet className="w-4 h-4 shrink-0" />
                 Profit
               </div>
-              <p className="text-2xl font-bold text-emerald-200 mt-1.5 tabular-nums">
+              <p className="text-xl sm:text-2xl font-bold text-emerald-200 mt-1.5 tabular-nums break-words">
                 {formatMoney(stats.profit)}
               </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-xl bg-[#111827] border border-[#1e293b] p-4 flex items-center justify-between">
-              <div>
+          <div className="grid grid-cols-2 gap-3 sm:gap-4">
+            <div className="rounded-xl bg-[#111827] border border-[#1e293b] p-3.5 sm:p-4 flex items-center justify-between gap-2">
+              <div className="min-w-0">
                 <p className="text-xs text-slate-400">Orders</p>
-                <p className="text-2xl font-bold text-white mt-0.5 tabular-nums">
+                <p className="text-xl sm:text-2xl font-bold text-white mt-0.5 tabular-nums">
                   {stats.totalOrders}
                 </p>
               </div>
-              <Package className="w-6 h-6 text-cyan-400/70" />
+              <Package className="w-6 h-6 text-cyan-400/70 shrink-0" />
             </div>
-            <div className="rounded-xl bg-[#111827] border border-[#1e293b] p-4 flex items-center justify-between">
-              <div>
+            <div className="rounded-xl bg-[#111827] border border-[#1e293b] p-3.5 sm:p-4 flex items-center justify-between gap-2">
+              <div className="min-w-0">
                 <p className="text-xs text-slate-400">Total Units</p>
-                <p className="text-2xl font-bold text-white mt-0.5 tabular-nums">
+                <p className="text-xl sm:text-2xl font-bold text-white mt-0.5 tabular-nums">
                   {stats.totalItems}
                 </p>
               </div>
-              <Boxes className="w-6 h-6 text-cyan-400/70" />
+              <Boxes className="w-6 h-6 text-cyan-400/70 shrink-0" />
             </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className="bg-[#111827] border border-[#1e293b] rounded-xl overflow-hidden">
               <div className="flex items-center gap-2 px-4 py-3 border-b border-[#1e293b]">
-                <PackageCheck className="w-4 h-4 text-emerald-400" />
+                <PackageCheck className="w-4 h-4 text-emerald-400 shrink-0" />
                 <h3 className="text-sm font-semibold text-white">Packer Performance</h3>
               </div>
               {stats.packers.length === 0 ? (
                 <p className="text-xs text-slate-400 text-center py-8">
-                  No packer activity in this period
+                  No activity in this period
                 </p>
               ) : (
                 <div>
-                  <div className="grid grid-cols-3 gap-2 px-4 py-2 bg-[#0e131d] text-xs font-semibold text-slate-400 uppercase">
+                  <div className="grid grid-cols-[minmax(0,1fr)_4.5rem_4.5rem] gap-2 px-4 py-2 bg-[#0e131d] text-xs font-semibold text-slate-400 uppercase">
                     <span>Name</span>
-                    <span className="text-right">Orders</span>
-                    <span className="text-right">Units</span>
+                    <span className="text-right whitespace-nowrap">Orders</span>
+                    <span className="text-right whitespace-nowrap">Units</span>
                   </div>
                   {stats.packers.map((p) => (
                     <div
                       key={p.name}
-                      className="grid grid-cols-3 gap-2 px-4 py-2.5 border-t border-[#1e293b] text-sm"
+                      className="grid grid-cols-[minmax(0,1fr)_4.5rem_4.5rem] gap-2 px-4 py-2.5 border-t border-[#1e293b] text-sm"
                     >
                       <span className="font-medium text-slate-100 truncate">{p.name}</span>
-                      <span className="text-right text-emerald-300 font-semibold tabular-nums">
+                      <span className="text-right text-emerald-300 font-semibold tabular-nums whitespace-nowrap">
                         {p.orders}
                       </span>
-                      <span className="text-right text-slate-200 tabular-nums">{p.items}</span>
+                      <span className="text-right text-slate-200 tabular-nums whitespace-nowrap">{p.items}</span>
                     </div>
                   ))}
                 </div>
@@ -299,30 +299,30 @@ export default function EcomAnalysisTab() {
 
             <div className="bg-[#111827] border border-[#1e293b] rounded-xl overflow-hidden">
               <div className="flex items-center gap-2 px-4 py-3 border-b border-[#1e293b]">
-                <UserCheck className="w-4 h-4 text-cyan-400" />
+                <UserCheck className="w-4 h-4 text-cyan-400 shrink-0" />
                 <h3 className="text-sm font-semibold text-white">Runner Performance</h3>
               </div>
               {stats.runners.length === 0 ? (
                 <p className="text-xs text-slate-400 text-center py-8">
-                  No runner activity in this period
+                  No activity in this period
                 </p>
               ) : (
                 <div>
-                  <div className="grid grid-cols-3 gap-2 px-4 py-2 bg-[#0e131d] text-xs font-semibold text-slate-400 uppercase">
+                  <div className="grid grid-cols-[minmax(0,1fr)_4.5rem_4.5rem] gap-2 px-4 py-2 bg-[#0e131d] text-xs font-semibold text-slate-400 uppercase">
                     <span>Name</span>
-                    <span className="text-right">Orders</span>
-                    <span className="text-right">Units</span>
+                    <span className="text-right whitespace-nowrap">Orders</span>
+                    <span className="text-right whitespace-nowrap">Units</span>
                   </div>
                   {stats.runners.map((r) => (
                     <div
                       key={r.name}
-                      className="grid grid-cols-3 gap-2 px-4 py-2.5 border-t border-[#1e293b] text-sm"
+                      className="grid grid-cols-[minmax(0,1fr)_4.5rem_4.5rem] gap-2 px-4 py-2.5 border-t border-[#1e293b] text-sm"
                     >
                       <span className="font-medium text-slate-100 truncate">{r.name}</span>
-                      <span className="text-right text-cyan-300 font-semibold tabular-nums">
+                      <span className="text-right text-cyan-300 font-semibold tabular-nums whitespace-nowrap">
                         {r.orders}
                       </span>
-                      <span className="text-right text-slate-200 tabular-nums">{r.items}</span>
+                      <span className="text-right text-slate-200 tabular-nums whitespace-nowrap">{r.items}</span>
                     </div>
                   ))}
                 </div>

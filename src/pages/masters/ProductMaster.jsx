@@ -104,7 +104,7 @@ export default function ProductMaster() {
     setBusyId(product.id);
     try {
       await setProductStatus({ product, status: next, user });
-      toast({ title: `${product.product_code} ${next.toLowerCase()}`, description: next === "Active" ? "Offered in dropdowns and scans again." : "Kept on old records, hidden from new ones." });
+      toast({ title: `${product.product_code} ${next.toLowerCase()}`, description: next === "Active" ? "Available in dropdowns and scans." : "Hidden from new records." });
       await load();
     } catch (e) {
       toast({ title: "Could not update product status", description: e?.message || "Please try again.", variant: "destructive" });
@@ -125,7 +125,7 @@ export default function ProductMaster() {
           variant: "destructive",
         });
       } else {
-        toast({ title: "Moved to Recently Deleted", description: `${product.product_code} can be restored at any time.` });
+        toast({ title: "Moved to Deleted", description: `${product.product_code} can be restored anytime.` });
         await load();
       }
     } catch (e) {
@@ -136,24 +136,22 @@ export default function ProductMaster() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F8FC] p-4 md:p-6 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-[#0F294A] text-lg font-semibold">Product Master</h2>
-        <div className="flex flex-wrap gap-2">
-          {admin && (
-            <>
-              <Button variant="outline" onClick={() => setSettingsOpen(true)} className={subtleButton}>
-                <Settings className="w-4 h-4 mr-1.5" /> Settings
-              </Button>
-              <Button variant="outline" onClick={() => setImportOpen(true)} className={subtleButton}>
-                <Upload className="w-4 h-4 mr-1.5" /> Import file
-              </Button>
-              <Button onClick={() => setDialog({ open: true, product: null })} className={primaryButton}>
-                <Plus className="w-4 h-4 mr-1.5" /> Add Product
-              </Button>
-            </>
-          )}
-        </div>
+    <div className="min-h-screen bg-[#F6F8FC] p-4 sm:p-6 space-y-4 sm:space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <h2 className="text-[#0F294A] text-xl sm:text-2xl font-bold tracking-tight">Product Master</h2>
+        {admin && (
+          <div className="flex flex-wrap gap-2 w-full sm:w-auto">
+            <Button variant="outline" onClick={() => setSettingsOpen(true)} className={`${subtleButton} min-h-[44px] sm:min-h-[40px] flex-1 sm:flex-none`}>
+              <Settings className="w-4 h-4 mr-1.5" /> Settings
+            </Button>
+            <Button variant="outline" onClick={() => setImportOpen(true)} className={`${subtleButton} min-h-[44px] sm:min-h-[40px] flex-1 sm:flex-none`}>
+              <Upload className="w-4 h-4 mr-1.5" /> Import
+            </Button>
+            <Button onClick={() => setDialog({ open: true, product: null })} className={`${primaryButton} min-h-[44px] sm:min-h-[40px] flex-1 sm:flex-none`}>
+              <Plus className="w-4 h-4 mr-1.5" /> Add Product
+            </Button>
+          </div>
+        )}
       </div>
 
       {loading ? (
@@ -161,15 +159,15 @@ export default function ProductMaster() {
           <div className="w-8 h-8 border-4 border-[#E2E8F0] border-t-[#0F294A] rounded-full animate-spin" />
         </div>
       ) : (
-        <Tabs value={tab} onValueChange={setTab}>
-          <TabsList className="bg-white border border-[#E2E8F0] flex-wrap h-auto">
-            <TabsTrigger value="products">Datasheet ({live.length})</TabsTrigger>
-            <TabsTrigger value="completeness">Data completeness{incomplete ? ` (${incomplete})` : ""}</TabsTrigger>
-            {admin && <TabsTrigger value="imports">Import history</TabsTrigger>}
-            {admin && <TabsTrigger value="deleted"><Trash2 className="w-3.5 h-3.5 mr-1.5" /> Recently deleted ({deleted.length})</TabsTrigger>}
+        <Tabs value={tab} onValueChange={setTab} className="space-y-4">
+          <TabsList className="bg-white border border-[#E2E8F0] flex w-full sm:inline-flex sm:w-auto overflow-x-auto h-auto p-1 gap-1">
+            <TabsTrigger value="products" className="min-h-[40px] whitespace-nowrap px-3.5 text-xs sm:text-sm">Datasheet ({live.length})</TabsTrigger>
+            <TabsTrigger value="completeness" className="min-h-[40px] whitespace-nowrap px-3.5 text-xs sm:text-sm">Completeness{incomplete ? ` (${incomplete})` : ""}</TabsTrigger>
+            {admin && <TabsTrigger value="imports" className="min-h-[40px] whitespace-nowrap px-3.5 text-xs sm:text-sm">Imports</TabsTrigger>}
+            {admin && <TabsTrigger value="deleted" className="min-h-[40px] whitespace-nowrap px-3.5 text-xs sm:text-sm"><Trash2 className="w-3.5 h-3.5 mr-1.5" /> Deleted ({deleted.length})</TabsTrigger>}
           </TabsList>
 
-          <TabsContent value="products" className="mt-3">
+          <TabsContent value="products" className="mt-0">
             <ProductTable
               products={live}
               brands={brands}
@@ -182,18 +180,18 @@ export default function ProductMaster() {
             />
           </TabsContent>
 
-          <TabsContent value="completeness" className="mt-3">
+          <TabsContent value="completeness" className="mt-0">
             <CompletenessTab products={live} brands={brands} user={user} onReload={load} />
           </TabsContent>
 
           {admin && (
-            <TabsContent value="imports" className="mt-3">
+            <TabsContent value="imports" className="mt-0">
               <ImportsTab imports={imports} user={user} onReload={load} />
             </TabsContent>
           )}
 
           {admin && (
-            <TabsContent value="deleted" className="mt-3">
+            <TabsContent value="deleted" className="mt-0">
               <RecentlyDeletedProducts products={deleted} user={user} onReload={load} />
             </TabsContent>
           )}

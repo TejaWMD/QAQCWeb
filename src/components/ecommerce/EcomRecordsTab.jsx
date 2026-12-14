@@ -194,7 +194,7 @@ export default function EcomRecordsTab({ canDelete, canViewDeleted, onOpenDelete
   return (
     <div className="space-y-4">
       <div className="rounded-xl bg-[#111827] border border-[#1e293b] p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-white">Order Records</h2>
             <p className="text-xs text-slate-400 mt-0.5">
@@ -202,22 +202,22 @@ export default function EcomRecordsTab({ canDelete, canViewDeleted, onOpenDelete
               {hasActiveFilters ? ' (filtered)' : ''}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {canViewDeleted && onOpenDeleted && (
               <button
                 type="button"
                 onClick={onOpenDeleted}
-                className="px-3 py-2 rounded-lg bg-[#131926] border border-[#1e293b] text-rose-400 hover:bg-rose-500/15 text-xs font-medium flex items-center gap-1.5 transition"
+                className="min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-lg bg-[#131926] border border-[#1e293b] text-rose-400 hover:bg-rose-500/15 text-xs font-medium flex items-center gap-1.5 transition"
                 title="Recently Deleted"
               >
                 <Trash2 className="w-4 h-4" />
-                <span className="hidden sm:inline">Deleted</span>
+                <span>Deleted</span>
               </button>
             )}
             <button
               type="button"
               onClick={() => setShowFilters((v) => !v)}
-              className={`px-3 py-2 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition ${
+              className={`min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition ${
                 showFilters || hasActiveFilters
                   ? 'bg-cyan-500/15 border-cyan-500/40 text-cyan-300'
                   : 'bg-[#131926] border-[#1e293b] text-slate-300 hover:text-white'
@@ -230,7 +230,7 @@ export default function EcomRecordsTab({ canDelete, canViewDeleted, onOpenDelete
               type="button"
               onClick={exportCSV}
               disabled={loading || exporting}
-              className="px-3 py-2 rounded-lg bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-medium flex items-center gap-1.5 disabled:opacity-50 transition"
+              className="min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-lg bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-medium flex items-center gap-1.5 disabled:opacity-50 transition"
             >
               {exporting ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -252,8 +252,8 @@ export default function EcomRecordsTab({ canDelete, canViewDeleted, onOpenDelete
                   type="text"
                   value={filters.orderCode}
                   onChange={(e) => updateFilter({ orderCode: e.target.value })}
-                  placeholder="Search order code..."
-                  className="w-full pl-9 pr-3 py-2 rounded-lg bg-[#0a0e17] border border-[#1e293b] text-slate-100 placeholder:text-slate-500 text-sm"
+                  placeholder="Order code..."
+                  className="w-full min-h-[44px] sm:min-h-[38px] pl-9 pr-3 py-2 rounded-lg bg-[#0a0e17] border border-[#1e293b] text-slate-100 placeholder:text-slate-500 text-sm"
                 />
               </div>
             </div>
@@ -266,8 +266,8 @@ export default function EcomRecordsTab({ canDelete, canViewDeleted, onOpenDelete
                   type="text"
                   value={filters.batchNumber}
                   onChange={(e) => updateFilter({ batchNumber: e.target.value })}
-                  placeholder="Exact batch number..."
-                  className="w-full pl-9 pr-3 py-2 rounded-lg bg-[#0a0e17] border border-[#1e293b] text-slate-100 placeholder:text-slate-500 text-sm"
+                  placeholder="Exact batch..."
+                  className="w-full min-h-[44px] sm:min-h-[38px] pl-9 pr-3 py-2 rounded-lg bg-[#0a0e17] border border-[#1e293b] text-slate-100 placeholder:text-slate-500 text-sm"
                 />
               </div>
             </div>
@@ -278,7 +278,7 @@ export default function EcomRecordsTab({ canDelete, canViewDeleted, onOpenDelete
                 type="month"
                 value={filters.month}
                 onChange={(e) => updateFilter({ month: e.target.value })}
-                className="w-full mt-1 px-3 py-2 rounded-lg bg-[#0a0e17] border border-[#1e293b] text-slate-100 text-sm"
+                className="w-full min-h-[44px] sm:min-h-[38px] mt-1 px-3 py-2 rounded-lg bg-[#0a0e17] border border-[#1e293b] text-slate-100 text-sm"
               />
             </div>
 
@@ -288,7 +288,7 @@ export default function EcomRecordsTab({ canDelete, canViewDeleted, onOpenDelete
                 type="date"
                 value={filters.startDate}
                 onChange={(e) => updateFilter({ startDate: e.target.value })}
-                className="w-full mt-1 px-3 py-2 rounded-lg bg-[#0a0e17] border border-[#1e293b] text-slate-100 text-sm"
+                className="w-full min-h-[44px] sm:min-h-[38px] mt-1 px-3 py-2 rounded-lg bg-[#0a0e17] border border-[#1e293b] text-slate-100 text-sm"
               />
             </div>
 
@@ -298,7 +298,7 @@ export default function EcomRecordsTab({ canDelete, canViewDeleted, onOpenDelete
                 type="date"
                 value={filters.endDate}
                 onChange={(e) => updateFilter({ endDate: e.target.value })}
-                className="w-full mt-1 px-3 py-2 rounded-lg bg-[#0a0e17] border border-[#1e293b] text-slate-100 text-sm"
+                className="w-full min-h-[44px] sm:min-h-[38px] mt-1 px-3 py-2 rounded-lg bg-[#0a0e17] border border-[#1e293b] text-slate-100 text-sm"
               />
             </div>
 
@@ -307,7 +307,7 @@ export default function EcomRecordsTab({ canDelete, canViewDeleted, onOpenDelete
                 <button
                   type="button"
                   onClick={clearFilters}
-                  className="text-xs text-rose-400 hover:text-rose-300 font-medium py-1 flex items-center gap-1"
+                  className="min-h-[40px] px-2.5 text-xs text-rose-400 hover:text-rose-300 font-medium flex items-center gap-1"
                 >
                   <X className="w-3.5 h-3.5" />
                   Clear Filters
@@ -348,7 +348,7 @@ export default function EcomRecordsTab({ canDelete, canViewDeleted, onOpenDelete
             batchNumberQuery={filters.batchNumber}
           />
 
-          <div className="grid grid-cols-1 gap-2 lg:hidden">
+          <div className="grid grid-cols-1 gap-3 lg:hidden">
             {orders.map((order) => {
               const orderItems = items[order.id] || [];
               const isExpanded = expandedOrder === order.id;
@@ -360,26 +360,26 @@ export default function EcomRecordsTab({ canDelete, canViewDeleted, onOpenDelete
                   <button
                     type="button"
                     onClick={() => setExpandedOrder(isExpanded ? null : order.id)}
-                    className="w-full p-4 flex items-center justify-between text-left"
+                    className="w-full p-4 flex items-start justify-between gap-3 text-left"
                   >
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <p className="font-semibold font-mono text-sm text-white">
+                        <p className="font-semibold font-mono text-sm text-white break-all">
                           <EcomHighlightText text={order.order_code} query={filters.orderCode} />
                         </p>
                         <OrderStatusBadge status={order.status} />
                         <PlatformBadge platform={order.platform} />
                       </div>
-                      <p className="text-xs text-slate-400 mt-1">
+                      <p className="text-xs text-slate-400 mt-1.5">
                         {formatDateTime(order.created_at)}
                       </p>
-                      <div className="flex items-center gap-3 mt-1 text-xs text-slate-400">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-slate-400">
                         {order.runner_name && <span>Runner: {order.runner_name}</span>}
                         <span>Packer: {order.packer_name || 'Unassigned'}</span>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-xs text-slate-400">{orderItems.length} items</span>
+                    <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
+                      <span className="text-xs text-slate-400 whitespace-nowrap">{orderItems.length} items</span>
                       {isExpanded ? (
                         <ChevronUp className="w-4 h-4 text-slate-400" />
                       ) : (
@@ -389,20 +389,20 @@ export default function EcomRecordsTab({ canDelete, canViewDeleted, onOpenDelete
                   </button>
 
                   {isExpanded && (
-                    <div className="border-t border-[#1e293b] p-3 space-y-2 bg-[#0b101b]">
+                    <div className="border-t border-[#1e293b] p-3.5 space-y-2.5 bg-[#0b101b]">
                       {orderItems.length === 0 ? (
-                        <p className="text-xs text-slate-400 text-center py-2">No items recorded</p>
+                        <p className="text-xs text-slate-400 text-center py-2">No items</p>
                       ) : (
                         orderItems.map((item) => (
                           <div
                             key={item.id}
-                            className="flex items-center gap-3 p-2.5 bg-[#111827] border border-[#1e293b] rounded-lg"
+                            className="flex items-center gap-3 p-3 bg-[#111827] border border-[#1e293b] rounded-lg"
                           >
                             <div className="flex-1 min-w-0">
-                              <p className="text-sm font-medium text-white truncate">
+                              <p className="text-sm font-medium text-white break-words leading-snug">
                                 {item.item_name}
                               </p>
-                              <div className="flex items-center flex-wrap gap-2 mt-0.5 text-xs text-slate-400">
+                              <div className="flex items-center flex-wrap gap-x-2.5 gap-y-1 mt-1 text-xs text-slate-400">
                                 {item.batch_number && (
                                   <span className="font-mono">
                                     Batch:{' '}
@@ -412,10 +412,10 @@ export default function EcomRecordsTab({ canDelete, canViewDeleted, onOpenDelete
                                     />
                                   </span>
                                 )}
-                                {item.expiry_date && <span>Exp: {item.expiry_date}</span>}
+                                {item.expiry_date && <span className="whitespace-nowrap">Exp: {item.expiry_date}</span>}
                               </div>
                             </div>
-                            <span className="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 font-semibold text-sm">
+                            <span className="px-2.5 py-1 rounded bg-cyan-500/15 text-cyan-300 font-semibold text-sm shrink-0 tabular-nums">
                               ×{item.quantity}
                             </span>
                           </div>
@@ -426,7 +426,7 @@ export default function EcomRecordsTab({ canDelete, canViewDeleted, onOpenDelete
                           type="button"
                           onClick={() => handleDelete(order.id)}
                           disabled={deletingId === order.id}
-                          className="w-full mt-2 py-2 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-300 text-sm font-medium hover:bg-rose-500/25 transition flex items-center justify-center gap-2 disabled:opacity-50"
+                          className="w-full min-h-[44px] mt-2 py-2.5 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-300 text-sm font-medium hover:bg-rose-500/25 transition flex items-center justify-center gap-2 disabled:opacity-50"
                         >
                           <Trash2 className="w-4 h-4" />
                           {deletingId === order.id ? 'Deleting...' : 'Delete Order'}

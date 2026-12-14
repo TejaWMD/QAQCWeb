@@ -22,9 +22,9 @@ export default function WastageTrendChart({ data = [] }) {
   const max = Math.max(...chartData.map((d) => d.total), 0);
 
   return (
-    <div className="h-full w-full min-h-[200px]">
+    <div className="h-full w-full min-h-[200px] min-w-0">
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+        <BarChart data={chartData} margin={{ top: 10, right: isCompact ? 8 : 10, left: 0, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="#efd5b6" vertical={false} />
           <XAxis
             dataKey="label"
@@ -33,7 +33,13 @@ export default function WastageTrendChart({ data = [] }) {
             tickLine={false}
             axisLine={{ stroke: "#bfbcb4" }}
           />
-          <YAxis tick={{ fontSize: 10, fill: "#aa907a" }} tickLine={false} axisLine={false} width={40} />
+          <YAxis
+            tick={{ fontSize: 10, fill: "#aa907a" }}
+            tickLine={false}
+            axisLine={false}
+            width={isCompact ? 38 : 44}
+            tickFormatter={(v) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : v)}
+          />
           <Tooltip
             {...BRAND_TOOLTIP_PROPS}
             labelFormatter={(_, payload) => payload?.[0]?.payload?.fullDate || ""}

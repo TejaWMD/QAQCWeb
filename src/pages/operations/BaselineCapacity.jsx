@@ -156,29 +156,34 @@ export default function BaselineCapacity() {
   const or = (v) => v === null || v === undefined || v === "" ? "—" : v;
 
   return (
-    <div className="min-h-screen bg-[#F6F8FC] p-4 sm:p-6 w-full">
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-        <div>
-          <h2 className="text-xl font-bold text-[#0F294A] mb-0.5">Baseline Capacity</h2>
-          <p className="text-[#64748B] text-sm">Line setup, theoretical UPM / throughput rates, manpower, and changeover standards per product (source for Overview Theoretical UPM).</p>
-        </div>
+    <div className="min-h-screen bg-[#F6F8FC] p-4 sm:p-6 space-y-4 sm:space-y-5 w-full">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <h2 className="text-xl sm:text-2xl font-bold text-[#0F294A]">Baseline Capacity</h2>
         {canEnter && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
             {records.length === 0 && (
-              <Button variant="outline" onClick={handleLoadDefaults} disabled={seeding} className="bg-white border-slate-200 text-[#0F294A]">
-                {seeding ? "Loading..." : "Load Default Baselines"}
+              <Button
+                variant="outline"
+                onClick={handleLoadDefaults}
+                disabled={seeding}
+                className="bg-white border-slate-200 text-[#0F294A] min-h-[44px] sm:min-h-[40px] w-full sm:w-auto"
+              >
+                {seeding ? "Loading..." : "Load Defaults"}
               </Button>
             )}
-            <Button onClick={() => { setEditRec(null); setModalOpen(true); }} className="bg-[#0F294A] hover:bg-[#193B68] text-white">
-              <Plus className="w-4 h-4 mr-1" /> Add Record
+            <Button
+              onClick={() => { setEditRec(null); setModalOpen(true); }}
+              className="bg-[#0F294A] hover:bg-[#193B68] text-white min-h-[44px] sm:min-h-[40px] w-full sm:w-auto"
+            >
+              <Plus className="w-4 h-4" /> Add Record
             </Button>
           </div>
         )}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="bg-white rounded-xl border border-slate-200 px-4 py-3">
-          <p className="text-xs text-slate-500">Total Products</p>
+          <p className="text-xs text-slate-500">Products</p>
           <p className="text-xl font-bold text-slate-800">{records.length}</p>
         </div>
         <div className="bg-white rounded-xl border border-slate-200 px-4 py-3">
@@ -186,24 +191,23 @@ export default function BaselineCapacity() {
           <p className="text-xl font-bold text-slate-800">{lines}</p>
         </div>
         <div className="bg-white rounded-xl border border-slate-200 px-4 py-3">
-          <p className="text-xs text-slate-500">Avg Theoretical UPM</p>
+          <p className="text-xs text-slate-500">Avg Theo UPM</p>
           <p className="text-xl font-bold text-sky-600">{avgUPM}</p>
         </div>
         <div className="bg-white rounded-xl border border-slate-200 px-4 py-3">
-          <p className="text-xs text-slate-500">Avg Theoretical UPH</p>
+          <p className="text-xs text-slate-500">Avg Theo UPH</p>
           <p className="text-xl font-bold text-sky-600">{avgUPH}</p>
         </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200 px-4 py-3 flex flex-wrap items-center gap-3 mb-4">
-        <div className="relative flex-1 min-w-[200px] sm:max-w-xs">
+      <div className="bg-white rounded-xl border border-slate-200 p-3 sm:px-4 sm:py-3 flex flex-col sm:flex-row sm:items-center gap-3">
+        <div className="relative w-full sm:flex-1 sm:max-w-xs">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search product or line..."
             className="pl-9" />
-          
         </div>
         <div className="w-full sm:w-48">
           <Select value={lineFilter} onValueChange={setLineFilter}>
@@ -214,28 +218,28 @@ export default function BaselineCapacity() {
             </SelectContent>
           </Select>
         </div>
-        <span className="text-xs text-slate-400">{filtered.length} records across {groups.length} line{groups.length !== 1 ? "s" : ""}</span>
+        <span className="text-xs text-slate-500 sm:ml-auto">{filtered.length} records · {groups.length} line{groups.length !== 1 ? "s" : ""}</span>
       </div>
 
       <div className="space-y-4">
         {groups.map(([line, items]) =>
         <div key={line} className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-            <div className="px-4 py-3 bg-slate-100 border-b border-slate-200 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-bold text-slate-800">{line}</span>
-                <span className="text-xs text-slate-500">{items.length} product{items.length !== 1 ? "s" : ""}</span>
+            <div className="px-4 py-3 bg-slate-100 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-sm font-bold text-slate-800 truncate">{line}</span>
+                <span className="text-xs text-slate-500 shrink-0">{items.length} product{items.length !== 1 ? "s" : ""}</span>
               </div>
-              <span className="text-xs text-slate-500">Avg Theo UPH: <span className="font-semibold text-sky-600">{Math.round(items.reduce((s, r) => s + (r.theoretical_uph || 0), 0) / items.length)}</span></span>
+              <span className="text-xs text-slate-500 shrink-0">Avg Theo UPH: <span className="font-semibold text-sky-600">{Math.round(items.reduce((s, r) => s + (r.theoretical_uph || 0), 0) / items.length)}</span></span>
             </div>
             <TableScrollBox maxHeightClass="max-h-[440px]">
               <table className="w-full text-sm whitespace-nowrap">
                 <thead className="border-b border-slate-200">
                   <tr className="text-slate-500 text-left">
-                    <th className="px-3 py-3 font-medium sticky left-0 top-0 z-30 bg-slate-50 border-r border-slate-200">Product Name</th>
+                    <th className="px-3 py-3 font-medium sticky left-0 top-0 z-30 bg-slate-50 border-r border-slate-200">Product</th>
                     <th className="px-3 py-3 font-medium sticky top-0 z-20 bg-slate-50">Thermal</th>
                     <th className="px-3 py-3 font-medium sticky top-0 z-20 bg-slate-50">Line Setup</th>
                     <th className="px-3 py-3 font-medium sticky top-0 z-20 bg-slate-50">Config Type</th>
-                    <th className="px-3 py-3 font-medium text-right sticky top-0 z-20 bg-slate-50">Pcs / Carton</th>
+                    <th className="px-3 py-3 font-medium text-right sticky top-0 z-20 bg-slate-50">Pcs / Ctn</th>
                     <th className="px-3 py-3 font-medium sticky top-0 z-20 bg-slate-50">Next Step</th>
                     <th className="px-3 py-3 font-medium text-right sticky top-0 z-20 bg-slate-50">Setup (min)</th>
                     <th className="px-3 py-3 font-medium text-right sticky top-0 z-20 bg-slate-50">Downtime (min)</th>
@@ -252,7 +256,7 @@ export default function BaselineCapacity() {
                 <tbody className="divide-y divide-slate-100">
                   {items.map((r) =>
                 <tr key={r.id} className="group hover:bg-slate-50">
-                      <td className="px-3 py-3 text-slate-700 max-w-xs truncate sticky left-0 z-10 bg-white group-hover:bg-slate-50 border-r border-slate-200" title={r.product_name}>{r.product_name}</td>
+                      <td className="px-3 py-3 text-slate-700 max-w-[150px] sm:max-w-xs truncate sticky left-0 z-10 bg-white group-hover:bg-slate-50 border-r border-slate-200" title={r.product_name}>{r.product_name}</td>
                       <td className="px-3 py-3 text-slate-600">{r.thermal_state || "—"}</td>
                       <td className="px-3 py-3 text-slate-600">{r.line_setup || "—"}</td>
                       <td className="px-3 py-3 text-slate-600">{r.packaging_config_type || "—"}</td>
@@ -266,17 +270,17 @@ export default function BaselineCapacity() {
                       <td className="px-3 py-3 text-right text-slate-700">{or(r.theoretical_uph)}</td>
                       <td className="px-3 py-3 text-right text-slate-700">{or(r.adjusted_uph)}</td>
                       <td className="px-3 py-3"><ComplexityBadge value={r.changeover_complexity} /></td>
-                      <td className="px-3 py-3 text-slate-500 max-w-[220px] truncate" title={[r.remarks_viscosity, r.remarks_thermal, r.remarks_packaging].filter(Boolean).join(" | ")}>
+                      <td className="px-3 py-3 text-slate-500 max-w-[200px] truncate" title={[r.remarks_viscosity, r.remarks_thermal, r.remarks_packaging].filter(Boolean).join(" | ")}>
                         {[r.remarks_viscosity, r.remarks_thermal, r.remarks_packaging].filter(Boolean).join(" | ") || "—"}
                       </td>
-                      <td className="px-3 py-3 text-right whitespace-nowrap">
+                      <td className="px-3 py-2 text-right whitespace-nowrap">
                         {canChangeRecord(currentUser, r) &&
-                    <Button variant="ghost" size="sm" onClick={() => {setEditRec(r);setModalOpen(true);}} className="text-slate-400 hover:text-sky-600 mr-1">
+                    <Button variant="ghost" size="icon" aria-label="Edit record" onClick={() => {setEditRec(r);setModalOpen(true);}} className="h-9 w-9 sm:h-8 sm:w-8 text-slate-400 hover:text-sky-600 mr-1">
                             <Pencil className="w-4 h-4" />
                           </Button>
                     }
                         {isAdmin &&
-                    <Button variant="ghost" size="sm" onClick={() => handleDelete(r.id)} className="text-slate-400 hover:text-red-500">
+                    <Button variant="ghost" size="icon" aria-label="Delete record" onClick={() => handleDelete(r.id)} className="h-9 w-9 sm:h-8 sm:w-8 text-slate-400 hover:text-red-500">
                             <Trash2 className="w-4 h-4" />
                           </Button>
                     }
@@ -298,7 +302,6 @@ export default function BaselineCapacity() {
         onClose={() => {setModalOpen(false);setEditRec(null);}}
         onSave={handleSave}
         editData={editRec} />
-      
     </div>);
 
 }

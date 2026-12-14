@@ -25,7 +25,7 @@ export default function EcomSkipPackerDialog({ open, busy, onOpenChange, onConfi
             Skip packer assignment?
           </AlertDialogTitle>
           <AlertDialogDescription className="text-sm text-slate-400">
-            This order will be saved without a packer. You can still assign one later.
+            Save without a packer? You can assign one later.
           </AlertDialogDescription>
         </AlertDialogHeader>
 

@@ -10,7 +10,7 @@ import { capaFormFields } from "@/lib/capaForm";
 
 // "Raise CAPA" button for the QA & HACCP page. The record lands in the Unified
 // CAPA Tracker as Open. Shown only to the QA/QC team (and the MD / admins).
-export default function RaiseCapaButton({ onRaised }) {
+export default function RaiseCapaButton({ onRaised, className = "" }) {
   const { user } = useAuth();
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
@@ -45,13 +45,13 @@ export default function RaiseCapaButton({ onRaised }) {
     } catch {
       // The audit trail must never block raising a CAPA.
     }
-    toast({ title: "CAPA raised", description: "It now appears in the Unified CAPA Tracker." });
+    toast({ title: "CAPA raised", description: "Added to CAPA Tracker." });
     onRaised?.(created);
   };
 
   return (
     <>
-      <Button onClick={() => setOpen(true)} className="bg-amber-600 hover:bg-amber-700 text-white font-semibold">
+      <Button onClick={() => setOpen(true)} className={`min-h-[44px] sm:min-h-[40px] bg-amber-600 hover:bg-amber-700 text-white font-semibold ${className}`}>
         <AlertTriangle className="w-4 h-4 mr-1.5" /> Raise CAPA
       </Button>
       <AddRecordDialog open={open} onOpenChange={setOpen} title="Raise CAPA" fields={capaFormFields} onSubmit={submit} />

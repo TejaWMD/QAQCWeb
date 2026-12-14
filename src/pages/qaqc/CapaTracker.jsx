@@ -68,14 +68,14 @@ export default function CapaTracker() {
   const guard = useMemo(() => statusChangeGuard(user), [user]);
 
   return (
-    <div className="min-h-screen bg-[#F6F8FC] p-4 md:p-6">
+    <div className="min-h-screen bg-[#F6F8FC] p-4 sm:p-6">
       <RecordsTable
         entity="CAPA"
         title="Unified CAPA Tracker"
         subtitle={
           isSales
-            ? "Customer complaint & returned goods CAPAs visible to Sales Team."
-            : "Track and update CAPA status; status edits automatically record the date and time."
+            ? "Customer complaint & returned goods CAPAs."
+            : "Status changes are timestamped automatically."
         }
         addLabel="Raise CAPA"
         columns={columns}

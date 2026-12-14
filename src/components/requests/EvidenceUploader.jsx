@@ -90,20 +90,20 @@ export default function EvidenceUploader({ files, onChange, max = MAX_FILES }) {
         }`}
       >
         <p className="text-xs text-[#64748B] mb-2 hidden sm:block">
-          Drag &amp; drop photos or PDFs here (JPG, PNG, HEIC, PDF — up to {max})
+          Drop photos or PDFs here (up to {max})
         </p>
-        <div className="flex flex-wrap items-center justify-center gap-2">
-          <Button type="button" size="sm" onClick={() => cameraRef.current?.click()} className="bg-[#0F294A] hover:bg-[#193B68] text-white">
-            <Camera className="w-4 h-4 mr-1" /> Take Photo
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2">
+          <Button type="button" size="sm" onClick={() => cameraRef.current?.click()} className="min-h-[44px] sm:min-h-[36px] bg-[#0F294A] hover:bg-[#193B68] text-white">
+            <Camera className="w-4 h-4 mr-1.5" /> Take Photo
           </Button>
           <Button
             type="button"
             size="sm"
             variant="outline"
             onClick={() => galleryRef.current?.click()}
-            className="bg-white border-[#E2E8F0] text-[#334155] hover:bg-[#F1F5F9]"
+            className="min-h-[44px] sm:min-h-[36px] bg-white border-[#E2E8F0] text-[#334155] hover:bg-[#F1F5F9]"
           >
-            <ImagePlus className="w-4 h-4 mr-1" /> Choose from Gallery
+            <ImagePlus className="w-4 h-4 mr-1.5" /> Gallery
           </Button>
         </div>
         <input
@@ -131,14 +131,14 @@ export default function EvidenceUploader({ files, onChange, max = MAX_FILES }) {
       </div>
       {error && <p className="text-xs text-rose-600">{error}</p>}
       {files.length > 0 && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
           {files.map((f) => (
             <div key={f.id} className="rounded-lg border border-[#E2E8F0] bg-white p-2 space-y-1.5">
               <a href={f.preview || undefined} target="_blank" rel="noreferrer" className="block">
                 {f.preview ? (
                   <img src={f.preview} alt={f.file.name} className="w-full h-20 object-cover rounded" />
                 ) : (
-                  <div className="w-full h-20 flex items-center justify-center rounded bg-white">
+                  <div className="w-full h-20 flex items-center justify-center rounded bg-slate-50">
                     <FileText className="w-6 h-6 text-[#64748B]" />
                   </div>
                 )}
@@ -147,8 +147,8 @@ export default function EvidenceUploader({ files, onChange, max = MAX_FILES }) {
               <Input
                 value={f.caption}
                 onChange={(e) => onChange(files.map((x) => (x.id === f.id ? { ...x, caption: e.target.value } : x)))}
-                placeholder="Caption (optional)"
-                className="h-7 text-xs bg-white border-[#E2E8F0] text-[#0F294A]"
+                placeholder="Caption"
+                className="h-9 sm:h-7 text-xs bg-white border-[#E2E8F0] text-[#0F294A]"
               />
               <Button
                 type="button"
@@ -158,7 +158,7 @@ export default function EvidenceUploader({ files, onChange, max = MAX_FILES }) {
                   if (f.preview) URL.revokeObjectURL(f.preview);
                   onChange(files.filter((x) => x.id !== f.id));
                 }}
-                className="w-full h-6 text-rose-600 hover:bg-rose-600/10 text-[10px]"
+                className="w-full h-8 sm:h-6 text-rose-600 hover:bg-rose-600/10 text-xs sm:text-[10px]"
               >
                 <X className="w-3 h-3 mr-1" /> Remove
               </Button>

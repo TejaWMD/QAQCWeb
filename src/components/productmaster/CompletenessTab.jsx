@@ -66,19 +66,19 @@ export default function CompletenessTab({ products = [], brands = [], user, onRe
     );
 
   return (
-    <div className="space-y-3">
-      <div className={`${panelClass} p-3`}>
+    <div className="space-y-4">
+      <div className={`${panelClass} p-3.5 sm:p-4`}>
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search code or description" className={`${inputClass} xl:col-span-2`} />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search code or name..." className={`${inputClass} min-h-[44px] sm:min-h-[40px] w-full xl:col-span-2`} />
           <Select value={brand} onValueChange={setBrand}>
-            <SelectTrigger className={selectClass}><SelectValue /></SelectTrigger>
+            <SelectTrigger className={`${selectClass} min-h-[44px] sm:min-h-[40px] w-full`}><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All brands</SelectItem>
               {brandNames.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}
             </SelectContent>
           </Select>
           <Select value={status} onValueChange={setStatus}>
-            <SelectTrigger className={selectClass}><SelectValue /></SelectTrigger>
+            <SelectTrigger className={`${selectClass} min-h-[44px] sm:min-h-[40px] w-full`}><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All statuses</SelectItem>
               <SelectItem value="Active">Active</SelectItem>
@@ -87,35 +87,37 @@ export default function CompletenessTab({ products = [], brands = [], user, onRe
             </SelectContent>
           </Select>
           <div className="flex gap-2">
-            <Button variant="outline" onClick={() => setOnlyGaps((v) => !v)} className={`${subtleButton} flex-1 ${onlyGaps ? "text-amber-700 border-amber-300" : ""}`}>
-              <AlertTriangle className="w-4 h-4 mr-1.5" /> {onlyGaps ? "Gaps only" : "All rows"}
+            <Button variant="outline" onClick={() => setOnlyGaps((v) => !v)} className={`${subtleButton} min-h-[44px] sm:min-h-[40px] flex-1 ${onlyGaps ? "text-amber-700 border-amber-300" : ""}`}>
+              <AlertTriangle className="w-4 h-4 mr-1.5 shrink-0" /> {onlyGaps ? "Gaps only" : "All rows"}
             </Button>
-            <Button variant="outline" onClick={exportGaps} className={subtleButton} title="Export gaps"><Download className="w-4 h-4" /></Button>
+            <Button variant="outline" onClick={exportGaps} className={`${subtleButton} min-h-[44px] sm:min-h-[40px] px-3.5 shrink-0`} title="Export gaps" aria-label="Export gaps CSV">
+              <Download className="w-4 h-4" />
+            </Button>
           </div>
         </div>
       </div>
 
       <div className={`${panelClass} overflow-hidden`}>
         <TableScrollBox>
-        <table className="w-full text-sm">
+        <table className="w-full min-w-[1160px] text-sm">
           <thead>
-            <tr className="text-[10px] uppercase tracking-widest text-[#64748B] border-b border-[#E2E8F0]">
-              <th className="text-left font-semibold px-3 py-2">Item Code</th>
-              <th className="text-left font-semibold px-3 py-2">Product Name</th>
-              <th className="text-left font-semibold px-3 py-2">Carton Description</th>
-              <th className="text-left font-semibold px-3 py-2">Batch Code</th>
-              <th className="text-left font-semibold px-3 py-2">Shelf Life</th>
-              <th className="text-left font-semibold px-3 py-2">Net Wt (kg)</th>
-              <th className="text-left font-semibold px-3 py-2">SKU Barcode</th>
-              <th className="text-left font-semibold px-3 py-2">Carton Barcode</th>
-              <th className="text-left font-semibold px-3 py-2">Line Type</th>
-              <th className="text-left font-semibold px-3 py-2">Customer</th>
-              <th className="text-left font-semibold px-3 py-2">Missing</th>
+            <tr className="text-[11px] uppercase tracking-wider text-[#64748B] border-b border-[#E2E8F0]">
+              <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">Item Code</th>
+              <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">Product Name</th>
+              <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">Carton Description</th>
+              <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">Batch Code</th>
+              <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">Shelf Life</th>
+              <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">Net Wt (kg)</th>
+              <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">SKU Barcode</th>
+              <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">Carton Barcode</th>
+              <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">Line Type</th>
+              <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">Customer</th>
+              <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">Missing</th>
             </tr>
           </thead>
           <tbody>
             {filtered.length === 0 ? (
-              <tr><td colSpan={11} className="px-3 py-8 text-center text-[#64748B]">Nothing to show.</td></tr>
+              <tr><td colSpan={11} className="px-3 py-8 text-center text-[#64748B]">No products found.</td></tr>
             ) : filtered.map((p) => {
               const completeness = productCompleteness(p);
               return (
@@ -123,48 +125,48 @@ export default function CompletenessTab({ products = [], brands = [], user, onRe
                   <td className="px-3 py-2 text-[#0F294A] font-semibold whitespace-nowrap">{p.product_code}</td>
                   <td className="px-3 py-2 text-[#0F294A] max-w-[220px] truncate" title={productDisplayName(p)}>{productDisplayName(p) || "—"}</td>
                   <td className="px-3 py-2 text-[#64748B] max-w-[240px] truncate" title={p.product_name}>{p.product_name}</td>
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-2 whitespace-nowrap">
                     <Cell filled={!!p.batch_prefix}>
                       <InlineCell value={p.batch_prefix || ""} onSave={(v) => saveField(p, "batch_prefix", v)} canEdit={canEditProductField(user, "batch_prefix")} />
                     </Cell>
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-2 whitespace-nowrap">
                     <Cell filled={num(p.shelf_life_months) > 0 || num(p.shelf_life_days) > 0}>
                       <InlineCell type="number" value={num(p.shelf_life_months)} onSave={(v) => saveField(p, "shelf_life_months", v)} canEdit={canEditProductField(user, "shelf_life_months")} />
                     </Cell>
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-2 whitespace-nowrap">
                     <Cell filled={num(p.net_weight_kg) > 0}>
                       <InlineCell type="number" value={num(p.net_weight_kg)} onSave={(v) => saveField(p, "net_weight_kg", v)} canEdit={canEditProductField(user, "net_weight_kg")} />
                     </Cell>
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-2 whitespace-nowrap">
                     <Cell filled={!!p.barcode}>
                       <InlineCell value={p.barcode || ""} onSave={(v) => saveField(p, "barcode", v)} canEdit={canEditProductField(user, "barcode")} />
                     </Cell>
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-2 whitespace-nowrap">
                     <Cell filled={!!p.carton_barcode}>
                       <InlineCell value={p.carton_barcode || ""} onSave={(v) => saveField(p, "carton_barcode", v)} canEdit={canEditProductField(user, "carton_barcode")} />
                     </Cell>
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-2 whitespace-nowrap">
                     <Cell filled={!!p.line_type}>
                       <InlineCell value={p.line_type || ""} onSave={(v) => saveField(p, "line_type", v)} canEdit={canEditProductField(user, "line_type")} />
                     </Cell>
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-2 whitespace-nowrap">
                     <Cell filled={!!p.customer}>
                       <InlineCell value={p.customer || ""} onSave={(v) => saveField(p, "customer", v)} canEdit={canEditProductField(user, "customer")} />
                     </Cell>
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-2 min-w-[140px]">
                     {completeness.incomplete ? (
                       <span className="text-amber-700 text-xs">{completeness.core.join(", ")}</span>
                     ) : completeness.allMissing.length > 0 ? (
                       <span className="text-[#64748B] text-xs">{completeness.allMissing.join(", ")}</span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-emerald-700 text-xs"><Check className="w-3.5 h-3.5" /> Ready</span>
+                      <span className="inline-flex items-center gap-1 text-emerald-700 text-xs whitespace-nowrap"><Check className="w-3.5 h-3.5" /> Ready</span>
                     )}
                   </td>
                 </tr>
@@ -176,10 +178,10 @@ export default function CompletenessTab({ products = [], brands = [], user, onRe
       </div>
 
       <p className="text-xs text-[#64748B]">
-        {filtered.length} of {products.length} product(s).{" "}
+        {filtered.length} / {products.length} products ·{" "}
         {isBarcodeOnlyProductEditor(user)
-          ? "You can edit SKU Barcode and Carton Barcode only."
-          : "QA may edit shelf life and barcodes; other fields are Admin only."}
+          ? "Barcodes editable only."
+          : "QA edits shelf life & barcodes; Admin edits all."}
       </p>
     </div>
   );

@@ -266,16 +266,16 @@ export default function GenerateOrderDialog({
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && !saving && onClose()}>
-      <DialogContent className="bg-[#F8FAFC] border-[#E2E8F0] text-[#0F294A] max-w-5xl max-h-[92dvh] overflow-y-auto">
+      <DialogContent className="bg-[#F8FAFC] border-[#E2E8F0] text-[#0F294A] max-w-5xl max-h-[92dvh] overflow-y-auto p-4 sm:p-6">
         <DialogHeader>
-          <DialogTitle className="text-xl font-bold text-[#0F294A]">Generate Order</DialogTitle>
+          <DialogTitle className="text-lg sm:text-xl font-bold text-[#0F294A]">Generate Order</DialogTitle>
           <p className="text-xs text-[#64748B]">
-            Create production orders manually — longest cooking time is scheduled first to finish earliest
+            Longest cooking times schedule first.
           </p>
         </DialogHeader>
 
         {/* Card 1: Today's Date & Delivery Date */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-xl border border-[#E2E8F0] bg-white p-4 shadow-sm">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 rounded-xl border border-[#E2E8F0] bg-white p-3.5 sm:p-4 shadow-sm">
           <div className="space-y-1.5">
             <label className={labelClass}>Today&apos;s Date</label>
             <Input
@@ -297,8 +297,8 @@ export default function GenerateOrderDialog({
         </div>
 
         {/* Card 2: Order Items */}
-        <div className="rounded-xl border border-[#E2E8F0] bg-white p-4 shadow-sm space-y-3">
-          <div className="flex items-center justify-between gap-2">
+        <div className="rounded-xl border border-[#E2E8F0] bg-white p-3.5 sm:p-4 shadow-sm space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-[#0F294A]">Order Items</h3>
             <Button
               type="button"
@@ -320,19 +320,19 @@ export default function GenerateOrderDialog({
                   className="grid grid-cols-2 md:grid-cols-12 gap-3 items-end p-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC]/60"
                 >
                   <div className="col-span-2 md:col-span-6 space-y-1.5 min-w-0">
-                    <label className={labelClass}>Product (Item Description)</label>
+                    <label className={labelClass}>Product</label>
                     <SearchableSelect
                       value={row.productId}
                       onValueChange={(v) => handleProductChange(row.key, v)}
                       options={productOptions}
-                      placeholder="Search by item description / code..."
+                      placeholder="Search product or code..."
                       searchPlaceholder="Search product name or item code..."
-                      emptyText="No products found in Product Master."
+                      emptyText="No products found."
                       clearable
                     />
                   </div>
                   <div className="col-span-1 md:col-span-2 space-y-1.5">
-                    <label className={labelClass}>Cartons Needed</label>
+                    <label className={labelClass}>Cartons</label>
                     <Input
                       type="number"
                       min="1"
@@ -347,7 +347,7 @@ export default function GenerateOrderDialog({
                     <button
                       type="button"
                       onClick={() => setItem(row.key, { critical: !row.critical })}
-                      className={`w-full h-9 rounded-md border text-xs font-medium flex items-center justify-center gap-1.5 transition-colors ${
+                      className={`w-full min-h-[44px] sm:min-h-[40px] rounded-xl border text-xs font-medium flex items-center justify-center gap-1.5 transition-colors ${
                         row.critical
                           ? "bg-rose-600 text-white border-rose-600 hover:bg-rose-700"
                           : "bg-white text-[#475569] border-[#E2E8F0] hover:bg-[#F1F5F9]"
@@ -381,7 +381,7 @@ export default function GenerateOrderDialog({
                       variant="ghost"
                       disabled={items.length === 1}
                       onClick={() => removeItem(row.key)}
-                      className="text-[#94A3B8] hover:text-rose-600 hover:bg-rose-50 disabled:opacity-40 h-8 w-8"
+                      className="text-[#94A3B8] hover:text-rose-600 hover:bg-rose-50 disabled:opacity-40 h-10 w-10 sm:h-9 sm:w-9"
                       title="Remove item"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -400,29 +400,29 @@ export default function GenerateOrderDialog({
               <ListOrdered className="w-4 h-4 text-[#1D4ED8]" /> Production Sequence
             </span>
             <span className="text-xs text-[#64748B]">
-              Sorted by longest cooking time first — so the longest jobs finish earliest
+              Longest cooking time first
             </span>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead className="bg-[#F8FAFC]">
+            <table className="w-full min-w-[740px] text-xs">
+              <thead className="bg-[#F8FAFC] whitespace-nowrap">
                 <tr className="text-[#64748B] border-b border-[#E2E8F0]">
-                  <th className="text-left font-semibold px-4 py-2.5 w-10">#</th>
-                  <th className="text-left font-semibold px-4 py-2.5">Item Description</th>
-                  <th className="text-left font-semibold px-4 py-2.5">Item Code</th>
-                  <th className="text-left font-semibold px-4 py-2.5">Product Name</th>
-                  <th className="text-right font-semibold px-4 py-2.5">Cartons</th>
-                  <th className="text-right font-semibold px-4 py-2.5">Required KG</th>
-                  <th className="text-right font-semibold px-4 py-2.5">Batches</th>
-                  <th className="text-right font-semibold px-4 py-2.5">Cooking (h)</th>
-                  <th className="text-left font-semibold px-4 py-2.5">Priority</th>
+                  <th className="text-left font-semibold px-3 sm:px-4 py-2.5 w-10">#</th>
+                  <th className="text-left font-semibold px-3 sm:px-4 py-2.5">Item Description</th>
+                  <th className="text-left font-semibold px-3 sm:px-4 py-2.5">Item Code</th>
+                  <th className="text-left font-semibold px-3 sm:px-4 py-2.5">Product Name</th>
+                  <th className="text-right font-semibold px-3 sm:px-4 py-2.5">Cartons</th>
+                  <th className="text-right font-semibold px-3 sm:px-4 py-2.5">Required KG</th>
+                  <th className="text-right font-semibold px-3 sm:px-4 py-2.5">Batches</th>
+                  <th className="text-right font-semibold px-3 sm:px-4 py-2.5">Cooking (h)</th>
+                  <th className="text-left font-semibold px-3 sm:px-4 py-2.5">Priority</th>
                 </tr>
               </thead>
               <tbody>
                 {sequence.length === 0 ? (
                   <tr>
                     <td colSpan={9} className="px-4 py-6 text-center text-[#64748B]">
-                      Select a product and enter cartons needed to preview the sequence.
+                      Select a product and cartons to preview.
                     </td>
                   </tr>
                 ) : (
@@ -430,26 +430,26 @@ export default function GenerateOrderDialog({
                     const badge = PRIORITY_BADGE[row.priority] || PRIORITY_BADGE.Normal;
                     return (
                       <tr key={row.key} className="border-b border-[#E2E8F0] last:border-b-0 hover:bg-[#F8FAFC]">
-                        <td className="px-4 py-3 text-[#1D4ED8] font-bold">{idx + 1}</td>
-                        <td className="px-4 py-3 text-[#0F294A] font-semibold">
+                        <td className="px-3 sm:px-4 py-3 text-[#1D4ED8] font-bold whitespace-nowrap">{idx + 1}</td>
+                        <td className="px-3 sm:px-4 py-3 text-[#0F294A] font-semibold">
                           {row.product.product_name}
                           {row.incomplete && (
                             <span className="ml-2 text-[10px] text-amber-600 font-medium">incomplete data</span>
                           )}
                         </td>
-                        <td className="px-4 py-3 font-mono text-[11px] text-[#64748B]">{row.product.product_code || "—"}</td>
-                        <td className="px-4 py-3 text-[#64748B]">{row.displayName}</td>
-                        <td className="px-4 py-3 text-right font-medium text-[#0F294A]">{fmtQty(row.cartons)}</td>
-                        <td className="px-4 py-3 text-right font-semibold text-[#1D4ED8]">
+                        <td className="px-3 sm:px-4 py-3 font-mono text-[11px] text-[#64748B] whitespace-nowrap">{row.product.product_code || "—"}</td>
+                        <td className="px-3 sm:px-4 py-3 text-[#64748B]">{row.displayName}</td>
+                        <td className="px-3 sm:px-4 py-3 text-right font-medium text-[#0F294A] whitespace-nowrap">{fmtQty(row.cartons)}</td>
+                        <td className="px-3 sm:px-4 py-3 text-right font-semibold text-[#1D4ED8] whitespace-nowrap">
                           {row.requiredKg > 0 ? row.requiredKg.toLocaleString() : "—"}
                         </td>
-                        <td className="px-4 py-3 text-right font-semibold text-[#0F294A]">{row.batches}</td>
-                        <td className="px-4 py-3 text-right font-semibold text-emerald-600">
+                        <td className="px-3 sm:px-4 py-3 text-right font-semibold text-[#0F294A] whitespace-nowrap">{row.batches}</td>
+                        <td className="px-3 sm:px-4 py-3 text-right font-semibold text-emerald-600 whitespace-nowrap">
                           <span className="inline-flex items-center justify-end gap-1">
                             <Clock className="w-3.5 h-3.5" /> {row.cookingHours}
                           </span>
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-3 sm:px-4 py-3 whitespace-nowrap">
                           <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${badge.bg} ${badge.text} ${badge.border}`}>
                             <span className={`w-1.5 h-1.5 rounded-full ${badge.dot}`} />
                             {row.priority}
@@ -465,13 +465,13 @@ export default function GenerateOrderDialog({
         </div>
 
         <DialogFooter className="pt-1">
-          <Button variant="outline" onClick={onClose} className={subtleButton} disabled={saving}>
+          <Button variant="outline" onClick={onClose} className={`${subtleButton} w-full sm:w-auto`} disabled={saving}>
             Cancel
           </Button>
           <Button
             onClick={save}
             disabled={saving || sequence.length === 0 || !deliveryDate}
-            className={primaryButton}
+            className={`${primaryButton} w-full sm:w-auto`}
           >
             {saving ? <Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> : <Save className="w-4 h-4 mr-1.5" />}
             {saving ? "Generating..." : `Generate ${sequence.length || 1} Order(s)`}

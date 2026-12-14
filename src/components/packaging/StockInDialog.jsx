@@ -85,19 +85,19 @@ export default function StockInDialog({ open, item, items, user, onClose, onSave
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose?.()}>
-      <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] max-h-[88vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle className="text-[#0F294A]">Stock in</DialogTitle>
+          <DialogTitle className="text-[#0F294A]">Stock In</DialogTitle>
         </DialogHeader>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1">
-            <label className="text-[10px] uppercase tracking-widest text-[#64748B] font-semibold">Date</label>
-            <Input type="date" value={header.date} onChange={(e) => setHeader((h) => ({ ...h, date: e.target.value }))} className="bg-white border-[#E2E8F0] text-[#0F294A]" />
+            <label className="text-[11px] uppercase tracking-wider text-[#64748B] font-semibold">Date</label>
+            <Input type="date" value={header.date} onChange={(e) => setHeader((h) => ({ ...h, date: e.target.value }))} className="w-full min-h-[44px] sm:min-h-[40px] bg-white border-[#E2E8F0] text-[#0F294A]" />
           </div>
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-3">
           {lines.map((line) => (
             <InLineRow
               key={line.key}
@@ -111,19 +111,20 @@ export default function StockInDialog({ open, item, items, user, onClose, onSave
         </div>
 
         <Button
+          type="button"
           variant="outline"
           onClick={() => setLines((prev) => [...prev, blankLine(null)])}
-          className="border-dashed border-[#E2E8F0] bg-transparent text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F294A]"
+          className="min-h-[44px] sm:min-h-[40px] w-full sm:w-auto border-dashed border-[#E2E8F0] bg-transparent text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F294A]"
         >
-          <Plus className="w-4 h-4" /> Add line
+          <Plus className="w-4 h-4 mr-1.5" /> Add line
         </Button>
 
         {error && <p className="text-xs text-rose-600">{error}</p>}
 
         <DialogFooter className="pt-2">
-          <Button type="button" variant="outline" onClick={onClose} className="border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]">Cancel</Button>
-          <Button type="button" onClick={save} disabled={saving} className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">
-            {saving ? "Saving..." : "Record stock in"}
+          <Button type="button" variant="outline" onClick={onClose} className="min-h-[44px] sm:min-h-[40px] w-full sm:w-auto border-[#E2E8F0] text-[#0F294A] hover:bg-[#F1F5F9]">Cancel</Button>
+          <Button type="button" onClick={save} disabled={saving} className="min-h-[44px] sm:min-h-[40px] w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">
+            {saving ? "Saving..." : "Save Stock In"}
           </Button>
         </DialogFooter>
       </DialogContent>

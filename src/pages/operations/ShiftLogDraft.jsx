@@ -386,27 +386,24 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F8FC] p-4 sm:p-6 w-full space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
+    <div className="min-h-screen bg-[#F6F8FC] p-4 sm:p-6 w-full space-y-4 sm:space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
           <ClipboardList className="w-6 h-6 text-[#0F294A] shrink-0" />
-          <div className="min-w-0">
-            <h1 className="text-xl sm:text-2xl font-bold text-[#0F294A] tracking-tight truncate">Daily Packaging Line Record</h1>
-            <p className="text-xs sm:text-sm text-[#64748B] truncate">Packaging Activity, Downtime &amp; Material Traceability</p>
-          </div>
+          <h1 className="text-xl sm:text-2xl font-bold text-[#0F294A] tracking-tight truncate">Daily Packaging Line Record</h1>
         </div>
-        <div className="flex items-center gap-2 sm:gap-3 ml-auto">
-          <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full whitespace-nowrap ${status === "complete" ? "text-green-700 bg-green-50 border border-green-200" : "text-amber-700 bg-amber-50 border border-amber-200"}`}>
+        <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3 w-full sm:w-auto">
+          <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-full whitespace-nowrap ${status === "complete" ? "text-green-700 bg-green-50 border border-green-200" : "text-amber-700 bg-amber-50 border border-amber-200"}`}>
             <CheckCircle2 className="w-3.5 h-3.5" />
             {status === "complete" ? "Complete" : `Incomplete (${checkedCount}/4)`}
           </span>
-          <Button onClick={handleSave} disabled={saving} className="bg-[#0F294A] hover:bg-[#193B68] text-white whitespace-nowrap">
-            <Save className="w-4 h-4 mr-1" /> {saving ? "Saving..." : "Save Log"}
+          <Button onClick={handleSave} disabled={saving} className="min-h-[44px] sm:min-h-[40px] bg-[#0F294A] hover:bg-[#193B68] text-white whitespace-nowrap">
+            <Save className="w-4 h-4 mr-1.5" /> {saving ? "Saving..." : "Save Log"}
           </Button>
         </div>
       </div>
 
-      <div className="space-y-6">
+      <div className="space-y-4 sm:space-y-5">
         <IncompleteDataAlert
           records={logRecords}
           onDelete={handleDeleteLog}
@@ -415,12 +412,12 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
 
         {/* SECTION 1 */}
         <section className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-          <div className="px-5 py-3 bg-[#0e131d] border-b border-[#1e2740] text-white flex items-center gap-2">
-            <span className="bg-[#00e5ff] text-[#0a0e17] w-6 h-6 rounded-full flex items-center justify-center text-sm font-bold">1</span>
+          <div className="px-4 sm:px-5 py-3 bg-[#0e131d] border-b border-[#1e2740] text-white flex items-center gap-2">
+            <span className="bg-[#00e5ff] text-[#0a0e17] w-6 h-6 rounded-full flex items-center justify-center text-sm font-bold shrink-0">1</span>
             <h2 className="text-sm font-semibold tracking-wide">PACKAGING ACTIVITY</h2>
           </div>
-          <div className="p-4 sm:p-5 space-y-5">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="p-4 sm:p-5 space-y-4 sm:space-y-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
               <Field label="Date">
                 <div className="relative">
                   <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
@@ -502,8 +499,8 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Label className="block text-xs font-medium text-slate-500">
                   Staff Name <span className="text-red-500 ml-0.5">*</span>
-                  <span className="ml-2 font-normal text-[11px] text-slate-400">
-                    (Choose &amp; tick names · Indonesian: 8am–8pm, OT auto after 8pm)
+                  <span className="ml-1.5 font-normal text-[11px] text-slate-400">
+                    (IDN: OT &gt; 8pm · NI: OT &gt; 5pm)
                   </span>
                 </Label>
                 {canEditEmployees && (
@@ -512,9 +509,9 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
                     variant="outline"
                     size="sm"
                     onClick={() => setEmployeeDialogOpen(true)}
-                    className="h-7 text-xs text-[#0F294A] border-[#E2E8F0] hover:bg-slate-50"
+                    className="min-h-[36px] sm:min-h-[30px] text-xs text-[#0F294A] border-[#E2E8F0] hover:bg-slate-50"
                   >
-                    <Users className="w-3.5 h-3.5 mr-1.5" /> Add / Edit Employee List
+                    <Users className="w-3.5 h-3.5 mr-1.5" /> Manage Employees
                   </Button>
                 )}
               </div>
@@ -526,31 +523,31 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
                     variant="outline"
                     role="combobox"
                     aria-expanded={staffPickerOpen}
-                    className="w-full justify-between bg-white border-slate-200 font-normal text-slate-700 hover:bg-slate-50 h-auto min-h-10 py-2"
+                    className="w-full justify-between bg-white border-slate-200 font-normal text-slate-700 hover:bg-slate-50 h-auto min-h-[44px] sm:min-h-[40px] py-2"
                   >
                     <span className="truncate text-left">
                       {staffNames.length > 0
-                        ? `${staffNames.length} staff selected: ${staffNames.join(", ")}`
-                        : "Choose staff name (search & tick)..."}
+                        ? `${staffNames.length} selected: ${staffNames.join(", ")}`
+                        : "Select staff..."}
                     </span>
                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                   </Button>
                 </PopoverTrigger>
-                <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] min-w-[300px] p-0 bg-white border border-slate-200 shadow-lg">
+                <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-32px)] p-0 bg-white border border-slate-200 shadow-lg">
                   <div className="p-2 border-b border-slate-100">
                     <div className="relative">
                       <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                       <Input
                         value={staffSearch}
                         onChange={(e) => setStaffSearch(e.target.value)}
-                        placeholder="Search employee name..."
-                        className="pl-8 h-8 text-xs bg-white border-slate-200"
+                        placeholder="Search employee..."
+                        className="pl-8 h-9 sm:h-8 text-xs bg-white border-slate-200"
                       />
                     </div>
                   </div>
                   <div className="max-h-64 overflow-y-auto divide-y divide-slate-100 p-1">
                     {filteredEmployees.length === 0 ? (
-                      <p className="py-4 text-center text-xs text-slate-400">No matching employee found.</p>
+                      <p className="py-4 text-center text-xs text-slate-400">No matching employee.</p>
                     ) : (
                       filteredEmployees.map((emp) => {
                         const checked = staffNames.some((n) => n.toLowerCase() === emp.name.toLowerCase());
@@ -558,7 +555,7 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
                         return (
                           <label
                             key={emp.id}
-                            className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-md cursor-pointer text-xs transition-colors ${
+                            className={`flex items-center justify-between gap-2 px-2.5 py-2.5 sm:py-2 rounded-md cursor-pointer text-xs transition-colors ${
                               checked ? "bg-sky-50" : "hover:bg-slate-50"
                             }`}
                           >
@@ -576,19 +573,19 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
                                   : "bg-slate-100 text-slate-600 border-slate-200"
                               }`}
                             >
-                              {isIndo ? "Indonesian · OT > 8pm" : "NI · OT > 5pm"}
+                              {isIndo ? "IDN · OT > 8pm" : "NI · OT > 5pm"}
                             </span>
                           </label>
                         );
                       })
                     )}
                   </div>
-                  <div className="px-2.5 py-1.5 border-t border-slate-100 bg-slate-50 flex items-center justify-between text-[11px] text-slate-500">
-                    <span>{staffNames.length} ticked</span>
+                  <div className="px-2.5 py-2 border-t border-slate-100 bg-slate-50 flex items-center justify-between text-xs text-slate-500">
+                    <span>{staffNames.length} selected</span>
                     <button
                       type="button"
                       onClick={() => setStaffPickerOpen(false)}
-                      className="text-sky-700 font-semibold hover:underline"
+                      className="text-sky-700 font-semibold hover:underline px-2 py-0.5"
                     >
                       Done
                     </button>
@@ -610,11 +607,11 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
                         }`}
                       >
                         <span>{name}</span>
-                        <span className="text-[10px] opacity-75">({isIndo ? "IDN >8pm" : "NI >5pm"})</span>
+                        <span className="text-[10px] opacity-75">({isIndo ? "IDN" : "NI"})</span>
                         <button
                           type="button"
                           onClick={() => removeStaffName(name)}
-                          className="ml-0.5 rounded-full hover:bg-black/10 p-0.5"
+                          className="ml-0.5 rounded-full hover:bg-black/10 p-1 -mr-1"
                           title={`Remove ${name}`}
                         >
                           <X className="w-3 h-3" />
@@ -628,9 +625,9 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
 
             <div>
               <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Task Checklist <span className="text-red-500 normal-case">*</span></p>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 border border-slate-200 rounded-lg p-4">
+              <div className="grid grid-cols-1 min-[400px]:grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 bg-slate-50 border border-slate-200 rounded-lg p-3.5 sm:p-4">
                 {taskChecklist.map((t) =>
-                <label key={t.key} className="flex items-center gap-2 cursor-pointer">
+                <label key={t.key} className="flex items-center gap-2.5 min-h-[36px] sm:min-h-0 cursor-pointer">
                     <Checkbox checked={form[t.key]} onCheckedChange={(c) => set(t.key, c === true)} />
                     <span className="text-sm text-slate-700">{t.label}</span>
                   </label>
@@ -639,16 +636,16 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
             </div>
 
             <div>
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Work Segments & Yield <span className="text-red-500 normal-case">*</span></p>
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Work Segments &amp; Yield <span className="text-red-500 normal-case">*</span></p>
               <div className="border border-slate-200 rounded-lg overflow-x-auto">
-                <table className="w-full text-sm min-w-[860px]">
+                <table className="w-full text-sm min-w-[740px]">
                   <thead className="bg-slate-50 border-b border-slate-200">
                     <tr>
                       <th className="px-3 py-2 text-left font-medium text-slate-600">Segment</th>
                       <th className="px-3 py-2 text-left font-medium text-slate-600 w-28">Start</th>
                       <th className="px-3 py-2 text-left font-medium text-slate-600 w-28">End</th>
                       <th className="px-3 py-2 text-right font-medium text-slate-600 w-20">Hours</th>
-                      <th className="px-3 py-2 text-right font-medium text-slate-600 w-32">
+                      <th className="px-3 py-2 text-right font-medium text-slate-600 w-36">
                         <div className="flex flex-col items-end gap-1">
                           <span>Actual Output</span>
                           <div className="inline-flex rounded-md border border-slate-200 overflow-hidden">
@@ -669,19 +666,19 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
                           </div>
                         </div>
                       </th>
-                      <th className="px-3 py-2 text-right font-medium text-slate-600 w-24">Actual UPM</th>
+                      <th className="px-3 py-2 text-right font-medium text-slate-600 w-24">UPM</th>
                       <th className="px-3 py-2 w-10"></th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {timeRows.map((row, i) =>
                     <tr key={i}>
-                        <td className="px-3 py-1.5 text-slate-700">Segment {i + 1}</td>
-                        <td className="px-2 py-1.5"><Input type="time" value={row.start} onChange={(e) => updateTimeRow(i, "start", e.target.value)} className="h-8" /></td>
-                        <td className="px-2 py-1.5"><Input type="time" value={row.end} onChange={(e) => updateTimeRow(i, "end", e.target.value)} className="h-8" /></td>
-                        <td className="px-3 py-1.5 text-right text-slate-700">{calcHours(row.start, row.end).toFixed(2)}</td>
-                        <td className="px-2 py-1.5"><Input type="number" value={row.actual_output} onChange={(e) => updateTimeRow(i, "actual_output", e.target.value)} className="h-8 text-right" placeholder="0" /></td>
-                        <td className="px-3 py-1.5 text-right text-slate-700">
+                        <td className="px-3 py-2 text-slate-700 whitespace-nowrap">Segment {i + 1}</td>
+                        <td className="px-2 py-1.5"><Input type="time" value={row.start} onChange={(e) => updateTimeRow(i, "start", e.target.value)} className="h-10 sm:h-8" /></td>
+                        <td className="px-2 py-1.5"><Input type="time" value={row.end} onChange={(e) => updateTimeRow(i, "end", e.target.value)} className="h-10 sm:h-8" /></td>
+                        <td className="px-3 py-2 text-right text-slate-700 tabular-nums">{calcHours(row.start, row.end).toFixed(2)}</td>
+                        <td className="px-2 py-1.5"><Input type="number" value={row.actual_output} onChange={(e) => updateTimeRow(i, "actual_output", e.target.value)} className="h-10 sm:h-8 text-right" placeholder="0" /></td>
+                        <td className="px-3 py-2 text-right text-slate-700 tabular-nums">
                           {calcUpm(
                             row.start,
                             row.end,
@@ -692,7 +689,7 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
                         </td>
                         <td className="px-2 py-1.5">
                           {timeRows.length > 1 &&
-                        <Button variant="ghost" size="icon" onClick={() => removeTimeRow(i)} className="text-red-400 hover:text-red-600 h-8 w-8">
+                        <Button variant="ghost" size="icon" onClick={() => removeTimeRow(i)} className="text-red-400 hover:text-red-600 h-10 w-10 sm:h-8 sm:w-8">
                               <Trash2 className="w-4 h-4" />
                             </Button>
                         }
@@ -703,24 +700,24 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
                   <tfoot className="bg-slate-50 border-t-2 border-slate-200">
                     <tr>
                       <td className="px-3 py-2 font-semibold text-slate-700" colSpan={3}>Gross Duration</td>
-                      <td className="px-3 py-2 text-right font-semibold text-slate-700">{grossHours.toFixed(2)} hrs</td>
-                      <td className="px-3 py-2 text-right font-semibold text-slate-700">
+                      <td className="px-3 py-2 text-right font-semibold text-slate-700 tabular-nums">{grossHours.toFixed(2)} hrs</td>
+                      <td className="px-3 py-2 text-right font-semibold text-slate-700 tabular-nums">
                         {outputUnit === "carton" && pcsPerCartonValue > 0
                           ? `${rawActualSum.toLocaleString()} ctn (${totalActual.toLocaleString()} pcs)`
                           : `${totalActual.toLocaleString()} pcs`}
                       </td>
-                      <td className="px-3 py-2 text-right font-semibold text-slate-700">{(grossHours > 0 ? totalActual / grossHours / 60 : 0).toFixed(2)}</td>
+                      <td className="px-3 py-2 text-right font-semibold text-slate-700 tabular-nums">{(grossHours > 0 ? totalActual / grossHours / 60 : 0).toFixed(2)}</td>
                       <td></td>
                     </tr>
                   </tfoot>
                 </table>
               </div>
-              <Button variant="outline" size="sm" onClick={addTimeRow} className="text-sky-600 border-sky-200 hover:bg-sky-50 mt-2">
-                <Plus className="w-4 h-4 mr-1" /> Add segment
+              <Button variant="outline" size="sm" onClick={addTimeRow} className="min-h-[40px] sm:min-h-[34px] text-sky-600 border-sky-200 hover:bg-sky-50 mt-2">
+                <Plus className="w-4 h-4 mr-1" /> Add Segment
               </Button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4">
               <Field label="Break Duration">
                 <Select value={String(form.break_duration)} onValueChange={(v) => set("break_duration", Number(v))}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
@@ -738,7 +735,7 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
                 <div className="relative">
                   <Timer className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-amber-500" />
                   <Input
-                    value={otManHours > 0 ? `${otManHours.toFixed(2)} man-hrs (${otHours.toFixed(2)}h avg/staff)` : "0 hrs"}
+                    value={otManHours > 0 ? `${otManHours.toFixed(2)} man-hrs (${otHours.toFixed(2)}h avg)` : "0 hrs"}
                     readOnly
                     className={`pl-9 font-semibold ${otManHours > 0 ? "text-amber-600 bg-amber-50" : "text-slate-500 bg-slate-50"}`}
                   />
@@ -747,13 +744,13 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
                   <p className="text-[11px] text-slate-500 mt-1">
                     {otSummary.indoCount > 0 && (
                       <span className="text-[#1D4ED8] font-medium">
-                        {otSummary.indoCount} Indonesian (8am–8pm, OT &gt; 8pm: {otSummary.indoHoursPerWorker.toFixed(2)}h)
+                        {otSummary.indoCount} IDN (OT &gt; 8pm: {otSummary.indoHoursPerWorker.toFixed(2)}h)
                       </span>
                     )}
                     {otSummary.indoCount > 0 && otSummary.nonIndoCount > 0 && " · "}
                     {otSummary.nonIndoCount > 0 && (
                       <span>
-                        {otSummary.nonIndoCount} Non-Indonesian (OT &gt; 5pm: {otSummary.nonIndoHoursPerWorker.toFixed(2)}h)
+                        {otSummary.nonIndoCount} NI (OT &gt; 5pm: {otSummary.nonIndoHoursPerWorker.toFixed(2)}h)
                       </span>
                     )}
                   </p>
@@ -765,20 +762,20 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
 
         {/* SECTION 2 */}
         <section className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-          <div className="px-5 py-3 bg-[#0e131d] border-b border-[#1e2740] text-white flex items-center gap-2">
-            <span className="bg-[#ff9f43] text-[#0a0e17] w-6 h-6 rounded-full flex items-center justify-center text-sm font-bold">2</span>
+          <div className="px-4 sm:px-5 py-3 bg-[#0e131d] border-b border-[#1e2740] text-white flex items-center gap-2">
+            <span className="bg-[#ff9f43] text-[#0a0e17] w-6 h-6 rounded-full flex items-center justify-center text-sm font-bold shrink-0">2</span>
             <h2 className="text-sm font-semibold tracking-wide">DOWNTIME RECORD</h2>
           </div>
-          <div className="p-5">
+          <div className="p-4 sm:p-5">
             <div className="border border-slate-200 rounded-lg overflow-x-auto">
-              <table className="w-full text-sm min-w-[560px]">
+              <table className="w-full text-sm min-w-[600px]">
                 <thead className="bg-slate-50 border-b border-slate-200">
                   <tr>
                     <th className="px-3 py-2 text-left font-medium text-slate-600 w-10">#</th>
-                    <th className="px-3 py-2 text-left font-medium text-slate-600">Reason / Cause</th>
+                    <th className="px-3 py-2 text-left font-medium text-slate-600">Reason</th>
                     <th className="px-3 py-2 text-left font-medium text-slate-600 w-32">Start</th>
                     <th className="px-3 py-2 text-left font-medium text-slate-600 w-32">End</th>
-                    <th className="px-3 py-2 text-right font-medium text-slate-600 w-24">Minutes</th>
+                    <th className="px-3 py-2 text-right font-medium text-slate-600 w-24">Min</th>
                     <th className="px-3 py-2 text-left font-medium text-slate-600 w-48">Remarks</th>
                     <th className="px-3 py-2 w-10"></th>
                   </tr>
@@ -786,22 +783,22 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
                 <tbody className="divide-y divide-slate-100">
                   {downtimeRows.map((row, i) =>
                   <tr key={i}>
-                      <td className="px-3 py-1.5 text-slate-500">{i + 1}</td>
+                      <td className="px-3 py-2 text-slate-500">{i + 1}</td>
                       <td className="px-2 py-1.5">
                         <Select value={row.reason} onValueChange={(v) => updateDowntime(i, "reason", v)}>
-                          <SelectTrigger className="h-8"><SelectValue placeholder="Select reason" /></SelectTrigger>
+                          <SelectTrigger className="h-10 sm:h-8"><SelectValue placeholder="Select reason" /></SelectTrigger>
                           <SelectContent>
                             {downtimeReasons.map((r) => <SelectItem key={r.label} value={r.label}>{r.label} — {r.hint}</SelectItem>)}
                           </SelectContent>
                         </Select>
                       </td>
-                      <td className="px-2 py-1.5"><Input type="time" value={row.start} onChange={(e) => updateDowntime(i, "start", e.target.value)} className="h-8" /></td>
-                      <td className="px-2 py-1.5"><Input type="time" value={row.end} onChange={(e) => updateDowntime(i, "end", e.target.value)} className="h-8" /></td>
-                      <td className="px-3 py-1.5 text-right text-slate-700">{calcMinutes(row.start, row.end)}</td>
-                      <td className="px-2 py-1.5"><Input value={row.remarks} onChange={(e) => updateDowntime(i, "remarks", e.target.value)} className="h-8" placeholder="Remarks" /></td>
+                      <td className="px-2 py-1.5"><Input type="time" value={row.start} onChange={(e) => updateDowntime(i, "start", e.target.value)} className="h-10 sm:h-8" /></td>
+                      <td className="px-2 py-1.5"><Input type="time" value={row.end} onChange={(e) => updateDowntime(i, "end", e.target.value)} className="h-10 sm:h-8" /></td>
+                      <td className="px-3 py-2 text-right text-slate-700 tabular-nums">{calcMinutes(row.start, row.end)}</td>
+                      <td className="px-2 py-1.5"><Input value={row.remarks} onChange={(e) => updateDowntime(i, "remarks", e.target.value)} className="h-10 sm:h-8" placeholder="Remarks" /></td>
                       <td className="px-2 py-1.5">
                         {downtimeRows.length > 1 &&
-                      <Button variant="ghost" size="icon" onClick={() => removeDowntime(i)} className="text-red-400 hover:text-red-600 h-8 w-8">
+                      <Button variant="ghost" size="icon" onClick={() => removeDowntime(i)} className="text-red-400 hover:text-red-600 h-10 w-10 sm:h-8 sm:w-8">
                             <Trash2 className="w-4 h-4" />
                           </Button>
                       }
@@ -812,31 +809,30 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
                 <tfoot className="bg-slate-50 border-t-2 border-slate-200">
                   <tr>
                     <td className="px-3 py-2 font-semibold text-slate-700" colSpan={4}>Total Downtime</td>
-                    <td className="px-3 py-2 text-right font-semibold text-amber-600">{totalDowntime} min</td>
+                    <td className="px-3 py-2 text-right font-semibold text-amber-600 tabular-nums">{totalDowntime} min</td>
                     <td></td>
                     <td></td>
                   </tr>
                 </tfoot>
               </table>
             </div>
-            <Button variant="outline" size="sm" onClick={addDowntime} className="text-amber-600 border-amber-200 hover:bg-amber-50 mt-2">
-              <Plus className="w-4 h-4 mr-1" /> Add downtime entry
+            <Button variant="outline" size="sm" onClick={addDowntime} className="min-h-[40px] sm:min-h-[34px] text-amber-600 border-amber-200 hover:bg-amber-50 mt-2">
+              <Plus className="w-4 h-4 mr-1" /> Add Downtime
             </Button>
           </div>
         </section>
 
         {/* SECTION 3 */}
         <section className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-          <div className="px-5 py-3 bg-[#0e131d] border-b border-[#1e2740] text-white flex items-center gap-2">
-            <span className="bg-[#ff4d4d] text-white w-6 h-6 rounded-full flex items-center justify-center text-sm font-bold">3</span>
-            <h2 className="text-sm font-semibold tracking-wide">PACKAGING MATERIAL TRACEABILITY / WASTAGE</h2>
+          <div className="px-4 sm:px-5 py-3 bg-[#0e131d] border-b border-[#1e2740] text-white flex items-center gap-2">
+            <span className="bg-[#ff4d4d] text-white w-6 h-6 rounded-full flex items-center justify-center text-sm font-bold shrink-0">3</span>
+            <h2 className="text-sm font-semibold tracking-wide">PACKAGING MATERIAL WASTAGE</h2>
           </div>
-          <div className="p-5">
-            <p className="text-xs text-red-500 mb-1">* At least 1 component (Used or Wasted) must be filled.</p>
+          <div className="p-4 sm:p-5">
             <p className="text-xs text-slate-500 mb-3">
-              All packaging inputs are in <strong>units (pieces)</strong> ({totalActual.toLocaleString()} pcs), except Carton Box which is in <strong>cartons</strong> ({totalCartons.toLocaleString()} cartons).
+              <span className="text-red-500 font-medium">* Fill at least 1 component.</span> Inputs in <strong>pcs</strong> ({totalActual.toLocaleString()}), except Carton Box in <strong>cartons</strong> ({totalCartons.toLocaleString()}).
             </p>
-            <div className="mb-3 max-w-xs">
+            <div className="mb-3 w-full sm:max-w-xs">
               <Field label="Product Type / Size">
                 <Input value={form.product_type} onChange={(e) => set("product_type", e.target.value)} placeholder="e.g. 1L, 200g" />
               </Field>
@@ -868,30 +864,30 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
                 form={form}
                 set={set}
               />
-              <div className="flex items-center justify-end gap-6 text-sm bg-slate-50 border border-slate-200 rounded-lg px-4 py-2">
-                <span className="text-slate-600">Total Used: <span className="font-semibold text-slate-700">{totalUsed.toLocaleString()}</span></span>
-                <span className="text-slate-600">Total Wasted: <span className="font-semibold text-red-500">{totalWaste.toLocaleString()}</span></span>
+              <div className="flex flex-wrap items-center justify-between sm:justify-end gap-x-6 gap-y-1.5 text-sm bg-slate-50 border border-slate-200 rounded-lg px-4 py-2.5">
+                <span className="text-slate-600">Total Used: <span className="font-semibold text-slate-700 tabular-nums">{totalUsed.toLocaleString()}</span></span>
+                <span className="text-slate-600">Total Wasted: <span className="font-semibold text-red-500 tabular-nums">{totalWaste.toLocaleString()}</span></span>
               </div>
             </div>
           </div>
         </section>
 
         {/* SUMMARY */}
-        <div className="bg-slate-900 rounded-xl px-5 py-4 flex items-center gap-6 text-sm flex-wrap text-white">
-          <span className="flex items-center gap-1"><CheckCircle2 className="w-4 h-4 text-sky-400" /> Achieve: <span className="font-bold text-sky-400">{achieveRate}%</span></span>
-          <span className="flex items-center gap-1"><Recycle className="w-4 h-4 text-rose-400" /> Waste: <span className="font-bold text-rose-400">{totalWaste.toLocaleString()} pcs</span></span>
-          <span className="flex items-center gap-1"><Timer className="w-4 h-4 text-amber-400" /> OT: <span className="font-bold text-amber-400">{otManHours.toFixed(2)} man-hrs</span></span>
-          <span>OT Spend: <span className="font-bold text-orange-400">RM {otSpend.toFixed(2)}</span></span>
-          <span className="flex items-center gap-1"><AlertTriangle className="w-4 h-4 text-amber-400" /> Downtime: <span className="font-bold text-amber-400">{totalDowntime} min</span></span>
-          <span className="flex items-center gap-1"><Gauge className="w-4 h-4 text-violet-400" /> UPM: <span className="font-bold text-violet-400">{totalUpm.toFixed(2)}</span></span>
+        <div className="bg-slate-900 rounded-xl p-4 sm:px-5 sm:py-4 grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-3 sm:gap-x-6 sm:gap-y-2 text-xs sm:text-sm text-white">
+          <span className="flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4 text-sky-400 shrink-0" /> Achieve: <span className="font-bold text-sky-400 tabular-nums">{achieveRate}%</span></span>
+          <span className="flex items-center gap-1.5"><Recycle className="w-4 h-4 text-rose-400 shrink-0" /> Waste: <span className="font-bold text-rose-400 tabular-nums">{totalWaste.toLocaleString()} pcs</span></span>
+          <span className="flex items-center gap-1.5"><Timer className="w-4 h-4 text-amber-400 shrink-0" /> OT: <span className="font-bold text-amber-400 tabular-nums">{otManHours.toFixed(2)} hrs</span></span>
+          <span className="flex items-center gap-1.5">OT Spend: <span className="font-bold text-orange-400 tabular-nums">RM {otSpend.toFixed(2)}</span></span>
+          <span className="flex items-center gap-1.5"><AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" /> Downtime: <span className="font-bold text-amber-400 tabular-nums">{totalDowntime} min</span></span>
+          <span className="flex items-center gap-1.5"><Gauge className="w-4 h-4 text-violet-400 shrink-0" /> UPM: <span className="font-bold text-violet-400 tabular-nums">{totalUpm.toFixed(2)}</span></span>
         </div>
       </div>
 
       {/* Quick Employee List Manager Dialog (Packaging Supervisor / Manager / Admin) */}
       <Dialog open={employeeDialogOpen} onOpenChange={setEmployeeDialogOpen}>
-        <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] max-w-4xl max-h-[90dvh] overflow-y-auto">
+        <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] sm:max-w-4xl max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="text-[#0F294A]">Manage Employee Name List</DialogTitle>
+            <DialogTitle className="text-[#0F294A]">Manage Employees</DialogTitle>
           </DialogHeader>
           <EmployeeListManager
             embedded

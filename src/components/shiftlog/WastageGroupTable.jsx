@@ -24,24 +24,24 @@ export default function WastageGroupTable({ title, components, form, set }) {
               const wasteVal = form[`${c.key}_waste`];
               return (
                 <tr key={c.key}>
-                  <td className="px-3 py-1.5 text-slate-700 min-w-[140px]">{c.label}</td>
-                  <td className="px-2 py-1.5">
+                  <td className="px-2.5 sm:px-3 py-2 sm:py-1.5 text-slate-700 min-w-[130px]">{c.label}</td>
+                  <td className="px-2 py-2 sm:py-1.5">
                     <Input
                       type="number"
                       min="0"
                       value={usedVal === 0 || usedVal === "" || usedVal == null ? "" : usedVal}
                       onChange={(e) => set(`${c.key}_used`, e.target.value === "" ? "" : Number(e.target.value))}
-                      className="h-8 text-right min-w-[80px]"
+                      className="h-10 sm:h-8 text-right min-w-[76px]"
                       placeholder="0"
                     />
                   </td>
-                  <td className="px-2 py-1.5">
+                  <td className="px-2 py-2 sm:py-1.5">
                     <Input
                       type="number"
                       min="0"
                       value={wasteVal === 0 || wasteVal === "" || wasteVal == null ? "" : wasteVal}
                       onChange={(e) => set(`${c.key}_waste`, e.target.value === "" ? "" : Number(e.target.value))}
-                      className="h-8 text-right min-w-[80px]"
+                      className="h-10 sm:h-8 text-right min-w-[76px]"
                       placeholder="0"
                     />
                   </td>

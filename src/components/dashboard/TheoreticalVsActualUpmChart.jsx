@@ -74,11 +74,8 @@ export default function TheoreticalVsActualUpmChart({ data = [] }) {
       <div className="flex flex-wrap items-center justify-between gap-2.5 mb-2">
         <div className="min-w-0">
           <h3 className="text-xs sm:text-sm font-bold tracking-wide text-[#51426e] uppercase">
-            Theoretical vs Actual UPM by Product / SKU
+            Theoretical vs Actual UPM (SKU)
           </h3>
-          <p className="text-[11px] text-[#aa907a] mt-0.5">
-            Units/min (UPM) avg per product vs Baseline Capacity threshold.
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
