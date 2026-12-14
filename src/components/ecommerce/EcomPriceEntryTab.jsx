@@ -179,6 +179,7 @@ export default function EcomPriceEntryTab({ canViewCost }) {
   };
 
   const handleReorder = async (reordered) => {
+    const prevProducts = products;
     const updates = [];
     const newProducts = reordered.map((p, i) => {
       if (p.sort_order !== i) updates.push({ id: p.id, sort_order: i });
@@ -197,6 +198,7 @@ export default function EcomPriceEntryTab({ canViewCost }) {
           details: `Reordered ${updates.length} E-commerce price list row(s)`,
         });
       } catch (err) {
+        setProducts(prevProducts);
         toast.error(err?.message || 'Failed to save new row order.');
       }
     }

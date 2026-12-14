@@ -17,7 +17,7 @@ export default function Traceability() {
   const [params] = useSearchParams();
   const batch = (params.get("batch") || "").trim();
   const lot = (params.get("lot") || "").trim();
-  const { loading, record, order, downtimes, lots, packaging, holds = [], defects = [], positiveReleases = [], wmsStock = [], plDispatches = [], lotMatches, lotInfo } = useBatchTrace(batch, lot);
+  const { loading, error, record, order, downtimes, lots, packaging, holds = [], defects = [], positiveReleases = [], wmsStock = [], plDispatches = [], lotMatches, lotInfo } = useBatchTrace(batch, lot);
 
   const lotMissing = !!lot && !batch && lotMatches.length === 0 && lotInfo.receipts.length === 0 && lotInfo.movements.length === 0;
   const hasAnyBatchEvidence = !!record || holds.length > 0 || defects.length > 0 || positiveReleases.length > 0 || wmsStock.length > 0 || plDispatches.length > 0;
@@ -63,6 +63,13 @@ export default function Traceability() {
           <Link to="/create-batch?tab=records"><ArrowLeft className="w-4 h-4 mr-1.5" /> Batch Records</Link>
         </Button>
       </div>
+
+      {error && (
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span>Partial traceability failure: {error}. Results below may be incomplete.</span>
+        </div>
+      )}
 
       {missing ? (
         <div className={`${panelClass} p-6 max-w-xl`}>

@@ -25,7 +25,7 @@ export default function ModuleGuard() {
   }, [blocked, rechecked, checkUserAuth]);
 
   if (!user?.id) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/" replace />;
   }
 
   if (!blocked) return <Outlet />;

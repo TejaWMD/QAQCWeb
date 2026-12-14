@@ -202,31 +202,43 @@ export default function QaHaccp() {
   };
 
   useEffect(() => {
+    let remoteWarned = false;
+    const warnRemote = (err) => {
+      if (remoteWarned) return;
+      remoteWarned = true;
+      toast.error(err?.message ? `Database unavailable (${err.message}); showing cached QA records.` : "Database unavailable; showing cached QA records.");
+    };
     Promise.all([
-      loadQaSection("docs", DEFAULT_HACCP_DOCS),
-      loadQaSection("dates", DEFAULT_IMPORTANT_DATES),
-      loadQaSection("samples", DEFAULT_RETENTION_SAMPLES),
-      loadQaSection("weekly_verification", DEFAULT_WEEKLY_VERIFICATION),
+      loadQaSection("docs", DEFAULT_HACCP_DOCS, { onRemoteError: warnRemote }),
+      loadQaSection("dates", DEFAULT_IMPORTANT_DATES, { onRemoteError: warnRemote }),
+      loadQaSection("samples", DEFAULT_RETENTION_SAMPLES, { onRemoteError: warnRemote }),
+      loadQaSection("weekly_verification", DEFAULT_WEEKLY_VERIFICATION, { onRemoteError: warnRemote }),
       base44.entities.BatchRecord.list("-production_date", 200).catch(() => []),
       productService.getActiveProducts().catch(() => []),
       loadYieldSettings().catch(() => DEFAULT_YIELD_SETTINGS),
-    ]).then(([d, dt, smp, wk, br, prodRows, ySettings]) => {
-      setDocs(Array.isArray(d) ? d : DEFAULT_HACCP_DOCS);
-      setDates(Array.isArray(dt) ? dt : DEFAULT_IMPORTANT_DATES);
-      setSamples(Array.isArray(smp) ? smp : DEFAULT_RETENTION_SAMPLES);
-      setWeeklyData(
-        wk && typeof wk === "object"
-          ? {
-              customDocs: Array.isArray(wk.customDocs) ? wk.customDocs : [],
-              checks: wk.checks && typeof wk.checks === "object" ? wk.checks : {},
-            }
-          : DEFAULT_WEEKLY_VERIFICATION
-      );
-      setBatches(Array.isArray(br) ? br.filter((b) => !b.deleted) : []);
-      setProducts(Array.isArray(prodRows) ? prodRows.filter((p) => p.active !== false && p.status !== "Inactive" && !p.hidden) : []);
-      setReworkSettings(ySettings || DEFAULT_YIELD_SETTINGS);
-      setLoading(false);
-    });
+    ])
+      .then(([d, dt, smp, wk, br, prodRows, ySettings]) => {
+        setDocs(Array.isArray(d) ? d : DEFAULT_HACCP_DOCS);
+        setDates(Array.isArray(dt) ? dt : DEFAULT_IMPORTANT_DATES);
+        setSamples(Array.isArray(smp) ? smp : DEFAULT_RETENTION_SAMPLES);
+        setWeeklyData(
+          wk && typeof wk === "object"
+            ? {
+                customDocs: Array.isArray(wk.customDocs) ? wk.customDocs : [],
+                checks: wk.checks && typeof wk.checks === "object" ? wk.checks : {},
+              }
+            : DEFAULT_WEEKLY_VERIFICATION
+        );
+        setBatches(Array.isArray(br) ? br.filter((b) => !b.deleted) : []);
+        setProducts(Array.isArray(prodRows) ? prodRows.filter((p) => p.active !== false && p.status !== "Inactive" && !p.hidden) : []);
+        setReworkSettings(ySettings || DEFAULT_YIELD_SETTINGS);
+      })
+      .catch((err) => {
+        toast.error(err?.message || "Failed to load QA & HACCP data.");
+      })
+      .finally(() => {
+        setLoading(false);
+      });
   }, []);
 
   const packagingLineOptions = useMemo(() => {
@@ -409,10 +421,29 @@ export default function QaHaccp() {
     setWeeklyDocModalOpen(true);
   };
 
+  const pruneWeeklyChecksForDocKey = (checks, docKey) => {
+    if (!checks || typeof checks !== "object") return { nextChecks: checks || {}, changed: false };
+    let changed = false;
+    const nextChecks = {};
+    for (const [wk, weekMap] of Object.entries(checks)) {
+      if (!weekMap || typeof weekMap !== "object") continue;
+      if (Object.prototype.hasOwnProperty.call(weekMap, docKey)) {
+        changed = true;
+        const { [docKey]: _removed, ...rest } = weekMap;
+        if (Object.keys(rest).length > 0) nextChecks[wk] = rest;
+      } else {
+        nextChecks[wk] = weekMap;
+      }
+    }
+    return { nextChecks, changed };
+  };
+
   const deleteWeeklyDoc = async (rawId) => {
     if (!window.confirm("Remove this custom weekly document?")) return;
-    const nextCustom = (weeklyData.customDocs || []).filter((d) => d.id !== rawId);
-    const ok = await persistWeeklyData({ ...weeklyData, customDocs: nextCustom });
+    const current = weeklyDataRef.current;
+    const nextCustom = (current.customDocs || []).filter((d) => d.id !== rawId);
+    const { nextChecks } = pruneWeeklyChecksForDocKey(current.checks, `weekly:${rawId}`);
+    const ok = await persistWeeklyData({ ...current, customDocs: nextCustom, checks: nextChecks });
     if (ok) toast.success("Weekly document removed.");
   };
 
@@ -614,7 +645,14 @@ export default function QaHaccp() {
   const deleteDoc = async (id) => {
     if (!window.confirm("Delete this HACCP document?")) return;
     const ok = await persistDocs(docs.filter((d) => d.id !== id));
-    if (ok) toast.success("Document deleted.");
+    if (ok) {
+      const current = weeklyDataRef.current;
+      const { nextChecks, changed } = pruneWeeklyChecksForDocKey(current.checks, `haccp:${id}`);
+      if (changed) {
+        await persistWeeklyData({ ...current, checks: nextChecks });
+      }
+      toast.success("Document deleted.");
+    }
   };
 
   const openAddSample = () => {
@@ -1075,18 +1113,6 @@ export default function QaHaccp() {
                   })}
                 </tbody>
               </table>
-            </div>
-            <div className="px-4 py-2.5 border-t border-[#1e293b] flex flex-wrap items-center justify-between gap-2 text-xs">
-              {canEditQa ? (
-                <button
-                  type="button"
-                  onClick={openAddDoc}
-                  className="text-cyan-300 hover:text-cyan-200 inline-flex items-center gap-1 font-medium"
-                >
-                  <Plus className="w-3.5 h-3.5" /> Add document
-                </button>
-              ) : <span />}
-              <span className="text-slate-500">Import accepts .xlsx or .csv with columns: document name, PIC, remarks, due date</span>
             </div>
           </div>
 

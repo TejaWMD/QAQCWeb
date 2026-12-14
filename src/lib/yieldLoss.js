@@ -101,14 +101,23 @@ export const loadIssues = async () => {
   const rows = await base44.entities.PackagingMovement.list("-created_date", 2000).catch(() => []);
   return activeRows(rows);
 };
-export const loadShiftEntries = async () => {
-  const rows = await base44.entities.ShiftLog.list("-shift_date", 1500).catch(() => []);
-  return activeRows(rows);
+const inFlightLists = new Map();
+const dedupedList = (key, fetcher) => {
+  if (inFlightLists.has(key)) return inFlightLists.get(key);
+  const promise = fetcher()
+    .then(activeRows)
+    .catch(() => [])
+    .finally(() => {
+      inFlightLists.delete(key);
+    });
+  inFlightLists.set(key, promise);
+  return promise;
 };
-export const loadOperationLogs = async () => {
-  const rows = await base44.entities.OperationLog.list("-ot_date", 1500).catch(() => []);
-  return activeRows(rows);
-};
+
+export const loadShiftEntries = () =>
+  dedupedList("ShiftLog", () => base44.entities.ShiftLog.list("-shift_date", 1500));
+export const loadOperationLogs = () =>
+  dedupedList("OperationLog", () => base44.entities.OperationLog.list("-ot_date", 1500));
 
 // Normalize batch key so legacy DDMMYYYY codes (e.g. DSJ29102026A) match DDMMYY (DSJ291026A)
 const normBatchKey = (v) => {

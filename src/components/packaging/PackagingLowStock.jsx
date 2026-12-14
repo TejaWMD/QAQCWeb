@@ -49,10 +49,10 @@ export default function PackagingLowStock() {
           {low.length ? `${low.length} low` : "All stocked"}
         </p>
         <Link
-          to="/packaging-stock"
+          to="/"
           className="ml-auto text-xs text-[#00e5ff] hover:underline inline-flex items-center gap-1 font-medium"
         >
-          Stock <ArrowRight className="w-3.5 h-3.5" />
+          Overview <ArrowRight className="w-3.5 h-3.5" />
         </Link>
       </div>
       {low.length > 0 && (

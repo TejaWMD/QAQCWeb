@@ -83,27 +83,36 @@ const sanitizeProductWrite = (raw: Record<string, any>, isInsert = false): Recor
   return clean;
 };
 
-export const productService = {
-  // Fetch active products
-  async getActiveProducts(): Promise<Product[]> {
-    try {
-      const { data, error } = await supabase
-        .from('products')
-        .select('*')
-        .neq('deleted', true)
-        .order('product_code', { ascending: true });
+let inFlightActiveProducts: Promise<Product[]> | null = null;
+let inFlightMachines: Promise<Machine[]> | null = null;
 
-      if (error) {
-        console.warn('Error fetching active products:', error.message);
-        notifyProductReadError('products', error.message);
+export const productService = {
+  // Fetch active products (coalesces concurrent in-flight requests)
+  async getActiveProducts(): Promise<Product[]> {
+    if (inFlightActiveProducts) return inFlightActiveProducts;
+    inFlightActiveProducts = (async () => {
+      try {
+        const { data, error } = await supabase
+          .from('products')
+          .select('*')
+          .neq('deleted', true)
+          .order('product_code', { ascending: true });
+
+        if (error) {
+          console.warn('Error fetching active products:', error.message);
+          notifyProductReadError('products', error.message);
+          return [];
+        }
+        return (data || []).map(normalizeProductRow);
+      } catch (err: any) {
+        console.warn('Network error loading active products:', err?.message || err);
+        notifyProductReadError('products', err?.message);
         return [];
+      } finally {
+        inFlightActiveProducts = null;
       }
-      return (data || []).map(normalizeProductRow);
-    } catch (err: any) {
-      console.warn('Network error loading active products:', err?.message || err);
-      notifyProductReadError('products', err?.message);
-      return [];
-    }
+    })();
+    return inFlightActiveProducts;
   },
 
   // Fetch all products (including deleted)
@@ -623,24 +632,30 @@ export const productService = {
 
   // Supporting entities: Machines
   async getMachines(): Promise<Machine[]> {
-    try {
-      const { data, error } = await supabase
-        .from('machines')
-        .select('*')
-        .neq('deleted', true)
-        .order('name', { ascending: true });
+    if (inFlightMachines) return inFlightMachines;
+    inFlightMachines = (async () => {
+      try {
+        const { data, error } = await supabase
+          .from('machines')
+          .select('*')
+          .neq('deleted', true)
+          .order('name', { ascending: true });
 
-      if (error) {
-        console.warn('Could not load machines from Supabase:', error.message);
-        notifyProductReadError('machines', error.message);
+        if (error) {
+          console.warn('Could not load machines from Supabase:', error.message);
+          notifyProductReadError('machines', error.message);
+          return [];
+        }
+        return (data || []) as Machine[];
+      } catch (err: any) {
+        console.warn('Network error loading machines:', err?.message || err);
+        notifyProductReadError('machines', err?.message);
         return [];
+      } finally {
+        inFlightMachines = null;
       }
-      return (data || []) as Machine[];
-    } catch (err: any) {
-      console.warn('Network error loading machines:', err?.message || err);
-      notifyProductReadError('machines', err?.message);
-      return [];
-    }
+    })();
+    return inFlightMachines;
   },
 
   async createMachine(payload: Partial<Machine>): Promise<Machine> {

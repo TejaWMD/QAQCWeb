@@ -66,9 +66,19 @@ export const saveProductionSettings = async ({ settings, user }) => {
   return base44.entities.ProductionSettings.create(payload);
 };
 
+const inFlightOrders = new Map();
+
 export const loadOrders = async ({ includeDeleted = false } = {}) => {
-  const rows = await base44.entities.ProductionOrder.list({ sort: "-created_date", limit: 1000, includeDeleted }).catch(() => []);
-  return Array.isArray(rows) ? rows : [];
+  const key = includeDeleted ? "all" : "active";
+  if (inFlightOrders.has(key)) return inFlightOrders.get(key);
+  const promise = base44.entities.ProductionOrder.list({ sort: "-created_date", limit: 1000, includeDeleted })
+    .then((rows) => (Array.isArray(rows) ? rows : []))
+    .catch(() => [])
+    .finally(() => {
+      inFlightOrders.delete(key);
+    });
+  inFlightOrders.set(key, promise);
+  return promise;
 };
 
 export const loadReceipts = async () => {

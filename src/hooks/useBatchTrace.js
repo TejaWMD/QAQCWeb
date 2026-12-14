@@ -14,6 +14,7 @@ const upper = (v) => (v || "").trim().toUpperCase();
 
 const EMPTY = {
   loading: false,
+  error: "",
   record: null,
   order: null,
   downtimes: [],
@@ -39,19 +40,41 @@ export default function useBatchTrace(batch, lot) {
         setData(EMPTY);
         return;
       }
-      setData((prev) => ({ ...prev, loading: true }));
+      setData((prev) => ({ ...prev, loading: true, error: "" }));
+      const queryErrors = [];
+      const captureQuery = (label, promise) =>
+        promise
+          .then((res) => {
+            if (res && typeof res === "object" && "error" in res) {
+              if (res.error) {
+                queryErrors.push(`${label}: ${res.error.message || "Database error"}`);
+                return [];
+              }
+              return Array.isArray(res.data) ? res.data : [];
+            }
+            return res;
+          })
+          .catch((err) => {
+            queryErrors.push(`${label}: ${err?.message || "Database error"}`);
+            return [];
+          });
+
       try {
         const batchNorm = upper(batch);
         // When tracing a single batch without a lot parameter, look up only the targeted records.
         if (batch && !lot) {
           const [matchedBatches, holdsRes, defectsRes, wmsRes, plRes, prAll] = await Promise.all([
-            supabase.from("batch_records").select("*").ilike("batch_number", batchNorm).neq("deleted", true).limit(20).then((r) => r.data || []).catch(() => []),
-            supabase.from("product_holds").select("*").ilike("batch_number", batchNorm).neq("deleted", true).limit(50).then((r) => r.data || []).catch(() => []),
-            supabase.from("quality_defects").select("*").ilike("batch_number", batchNorm).neq("deleted", true).limit(50).then((r) => r.data || []).catch(() => []),
-            supabase.from("wms_stock_items").select("*").ilike("batch_number", batchNorm).neq("deleted", true).then((r) => { if (r.error) throw r.error; return r.data || []; }).catch(() => []),
-            supabase.from("pl_out_items").select("*").ilike("batch_number", batchNorm).neq("deleted", true).then((r) => { if (r.error) throw r.error; return r.data || []; }).catch(() => []),
-            loadQaSection("positive_releases", []).catch(() => []),
+            captureQuery("batch records", supabase.from("batch_records").select("*").ilike("batch_number", batchNorm).neq("deleted", true).limit(20)),
+            captureQuery("product holds", supabase.from("product_holds").select("*").ilike("batch_number", batchNorm).neq("deleted", true).limit(50)),
+            captureQuery("quality defects", supabase.from("quality_defects").select("*").ilike("batch_number", batchNorm).neq("deleted", true).limit(50)),
+            captureQuery("WMS stock", supabase.from("wms_stock_items").select("*").ilike("batch_number", batchNorm).neq("deleted", true)),
+            captureQuery("dispatch records", supabase.from("pl_out_items").select("*").ilike("batch_number", batchNorm).neq("deleted", true)),
+            captureQuery("positive releases", loadQaSection("positive_releases", [], { throwOnError: true })),
           ]);
+          const partialError = queryErrors.length ? queryErrors[0] : "";
+          if (partialError && active) {
+            toast.error(`Some traceability records could not be loaded: ${partialError}`);
+          }
           const batchList = Array.isArray(matchedBatches) ? matchedBatches : [];
           const record = batchList.find((r) => upper(r.batch_number) === batchNorm) || batchList[0] || null;
           const positiveReleases = (Array.isArray(prAll) ? prAll : []).filter(
@@ -62,6 +85,7 @@ export default function useBatchTrace(batch, lot) {
             if (!active) return;
             setData({
               ...EMPTY,
+              error: partialError,
               holds: Array.isArray(holdsRes) ? holdsRes : [],
               defects: Array.isArray(defectsRes) ? defectsRes : [],
               positiveReleases,
@@ -114,6 +138,7 @@ export default function useBatchTrace(batch, lot) {
 
           setData({
             loading: false,
+            error: partialError,
             record,
             order,
             downtimes: downtimeInBatchWindow({ record, order, downtimes }),
@@ -136,13 +161,17 @@ export default function useBatchTrace(batch, lot) {
           loadLotReceipts(),
           loadMovements(),
           loadDowntimes(),
-          batch ? supabase.from("product_holds").select("*").ilike("batch_number", batchNorm).neq("deleted", true).limit(50).then((r) => r.data || []).catch(() => []) : Promise.resolve([]),
-          batch ? supabase.from("quality_defects").select("*").ilike("batch_number", batchNorm).neq("deleted", true).limit(50).then((r) => r.data || []).catch(() => []) : Promise.resolve([]),
-          batch ? supabase.from("wms_stock_items").select("*").ilike("batch_number", batchNorm).neq("deleted", true).then((r) => r.data || []).catch(() => []) : Promise.resolve([]),
-          batch ? supabase.from("pl_out_items").select("*").ilike("batch_number", batchNorm).neq("deleted", true).then((r) => r.data || []).catch(() => []) : Promise.resolve([]),
-          batch ? loadQaSection("positive_releases", []).catch(() => []) : Promise.resolve([]),
+          batch ? captureQuery("product holds", supabase.from("product_holds").select("*").ilike("batch_number", batchNorm).neq("deleted", true).limit(50)) : Promise.resolve([]),
+          batch ? captureQuery("quality defects", supabase.from("quality_defects").select("*").ilike("batch_number", batchNorm).neq("deleted", true).limit(50)) : Promise.resolve([]),
+          batch ? captureQuery("WMS stock", supabase.from("wms_stock_items").select("*").ilike("batch_number", batchNorm).neq("deleted", true)) : Promise.resolve([]),
+          batch ? captureQuery("dispatch records", supabase.from("pl_out_items").select("*").ilike("batch_number", batchNorm).neq("deleted", true)) : Promise.resolve([]),
+          batch ? captureQuery("positive releases", loadQaSection("positive_releases", [], { throwOnError: true })) : Promise.resolve([]),
         ]);
         if (!active) return;
+        const partialError = queryErrors.length ? queryErrors[0] : "";
+        if (partialError) {
+          toast.error(`Some traceability records could not be loaded: ${partialError}`);
+        }
 
         const record = batch
           ? records.find((r) => upper(r.batch_number) === batchNorm) || null
@@ -161,6 +190,7 @@ export default function useBatchTrace(batch, lot) {
 
         setData({
           loading: false,
+          error: partialError,
           record,
           order,
           downtimes: record ? downtimeInBatchWindow({ record, order, downtimes }) : [],
@@ -176,8 +206,9 @@ export default function useBatchTrace(batch, lot) {
         });
       } catch (err) {
         if (active) {
-          toast.error(err?.message || "Failed to load traceability data.");
-          setData(EMPTY);
+          const msg = err?.message || "Failed to load traceability data.";
+          toast.error(msg);
+          setData({ ...EMPTY, error: msg });
         }
       }
     };

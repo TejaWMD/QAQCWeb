@@ -22,7 +22,7 @@ export const DEFAULT_QC_STATE = {
   cookingReports: {},
 };
 
-export async function loadQaSection(key, fallback) {
+export async function loadQaSection(key, fallback, { throwOnError = false, onRemoteError = null } = {}) {
   const storageKey = `${STORAGE_PREFIX}${key}`;
   try {
     const page = await base44.entities.FormConfig.filter({ key: storageKey }, { limit: 1, throwOnError: true });
@@ -39,8 +39,9 @@ export async function loadQaSection(key, fallback) {
       }
       return remotePayload;
     }
-  } catch {
-    // Fall back to localStorage below
+  } catch (err) {
+    if (typeof onRemoteError === "function") onRemoteError(err);
+    if (throwOnError) throw err;
   }
   try {
     const raw = localStorage.getItem(storageKey);

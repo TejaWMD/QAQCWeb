@@ -615,14 +615,26 @@ export async function syncOvertimeFromOperationLogs(
       const opIds = [...new Set(opRows.map((op: any) => op.id).filter(Boolean))];
       const otRows: any[] = [];
       const seenOtIds = new Set<string>();
+      const shiftBySession = new Map<string, any>();
       const CHUNK = 100;
       for (let i = 0; i < sessionIds.length; i += CHUNK) {
-        const { data, error } = await supabase.from('otlogs').select('*').in('session_id', sessionIds.slice(i, i + CHUNK));
-        if (error) throw new Error(`[otlogs] session lookup failed: ${error.message}`);
-        for (const r of data || []) {
+        const chunkIds = sessionIds.slice(i, i + CHUNK);
+        const [otSessRes, shiftSessRes] = await Promise.all([
+          supabase.from('otlogs').select('*').in('session_id', chunkIds),
+          supabase.from('shift_logs').select('id, session_id, start_time, end_time, ot_duration_hours, deleted').in('session_id', chunkIds),
+        ]);
+        if (otSessRes.error) throw new Error(`[otlogs] session lookup failed: ${otSessRes.error.message}`);
+        for (const r of otSessRes.data || []) {
           if (r?.id && !seenOtIds.has(r.id)) {
             seenOtIds.add(r.id);
             otRows.push(r);
+          }
+        }
+        if (!shiftSessRes.error) {
+          for (const sh of shiftSessRes.data || []) {
+            if (sh?.session_id && !sh.deleted && !shiftBySession.has(sh.session_id)) {
+              shiftBySession.set(sh.session_id, sh);
+            }
           }
         }
       }
@@ -713,7 +725,20 @@ export async function syncOvertimeFromOperationLogs(
           employees,
           hourlyRate: Number(op.hourly_ot_rate) || 12,
         });
-        const calcOt = natOt.effectiveOtHoursPerStaff;
+        const linkedShift = op.session_id ? shiftBySession.get(op.session_id) : null;
+        const shiftStart = typeof linkedShift?.start_time === 'string' ? linkedShift.start_time.slice(0, 5) : '';
+        const shiftEnd = typeof linkedShift?.end_time === 'string' ? linkedShift.end_time.slice(0, 5) : '';
+        const hasShiftOverride =
+          linkedShift &&
+          linkedShift.ot_duration_hours !== undefined &&
+          linkedShift.ot_duration_hours !== null &&
+          Number.isFinite(Number(linkedShift.ot_duration_hours)) &&
+          shiftStart === startHHMM &&
+          shiftEnd === endHHMM;
+        // Preserve multi-segment shift OT stored on shift_logs instead of overwriting with naive single-span calculation.
+        const calcOt = hasShiftOverride
+          ? Number(Number(linkedShift.ot_duration_hours).toFixed(2))
+          : natOt.effectiveOtHoursPerStaff;
         if (calcOt <= 0) {
           // Clean up stale OTLog if OperationLog has zero overtime under nationality rules
           if (linkedOt?.id && Number(linkedOt.ot_duration_hours || 0) > 0) {

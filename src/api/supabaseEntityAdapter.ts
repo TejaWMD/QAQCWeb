@@ -272,8 +272,14 @@ function applyOperators(q: any, col: string, val: Record<string, any>) {
     matched = true;
     switch (op) {
       case '$ne':
-        // PostgREST `.neq(col, true)` excludes rows where `col IS NULL`; `.not(col, 'is', bool)` preserves NULLs.
-        out = v === null || typeof v === 'boolean' ? out.not(col, 'is', v) : out.neq(col, v);
+        if (v === null || typeof v === 'boolean') {
+          // PostgREST `.neq(col, true)` excludes rows where `col IS NULL`; `.not(col, 'is', bool)` preserves NULLs.
+          out = out.not(col, 'is', v);
+        } else {
+          // Preserve NULL rows for string/number $ne filters (PostgREST `.neq` drops NULLs).
+          const neVal = typeof v === 'string' ? `"${orSafe(v).replace(/"/g, '\\"')}"` : String(v);
+          out = out.or(`${col}.is.null,${col}.neq.${neVal}`);
+        }
         break;
       case '$eq':
         out = v === null ? out.is(col, null) : out.eq(col, v);
@@ -285,9 +291,9 @@ function applyOperators(q: any, col: string, val: Record<string, any>) {
         const list = (Array.isArray(v) ? v : [v]).filter((item) => item !== undefined && item !== null);
         if (list.length > 0) {
           const encoded = list
-            .map((item) => (typeof item === 'string' ? `"${item.replace(/"/g, '\\"')}"` : String(item)))
+            .map((item) => (typeof item === 'string' ? `"${orSafe(item).replace(/"/g, '\\"')}"` : String(item)))
             .join(',');
-          out = out.not(col, 'in', `(${encoded})`);
+          out = out.or(`${col}.is.null,${col}.not.in.(${encoded})`);
         }
         break;
       }
@@ -353,7 +359,14 @@ function applyQueryFilters(qb: any, query: Record<string, any> = {}) {
         for (const [k, v] of Object.entries(cond as Record<string, any>)) {
           const col = colName(k);
           if (v && typeof v === 'object' && '$regex' in v) subParts.push(`${col}.ilike.${regexToLike(orSafe(v.$regex))}`);
-          else if (v && typeof v === 'object' && '$ne' in v) subParts.push(v.$ne === null ? `${col}.not.is.null` : `${col}.neq.${orSafe(v.$ne)}`);
+          else if (v && typeof v === 'object' && '$ne' in v) {
+            if (v.$ne === null) subParts.push(`${col}.not.is.null`);
+            else if (typeof v.$ne === 'boolean') subParts.push(`${col}.not.is.${v.$ne}`);
+            else {
+              const neVal = typeof v.$ne === 'string' ? `"${orSafe(v.$ne).replace(/"/g, '\\"')}"` : orSafe(v.$ne);
+              subParts.push(`or(${col}.is.null,${col}.neq.${neVal})`);
+            }
+          }
           else if (v && typeof v === 'object' && '$eq' in v) subParts.push(v.$eq === null ? `${col}.is.null` : `${col}.eq.${orSafe(v.$eq)}`);
           else if (v && typeof v === 'object' && '$gt' in v) subParts.push(`${col}.gt.${orSafe(dateBound(col, '$gt', v.$gt))}`);
           else if (v && typeof v === 'object' && '$gte' in v) subParts.push(`${col}.gte.${orSafe(dateBound(col, '$gte', v.$gte))}`);
