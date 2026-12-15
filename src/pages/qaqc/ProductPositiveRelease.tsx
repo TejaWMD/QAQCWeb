@@ -512,6 +512,7 @@ export default function ProductPositiveRelease() {
                     Product_Name: productDisplayName(p),
                     Carton_Description: p.product_name || '',
                     Batch_Code: p.batch_prefix || '',
+                    Batch_Output_kg: p.batch_output_kg || '',
                     Pcs_Per_Carton: p.carton_size || '',
                     Unit_Net_Weight_kg: p.net_weight_kg || '',
                     Net_Filling_kg: p.net_filling_kg || '',
@@ -1140,7 +1141,7 @@ export default function ProductPositiveRelease() {
             </CardHeader>
             <CardContent className="p-0 overflow-hidden">
               <TableScrollBox>
-              <table className="w-full min-w-[1040px] text-xs">
+              <table className="w-full min-w-[1140px] text-xs">
                 <thead className="bg-slate-50 border-b text-[10px] uppercase tracking-wider text-slate-500 whitespace-nowrap">
                   <tr>
                     <th className="text-left p-2.5">Brand</th>
@@ -1148,6 +1149,7 @@ export default function ProductPositiveRelease() {
                     <th className="text-left p-2.5">Product Name</th>
                     <th className="text-left p-2.5">Carton Description</th>
                     <th className="text-left p-2.5">Batch Code</th>
+                    <th className="text-right p-2.5">Batch Output (kg)</th>
                     <th className="text-right p-2.5">Pcs/Ctn</th>
                     <th className="text-right p-2.5">Net Wt (kg)</th>
                     <th className="text-left p-2.5">Shelf Life</th>
@@ -1161,13 +1163,13 @@ export default function ProductPositiveRelease() {
                 <tbody className="divide-y">
                   {loading ? (
                     <tr>
-                      <td colSpan={canEditDatasheet ? 13 : 12} className="p-6 text-center text-slate-500">
+                      <td colSpan={canEditDatasheet ? 14 : 13} className="p-6 text-center text-slate-500">
                         Loading fixed datasheet...
                       </td>
                     </tr>
                   ) : filteredDatasheet.length === 0 ? (
                     <tr>
-                      <td colSpan={canEditDatasheet ? 13 : 12} className="p-6 text-center text-slate-500">
+                      <td colSpan={canEditDatasheet ? 14 : 13} className="p-6 text-center text-slate-500">
                         No products match the filter.
                       </td>
                     </tr>
@@ -1185,6 +1187,7 @@ export default function ProductPositiveRelease() {
                         <td className="p-2.5 font-mono font-semibold text-[#1D4ED8] whitespace-nowrap">
                           {p.batch_prefix || '—'}
                         </td>
+                        <td className="p-2.5 text-right font-mono text-slate-700">{p.batch_output_kg || '—'}</td>
                         <td className="p-2.5 text-right font-mono text-slate-700">{p.carton_size || '—'}</td>
                         <td className="p-2.5 text-right font-mono text-slate-700">{p.net_weight_kg || '—'}</td>
                         <td className="p-2.5 whitespace-nowrap text-slate-600">

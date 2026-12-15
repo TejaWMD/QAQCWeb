@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Download, Pencil, Trash2 } from "lucide-react";
+import InlineCell from "@/components/productmaster/InlineCell";
 import {
   PRODUCT_CSV_HEADERS, downloadCsv, num, productDisplayName, productExportRow, productStatus,
 } from "@/lib/productMaster";
@@ -25,6 +26,7 @@ export default function ProductTable({
   canEdit,
   canEditBarcodesOnly = false,
   onEdit,
+  onQuickUpdate,
   onToggleStatus,
   onDelete,
 }) {
@@ -93,13 +95,14 @@ export default function ProductTable({
 
       <div className={`${panelClass} overflow-hidden`}>
         <TableScrollBox>
-        <table className="w-full min-w-[1180px] text-sm">
+        <table className="w-full min-w-[1280px] text-sm">
           <thead>
             <tr className="text-[11px] uppercase tracking-wider text-[#64748B] border-b border-[#E2E8F0]">
               <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">Brand</th>
               <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">Item Code</th>
               <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">Product Name</th>
               <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">Carton Description</th>
+              <th className="text-right font-semibold px-3 py-2.5 whitespace-nowrap">Batch Output (kg)</th>
               <th className="text-right font-semibold px-3 py-2.5 whitespace-nowrap">Pcs/Ctn</th>
               <th className="text-right font-semibold px-3 py-2.5 whitespace-nowrap">Net Wt (kg)</th>
               <th className="text-right font-semibold px-3 py-2.5 whitespace-nowrap">Net Fill</th>
@@ -115,7 +118,7 @@ export default function ProductTable({
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={14} className="px-3 py-8 text-center text-[#64748B]">
+                <td colSpan={15} className="px-3 py-8 text-center text-[#64748B]">
                   {products.length === 0 ? "No products yet." : "No matching products."}
                 </td>
               </tr>
@@ -126,6 +129,21 @@ export default function ProductTable({
                   <td className="px-3 py-2 text-[#0F294A] font-semibold whitespace-nowrap">{p.product_code}</td>
                   <td className="px-3 py-2 text-[#0F294A] font-medium max-w-[240px] truncate" title={productDisplayName(p)}>{productDisplayName(p) || "—"}</td>
                   <td className="px-3 py-2 text-[#64748B] max-w-[260px] truncate" title={p.product_name}>{p.product_name}</td>
+                  <td className="px-3 py-2 text-right text-[#0F294A] font-medium whitespace-nowrap">
+                    {canEdit && onQuickUpdate ? (
+                      <div className="inline-flex justify-end">
+                        <InlineCell
+                          type="number"
+                          value={num(p.batch_output_kg) || ""}
+                          display={dash(num(p.batch_output_kg))}
+                          canEdit={canEdit}
+                          onSave={(v) => onQuickUpdate(p, "batch_output_kg", v)}
+                        />
+                      </div>
+                    ) : (
+                      dash(num(p.batch_output_kg))
+                    )}
+                  </td>
                   <td className="px-3 py-2 text-right text-[#64748B] whitespace-nowrap">{dash(num(p.carton_size))}</td>
                   <td className="px-3 py-2 text-right text-[#64748B] whitespace-nowrap">{dash(num(p.net_weight_kg))}</td>
                   <td className="px-3 py-2 text-right text-[#64748B] whitespace-nowrap">{dash(num(p.net_filling_kg))}</td>

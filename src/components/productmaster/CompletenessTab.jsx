@@ -99,7 +99,7 @@ export default function CompletenessTab({ products = [], brands = [], user, onRe
 
       <div className={`${panelClass} overflow-hidden`}>
         <TableScrollBox>
-        <table className="w-full min-w-[1160px] text-sm">
+        <table className="w-full min-w-[1260px] text-sm">
           <thead>
             <tr className="text-[11px] uppercase tracking-wider text-[#64748B] border-b border-[#E2E8F0]">
               <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">Item Code</th>
@@ -107,6 +107,7 @@ export default function CompletenessTab({ products = [], brands = [], user, onRe
               <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">Carton Description</th>
               <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">Batch Code</th>
               <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">Shelf Life</th>
+              <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">Batch Output (kg)</th>
               <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">Net Wt (kg)</th>
               <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">SKU Barcode</th>
               <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">Carton Barcode</th>
@@ -117,7 +118,7 @@ export default function CompletenessTab({ products = [], brands = [], user, onRe
           </thead>
           <tbody>
             {filtered.length === 0 ? (
-              <tr><td colSpan={11} className="px-3 py-8 text-center text-[#64748B]">No products found.</td></tr>
+              <tr><td colSpan={12} className="px-3 py-8 text-center text-[#64748B]">No products found.</td></tr>
             ) : filtered.map((p) => {
               const completeness = productCompleteness(p);
               return (
@@ -133,6 +134,11 @@ export default function CompletenessTab({ products = [], brands = [], user, onRe
                   <td className="px-3 py-2 whitespace-nowrap">
                     <Cell filled={num(p.shelf_life_months) > 0 || num(p.shelf_life_days) > 0}>
                       <InlineCell type="number" value={num(p.shelf_life_months)} onSave={(v) => saveField(p, "shelf_life_months", v)} canEdit={canEditProductField(user, "shelf_life_months")} />
+                    </Cell>
+                  </td>
+                  <td className="px-3 py-2 whitespace-nowrap">
+                    <Cell filled={num(p.batch_output_kg) > 0}>
+                      <InlineCell type="number" value={num(p.batch_output_kg)} onSave={(v) => saveField(p, "batch_output_kg", v)} canEdit={canEditProductField(user, "batch_output_kg")} />
                     </Cell>
                   </td>
                   <td className="px-3 py-2 whitespace-nowrap">

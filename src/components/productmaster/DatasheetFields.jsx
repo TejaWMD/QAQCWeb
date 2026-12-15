@@ -109,7 +109,7 @@ export default function DatasheetFields({
           <Input type="number" min="0" step="0.001" value={form.net_weight_kg} onChange={(e) => set("net_weight_kg", e.target.value)} disabled={barcodeOnly} className={fieldInput} placeholder="0.35" />
         </Field>
         <Field label="Batch Output (kg)">
-          <Input type="number" min="0" value={form.batch_output_kg} onChange={(e) => set("batch_output_kg", e.target.value)} disabled={barcodeOnly} className={fieldInput} placeholder="608" />
+          <Input type="number" min="0" step="any" value={form.batch_output_kg} onChange={(e) => set("batch_output_kg", e.target.value)} disabled={barcodeOnly} className={fieldInput} placeholder="608" />
         </Field>
         <Field label="Net Filling (kg/Ctn)">
           <div className="min-h-[44px] sm:min-h-[40px] flex items-center px-3 rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] text-[#1D4ED8] font-semibold">{derived.net_filling_kg || "—"}</div>

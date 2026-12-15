@@ -50,13 +50,14 @@ export default function ImportPreviewStep({ preview }) {
 
       <div className={`${panelClass} overflow-hidden`}>
         <TableScrollBox maxHeightClass="max-h-[38vh]">
-          <table className="w-full min-w-[880px] text-xs">
+          <table className="w-full min-w-[960px] text-xs">
             <thead className="sticky top-0 bg-white">
               <tr className="text-[11px] uppercase tracking-wider text-[#64748B] border-b border-[#E2E8F0]">
                 <th className="text-left font-semibold px-2.5 py-2 whitespace-nowrap">Row</th>
                 <th className="text-left font-semibold px-2.5 py-2 whitespace-nowrap">Item Code</th>
                 <th className="text-left font-semibold px-2.5 py-2 whitespace-nowrap">Product Name</th>
                 <th className="text-left font-semibold px-2.5 py-2 whitespace-nowrap">Carton Description</th>
+                <th className="text-right font-semibold px-2.5 py-2 whitespace-nowrap">Batch Out (kg)</th>
                 <th className="text-right font-semibold px-2.5 py-2 whitespace-nowrap">Pcs</th>
                 <th className="text-right font-semibold px-2.5 py-2 whitespace-nowrap">Net Wt</th>
                 <th className="text-right font-semibold px-2.5 py-2 whitespace-nowrap">Net Fill</th>
@@ -72,6 +73,7 @@ export default function ImportPreviewStep({ preview }) {
                   <td className="px-2.5 py-2 text-[#0F294A] font-medium whitespace-nowrap">{entry.record.product_code || "—"}</td>
                   <td className="px-2.5 py-2 text-[#0F294A] max-w-[220px] truncate" title={entry.record.display_name}>{entry.record.display_name || "—"}</td>
                   <td className="px-2.5 py-2 text-[#64748B] max-w-[240px] truncate" title={entry.record.product_name}>{entry.record.product_name || "—"}</td>
+                  <td className="px-2.5 py-2 text-right text-[#0F294A] font-medium whitespace-nowrap">{entry.record.batch_output_kg || "—"}</td>
                   <td className="px-2.5 py-2 text-right text-[#64748B] whitespace-nowrap">{entry.record.carton_size || "—"}</td>
                   <td className="px-2.5 py-2 text-right text-[#64748B] whitespace-nowrap">{entry.record.net_weight_kg || "—"}</td>
                   <td className="px-2.5 py-2 text-right text-[#1D4ED8] whitespace-nowrap">{entry.record.net_filling_kg || "—"}</td>

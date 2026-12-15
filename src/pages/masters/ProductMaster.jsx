@@ -14,7 +14,7 @@ import ProductImportWizard from "@/components/productmaster/ProductImportWizard"
 import MasterSettingsDialog from "@/components/productmaster/MasterSettingsDialog";
 import RecentlyDeletedProducts from "@/components/productmaster/RecentlyDeletedProducts";
 import {
-  activeNames, canManageProducts, isBarcodeOnlyProductEditor, loadProductSettings, productCompleteness, productStatus,
+  activeNames, auditFieldChanges, canManageProducts, isBarcodeOnlyProductEditor, loadProductSettings, productCompleteness, productPayload, productStatus, productToForm,
 } from "@/lib/productMaster";
 import { deleteProduct, setProductStatus, usageSummary } from "@/lib/productLifecycle";
 import { loadMachines, loadPackagingItems } from "@/lib/planning";
@@ -98,6 +98,30 @@ export default function ProductMaster() {
 
   const closeDialog = () => setDialog({ open: false, product: null });
 
+  const quickUpdateField = async (product, field, value) => {
+    if (!admin) return;
+    setBusyId(product.id);
+    try {
+      const form = { ...productToForm(product), [field]: value };
+      const payload = productPayload(form);
+      await productService.updateProduct(product.id, payload);
+      await auditFieldChanges({ user, recordId: product.product_code, before: product, after: payload });
+      toast({
+        title: "Saved",
+        description: `${product.product_code} updated (Cartons/Batch: ${payload.cartons_per_batch || "—"})`,
+      });
+      await load();
+    } catch (e) {
+      toast({
+        title: "Save failed",
+        description: e?.message || `Could not update ${product?.product_code || "product"}`,
+        variant: "destructive",
+      });
+    } finally {
+      setBusyId("");
+    }
+  };
+
   const toggleStatus = async (product) => {
     if (!admin) return;
     const next = productStatus(product) === "Active" ? "Inactive" : "Active";
@@ -175,6 +199,7 @@ export default function ProductMaster() {
               canEdit={admin && !busyId}
               canEditBarcodesOnly={barcodeOnly && !busyId}
               onEdit={(product) => setDialog({ open: true, product })}
+              onQuickUpdate={quickUpdateField}
               onToggleStatus={toggleStatus}
               onDelete={remove}
             />

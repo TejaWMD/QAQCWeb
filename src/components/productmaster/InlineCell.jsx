@@ -4,7 +4,7 @@ import { Check, Pencil, X } from "lucide-react";
 import { inputClass } from "@/components/planning/styles";
 
 // A table cell that can be edited in place. Saves on Enter or blur.
-export default function InlineCell({ value, display, type = "text", onSave, canEdit, placeholder = "—" }) {
+export default function InlineCell({ value, display, type = "text", step, onSave, canEdit, placeholder = "—" }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value ?? "");
   const [saving, setSaving] = useState(false);
@@ -32,6 +32,8 @@ export default function InlineCell({ value, display, type = "text", onSave, canE
         <Input
           autoFocus
           type={type}
+          step={type === "number" ? (step ?? "any") : undefined}
+          min={type === "number" ? "0" : undefined}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onBlur={commit}

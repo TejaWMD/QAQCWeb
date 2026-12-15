@@ -48,7 +48,7 @@ const ALIASES = {
   product_code: ["item code", "product code", "code", "sku", "item"],
   recipe_name: ["recipe", "recipe name"],
   cooking_time_hr: ["cooking time (hr)", "cooking time (hours)", "cooking time", "cook time", "process time"],
-  batch_output_kg: ["batch output (kg)", "batch output", "output per batch"],
+  batch_output_kg: ["batch output (kg)", "batch output kg", "batch output", "output per batch", "batch yield (kg)", "batch yield", "output/batch", "kg/batch", "batch size (kg)"],
   carton_size: ["unit per carton", "pcs per carton", "pieces per carton", "units per carton", "pcs/ctn"],
   net_weight_kg: ["unit net weight (kg)", "net weight (unit/ kg)", "net weight (kg)", "net weight", "nett weight (kg)", "net wt"],
   net_filling_kg: ["carton net filling (kg)", "net filling (kg/carton)", "net filling", "filling (kg/carton)"],
