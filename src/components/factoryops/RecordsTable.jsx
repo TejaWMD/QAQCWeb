@@ -14,6 +14,25 @@ import { logSystemAction } from "@/lib/historyLog";
 import { deleteEntityWithCleanup } from "@/lib/deleteIntegrity";
 import { eventStamp, todayStr } from "@/lib/warehouse";
 
+// Only CAPA has verification_date and verified_by; HACCPCheck has verified_by only.
+function verificationFieldsPatch(entity, nextStatus, prevStatus, user, nowIso) {
+  const supportsVerifiedBy = entity === "CAPA" || entity === "HACCPCheck";
+  const supportsVerificationDate = entity === "CAPA";
+  if (nextStatus === "Verified") {
+    return {
+      ...(supportsVerifiedBy ? { verified_by: actingUserName(user) } : {}),
+      ...(supportsVerificationDate ? { verification_date: nowIso } : {}),
+    };
+  }
+  if (prevStatus === "Verified") {
+    return {
+      ...(supportsVerifiedBy ? { verified_by: "" } : {}),
+      ...(supportsVerificationDate ? { verification_date: null } : {}),
+    };
+  }
+  return {};
+}
+
 // Generic records table for the FactoryOps modules: lists one entity,
 // supports adding records, editing records, inline status changes (recording
 // status_updated_at date & time), deletion, and AuditLog tracking.
@@ -138,14 +157,13 @@ export default function RecordsTable({
     }
     const nowIso = new Date().toISOString();
     const statusChanged = nextStatus !== prevStatus;
+    const verificationPatch = statusChanged
+      ? verificationFieldsPatch(entity, nextStatus, prevStatus, user, nowIso)
+      : {};
     const patch = {
       ...values,
       ...(statusChanged && entity === "CAPA" ? { status_updated_at: nowIso } : {}),
-      ...(statusChanged && nextStatus === "Verified"
-        ? { verified_by: actingUserName(user), verification_date: nowIso }
-        : statusChanged && prevStatus === "Verified"
-          ? { verified_by: "", verification_date: null }
-          : {}),
+      ...verificationPatch,
     };
     const updated = await base44.entities[entity].update(editingRecord.id, patch);
     const mergedRecord = {
@@ -182,14 +200,11 @@ export default function RecordsTable({
     try {
       const prev = record.status || "";
       const nowIso = new Date().toISOString();
+      const verificationPatch = verificationFieldsPatch(entity, status, prev, user, nowIso);
       const patch = {
         status,
         ...(entity === "CAPA" ? { status_updated_at: nowIso } : {}),
-        ...(status === "Verified"
-          ? { verified_by: actingUserName(user), verification_date: nowIso }
-          : prev === "Verified"
-            ? { verified_by: "", verification_date: null }
-            : {}),
+        ...verificationPatch,
       };
       const updated = await base44.entities[entity].update(record.id, patch);
       const mergedRecord = { ...record, ...patch, ...(updated || {}), status_updated_at: nowIso, updated_date: nowIso };

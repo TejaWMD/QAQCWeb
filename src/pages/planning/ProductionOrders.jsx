@@ -283,6 +283,7 @@ export default function ProductionOrders() {
         <OrderDetailDialog
           order={detail}
           products={products}
+          machines={machines}
           orders={orders}
           settings={settings}
           packagingItems={packagingItems}

@@ -28,9 +28,9 @@ export async function loadQaSection(key, fallback, { throwOnError = false, onRem
     const page = await base44.entities.FormConfig.filter({ key: storageKey }, { limit: 1, throwOnError: true });
     const doc = (page.items || [])[0];
     const remotePayload =
-      doc?.payload !== undefined && doc?.payload !== null
-        ? doc.payload
-        : doc?.required?.qa_payload;
+      doc?.required?.qa_payload !== undefined && doc?.required?.qa_payload !== null
+        ? doc.required.qa_payload
+        : doc?.payload;
     if (remotePayload !== undefined) {
       try {
         localStorage.setItem(storageKey, JSON.stringify(remotePayload));

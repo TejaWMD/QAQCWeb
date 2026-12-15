@@ -125,7 +125,14 @@ export default function BatchRecords({ embedded = false, onChanged } = {}) {
     if (!window.confirm(`Delete batch record "${record.batch_number}" (${record.product_name})?`)) return;
     try {
       await base44.entities.BatchRecord.update(record.id, { deleted: true });
-      await removeBatchFromOrder({ record }).catch(() => {});
+      await removeBatchFromOrder({ record }).catch((err) => {
+        console.warn("Could not unlink batch from production order:", err);
+        toast({
+          title: "Order sync warning",
+          description: err?.message || "Batch removed, but production order counts could not be updated.",
+          variant: "destructive",
+        });
+      });
       await logLabelAudit({
         user,
         action: "Deleted",
@@ -171,7 +178,14 @@ export default function BatchRecords({ embedded = false, onChanged } = {}) {
         qr_payload: nextQr,
       };
       const updated = await base44.entities.BatchRecord.update(editTarget.id, patch);
-      await syncBatchOnOrder({ record: editTarget, cartons: patch.quantity_cartons }).catch(() => {});
+      await syncBatchOnOrder({ record: editTarget, cartons: patch.quantity_cartons }).catch((err) => {
+        console.warn("Could not sync updated batch quantity to production order:", err);
+        toast({
+          title: "Order sync warning",
+          description: err?.message || "Batch saved, but production order progress could not be updated.",
+          variant: "destructive",
+        });
+      });
       await logLabelAudit({
         user,
         action: "Updated",

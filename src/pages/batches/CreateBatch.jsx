@@ -299,7 +299,14 @@ export default function CreateBatch() {
           cartons: num(quantity),
           recordId: created?.id || "",
           user,
-        }).catch(() => {});
+        }).catch((err) => {
+          console.warn("Could not link batch to production order:", err);
+          toast({
+            title: "Batch created, order sync failed",
+            description: err?.message || "Production order progress could not be updated automatically.",
+            variant: "destructive",
+          });
+        });
       }
       await logLabelAudit({
         user,

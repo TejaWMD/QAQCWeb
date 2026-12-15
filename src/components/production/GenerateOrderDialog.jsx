@@ -10,7 +10,7 @@ import { todayStr } from "@/lib/warehouse";
 import { num } from "@/lib/planning";
 import { productDisplayName } from "@/lib/productMaster";
 import {
-  addMinutes, batchCount, buildBatchCodes, capacityOf, fmtDateTime, fmtQty,
+  addMinutes, batchCount, buildBatchCodes, capacityOf, fmtDateTime, fmtQty, fmtTime,
   fromLocalInput, localDateStr, logProductionAudit, nextOrderNumber, runMinutes, suggestedMachine,
 } from "@/lib/production";
 import { inputClass, primaryButton, subtleButton, labelClass } from "@/components/planning/styles";
@@ -31,6 +31,8 @@ const blankRow = () => ({
   productId: "",
   cartons: "1",
   critical: false,
+  startTime: "",
+  cookingHoursOverride: "",
 });
 
 // Generate Order (V2):
@@ -49,6 +51,7 @@ export default function GenerateOrderDialog({
 }) {
   const { toast } = useToast();
   const [todayDate, setTodayDate] = useState(todayStr());
+  const [startTime, setStartTime] = useState("08:00");
   const [deliveryDate, setDeliveryDate] = useState("");
   const [items, setItems] = useState([blankRow()]);
   const [saving, setSaving] = useState(false);
@@ -56,6 +59,7 @@ export default function GenerateOrderDialog({
   useEffect(() => {
     if (!open) return;
     setTodayDate(todayStr());
+    setStartTime("08:00");
     setDeliveryDate("");
     setItems([blankRow()]);
     setSaving(false);
@@ -133,9 +137,14 @@ export default function GenerateOrderDialog({
         num(product.cooking_time_hr) ||
         (num(product.cooking_time_min) ? num(product.cooking_time_min) / 60 : 0);
 
-      const cookingHours = unitCookHr > 0
+      const autoCookingHours = unitCookHr > 0
         ? Number((unitCookHr * batches).toFixed(1))
         : Number(((runMinutes(cartons, cph) || 60) / 60).toFixed(1));
+      const overrideHr = Number(row.cookingHoursOverride);
+      const cookingHours =
+        row.cookingHoursOverride !== "" && Number.isFinite(overrideHr) && overrideHr > 0
+          ? Number(overrideHr.toFixed(2))
+          : autoCookingHours;
 
       const displayName = productDisplayName(product) || "—";
       const incomplete = !(netFillingPerCarton > 0) && !(unitCookHr > 0);
@@ -150,6 +159,7 @@ export default function GenerateOrderDialog({
         cph,
         cartons,
         batches,
+        autoCookingHours,
         cookingHours,
         requiredKg,
       };
@@ -157,9 +167,10 @@ export default function GenerateOrderDialog({
   }, [items, products, machines, settings]);
 
   // Sorted: manually-marked Critical first, then longest cooking time first (auto-assigning High / Medium / Low).
+  // Also pre-computes each order's planned start/end using the chosen Starting Time (and any per-row override).
   const sequence = useMemo(() => {
     let nonCrit = 0;
-    return computedRows
+    const sorted = computedRows
       .filter((r) => r.valid)
       .sort((a, b) => {
         if (!!a.critical !== !!b.critical) return a.critical ? -1 : 1;
@@ -172,7 +183,40 @@ export default function GenerateOrderDialog({
         if (!r.critical) nonCrit += 1;
         return { ...r, priority };
       });
-  }, [computedRows]);
+
+    const tankDay = String(todayDate || todayStr()).slice(0, 10);
+    const baseStartIso = fromLocalInput(`${tankDay}T${startTime || "08:00"}`);
+    const nextStartByTank = new Map();
+
+    return sorted.map((row) => {
+      const minutes = Math.max(15, Math.round(row.cookingHours * 60));
+      const tankName = row.machine?.name || row.product.default_machine || "UNASSIGNED";
+      let tankStart = row.startTime
+        ? fromLocalInput(`${tankDay}T${row.startTime}`) || baseStartIso
+        : nextStartByTank.get(tankName) || baseStartIso;
+
+      if (!row.startTime) {
+        const existingOnTank = orders.filter(
+          (o) =>
+            !o.deleted &&
+            o.status !== "Cancelled" &&
+            String(o.machine || "").trim().toLowerCase() === tankName.trim().toLowerCase() &&
+            localDateStr(o.planned_start) === tankDay
+        );
+        for (const ex of existingOnTank) {
+          if (ex.planned_end && new Date(ex.planned_end).getTime() > new Date(tankStart).getTime()) {
+            tankStart = ex.planned_end;
+          }
+        }
+      }
+      const endIso = addMinutes(tankStart, minutes);
+      const prevEnd = nextStartByTank.get(tankName);
+      if (!prevEnd || new Date(endIso).getTime() > new Date(prevEnd).getTime()) {
+        nextStartByTank.set(tankName, endIso);
+      }
+      return { ...row, plannedStartIso: tankStart, plannedEndIso: endIso };
+    });
+  }, [computedRows, orders, todayDate, startTime]);
 
   const save = async () => {
     if (!deliveryDate) {
@@ -185,30 +229,37 @@ export default function GenerateOrderDialog({
     setSaving(true);
     try {
       const runningOrders = [...orders];
-      const baseStartIso = fromLocalInput(`${todayDate || todayStr()}T08:00`);
+      const tankDay = String(todayDate || todayStr()).slice(0, 10);
+      const baseStartIso = fromLocalInput(`${tankDay}T${startTime || "08:00"}`);
       const nextStartByTank = new Map();
 
       for (const row of sequence) {
         const orderNumber = nextOrderNumber(runningOrders);
-        const minutes = Math.max(30, Math.round(row.cookingHours * 60));
+        const minutes = Math.max(15, Math.round(row.cookingHours * 60));
         const tankName = row.machine?.name || row.product.default_machine || "UNASSIGNED";
-        let tankStart = nextStartByTank.get(tankName) || baseStartIso;
-        // Avoid overlapping existing active orders on the same Machine (Tank)
-        const tankDay = String(todayDate || todayStr()).slice(0, 10);
-        const existingOnTank = runningOrders.filter(
-          (o) =>
-            !o.deleted &&
-            o.status !== "Cancelled" &&
-            String(o.machine || "").trim().toLowerCase() === tankName.trim().toLowerCase() &&
-            localDateStr(o.planned_start) === tankDay
-        );
-        for (const ex of existingOnTank) {
-          if (ex.planned_end && new Date(ex.planned_end).getTime() > new Date(tankStart).getTime()) {
-            tankStart = ex.planned_end;
+        let tankStart = row.startTime
+          ? fromLocalInput(`${tankDay}T${row.startTime}`) || baseStartIso
+          : nextStartByTank.get(tankName) || baseStartIso;
+        if (!row.startTime) {
+          // Avoid overlapping existing active orders on the same Machine (Tank)
+          const existingOnTank = runningOrders.filter(
+            (o) =>
+              !o.deleted &&
+              o.status !== "Cancelled" &&
+              String(o.machine || "").trim().toLowerCase() === tankName.trim().toLowerCase() &&
+              localDateStr(o.planned_start) === tankDay
+          );
+          for (const ex of existingOnTank) {
+            if (ex.planned_end && new Date(ex.planned_end).getTime() > new Date(tankStart).getTime()) {
+              tankStart = ex.planned_end;
+            }
           }
         }
         const endIso = addMinutes(tankStart, minutes);
-        nextStartByTank.set(tankName, endIso);
+        const prevEnd = nextStartByTank.get(tankName);
+        if (!prevEnd || new Date(endIso).getTime() > new Date(prevEnd).getTime()) {
+          nextStartByTank.set(tankName, endIso);
+        }
         const codes = buildBatchCodes({
           code: row.product.batch_prefix || row.product.product_code,
           plannedStart: tankStart,
@@ -274,14 +325,23 @@ export default function GenerateOrderDialog({
           </p>
         </DialogHeader>
 
-        {/* Card 1: Today's Date & Delivery Date */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 rounded-xl border border-[#E2E8F0] bg-white p-3.5 sm:p-4 shadow-sm">
+        {/* Card 1: Production Date, Starting Time & Delivery Date */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 rounded-xl border border-[#E2E8F0] bg-white p-3.5 sm:p-4 shadow-sm">
           <div className="space-y-1.5">
-            <label className={labelClass}>Today&apos;s Date</label>
+            <label className={labelClass}>Production Date</label>
             <Input
               type="date"
               value={todayDate}
               onChange={(e) => setTodayDate(e.target.value)}
+              className={inputClass}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label className={labelClass}>Starting Time</label>
+            <Input
+              type="time"
+              value={startTime}
+              onChange={(e) => setStartTime(e.target.value || "08:00")}
               className={inputClass}
             />
           </div>
@@ -319,7 +379,7 @@ export default function GenerateOrderDialog({
                   key={row.key}
                   className="grid grid-cols-2 md:grid-cols-12 gap-3 items-end p-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC]/60"
                 >
-                  <div className="col-span-2 md:col-span-6 space-y-1.5 min-w-0">
+                  <div className="col-span-2 md:col-span-4 space-y-1.5 min-w-0">
                     <label className={labelClass}>Product</label>
                     <SearchableSelect
                       value={row.productId}
@@ -343,6 +403,29 @@ export default function GenerateOrderDialog({
                     />
                   </div>
                   <div className="col-span-1 md:col-span-2 space-y-1.5">
+                    <label className={labelClass}>Start Time</label>
+                    <Input
+                      type="time"
+                      value={row.startTime || ""}
+                      onChange={(e) => setItem(row.key, { startTime: e.target.value })}
+                      className={inputClass}
+                      title="Leave blank to auto-sequence from Starting Time"
+                    />
+                  </div>
+                  <div className="col-span-1 md:col-span-1 space-y-1.5">
+                    <label className={labelClass}>Hours</label>
+                    <Input
+                      type="number"
+                      min="0.25"
+                      step="0.25"
+                      value={row.cookingHoursOverride ?? ""}
+                      onChange={(e) => setItem(row.key, { cookingHoursOverride: e.target.value })}
+                      className={inputClass}
+                      placeholder={c?.autoCookingHours ? String(c.autoCookingHours) : "Auto"}
+                      title="Optional cooking duration override (hours)"
+                    />
+                  </div>
+                  <div className="col-span-1 md:col-span-2 space-y-1.5">
                     <label className={labelClass}>Priority</label>
                     <button
                       type="button"
@@ -358,30 +441,28 @@ export default function GenerateOrderDialog({
                       {row.critical ? "Critical" : "Normal"}
                     </button>
                   </div>
-                  <div className="col-span-1 md:col-span-1 flex items-center md:justify-center pb-1.5">
+                  <div className="col-span-2 md:col-span-1 flex items-center justify-between md:justify-end gap-2 pb-0.5">
                     {c?.valid && (
                       c.incomplete ? (
                         <span
-                          className="text-[10px] text-amber-600 text-center leading-tight font-medium"
+                          className="text-[10px] text-amber-600 text-center leading-tight font-medium md:hidden"
                           title="Missing weight/cooking details — order can still be generated"
                         >
-                          incomplete<br />data
+                          incomplete data
                         </span>
                       ) : (
-                        <span className="text-[11px] text-[#64748B] text-center leading-tight whitespace-nowrap">
-                          {c.batches} bch<br />{c.cookingHours}h
+                        <span className="text-[11px] text-[#64748B] leading-tight whitespace-nowrap md:hidden">
+                          {c.batches} bch · {c.cookingHours}h
                         </span>
                       )
                     )}
-                  </div>
-                  <div className="col-span-1 md:col-span-1 flex justify-end pb-0.5">
                     <Button
                       type="button"
                       size="icon"
                       variant="ghost"
                       disabled={items.length === 1}
                       onClick={() => removeItem(row.key)}
-                      className="text-[#94A3B8] hover:text-rose-600 hover:bg-rose-50 disabled:opacity-40 h-10 w-10 sm:h-9 sm:w-9"
+                      className="text-[#94A3B8] hover:text-rose-600 hover:bg-rose-50 disabled:opacity-40 h-10 w-10 sm:h-9 sm:w-9 ml-auto"
                       title="Remove item"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -414,6 +495,7 @@ export default function GenerateOrderDialog({
                   <th className="text-right font-semibold px-3 sm:px-4 py-2.5">Cartons</th>
                   <th className="text-right font-semibold px-3 sm:px-4 py-2.5">Required KG</th>
                   <th className="text-right font-semibold px-3 sm:px-4 py-2.5">Batches</th>
+                  <th className="text-left font-semibold px-3 sm:px-4 py-2.5">Planned Time</th>
                   <th className="text-right font-semibold px-3 sm:px-4 py-2.5">Cooking (h)</th>
                   <th className="text-left font-semibold px-3 sm:px-4 py-2.5">Priority</th>
                 </tr>
@@ -421,7 +503,7 @@ export default function GenerateOrderDialog({
               <tbody>
                 {sequence.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="px-4 py-6 text-center text-[#64748B]">
+                    <td colSpan={10} className="px-4 py-6 text-center text-[#64748B]">
                       Select a product and cartons to preview.
                     </td>
                   </tr>
@@ -444,6 +526,9 @@ export default function GenerateOrderDialog({
                           {row.requiredKg > 0 ? row.requiredKg.toLocaleString() : "—"}
                         </td>
                         <td className="px-3 sm:px-4 py-3 text-right font-semibold text-[#0F294A] whitespace-nowrap">{row.batches}</td>
+                        <td className="px-3 sm:px-4 py-3 font-mono text-[11px] text-[#0F294A] whitespace-nowrap">
+                          {fmtTime(row.plannedStartIso)}–{fmtTime(row.plannedEndIso)}
+                        </td>
                         <td className="px-3 sm:px-4 py-3 text-right font-semibold text-emerald-600 whitespace-nowrap">
                           <span className="inline-flex items-center justify-end gap-1">
                             <Clock className="w-3.5 h-3.5" /> {row.cookingHours}

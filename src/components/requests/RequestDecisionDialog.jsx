@@ -59,7 +59,7 @@ export default function RequestDecisionDialog({ open, onOpenChange, request, use
       setError(`Only the assigned owner (${rowOwnerTeams(request).join(", ") || "Owner"}) can update the status of this request.`);
       return;
     }
-    if (request.requester_id === user?.id) {
+    if (request.requester_id && user?.id && request.requester_id === user.id) {
       setError("You cannot decide on your own request.");
       return;
     }

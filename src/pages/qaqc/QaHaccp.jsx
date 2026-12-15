@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { productService } from "@/services/productService";
+import { deriveDisplayName, productDisplayName } from "@/lib/productMaster";
 import { useAuth } from "@/lib/AuthContext";
 import { actingUserName, appRoleOf, canAccess, statusChangeGuard } from "@/lib/permissions";
 import RaiseCapaButton from "@/components/qaqc/RaiseCapaButton";
@@ -269,6 +270,55 @@ export default function QaHaccp() {
         })),
     [products]
   );
+
+  // Retention sample dropdown uses Product Name (not Carton Description)
+  const retentionProductLookup = useMemo(() => {
+    const byCartonDesc = new Map();
+    const byDisplayKey = new Map();
+    products.forEach((p) => {
+      const displayName = productDisplayName(p);
+      if (!displayName) return;
+      const cartonKey = String(p.product_name || "").trim().toLowerCase();
+      if (cartonKey && !byCartonDesc.has(cartonKey)) {
+        byCartonDesc.set(cartonKey, displayName);
+      }
+      const key = displayName.toLowerCase();
+      const existing = byDisplayKey.get(key);
+      if (!existing) {
+        byDisplayKey.set(key, {
+          value: displayName,
+          label: displayName,
+          codes: p.product_code ? [p.product_code] : [],
+          brands: p.brand ? [p.brand] : [],
+        });
+      } else {
+        if (p.product_code && !existing.codes.includes(p.product_code)) {
+          existing.codes.push(p.product_code);
+        }
+        if (p.brand && !existing.brands.includes(p.brand)) {
+          existing.brands.push(p.brand);
+        }
+      }
+    });
+    const options = Array.from(byDisplayKey.values())
+      .map((item) => ({
+        value: item.value,
+        label: item.label,
+        sublabel: [...item.brands, ...item.codes].filter(Boolean).join(" · ") || undefined,
+      }))
+      .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: "base" }));
+    return { options, byCartonDesc };
+  }, [products]);
+
+  const retentionProductOptions = retentionProductLookup.options;
+
+  const resolveRetentionProductName = (raw) => {
+    const trimmed = String(raw || "").trim();
+    if (!trimmed) return "";
+    const mapped = retentionProductLookup.byCartonDesc.get(trimmed.toLowerCase());
+    if (mapped) return mapped;
+    return deriveDisplayName(trimmed) || trimmed;
+  };
 
   const holdFields = useMemo(
     () => [
@@ -665,7 +715,7 @@ export default function QaHaccp() {
   const openEditSample = (s) => {
     setEditingSampleId(s.id);
     setNewSample({
-      product: s.product || "",
+      product: resolveRetentionProductName(s.product),
       batch_number: s.batch_number || "",
       number_of_sample: s.number_of_sample ?? "",
       ph: s.ph ?? "",
@@ -1375,7 +1425,7 @@ export default function QaHaccp() {
                     const batchDisplay = s.batch_number || String(s.sample_id || "").replace(/-\d+$/, "");
                     return (
                       <tr key={s.id} className="hover:bg-[#1e293b]/30">
-                        <td className="px-4 py-2.5 text-slate-100 font-medium">{s.product || "—"}</td>
+                        <td className="px-4 py-2.5 text-slate-100 font-medium">{resolveRetentionProductName(s.product) || "—"}</td>
                         <td className="px-4 py-2.5 font-mono text-slate-300 whitespace-nowrap">{batchDisplay || "—"}</td>
                         <td className="px-4 py-2.5 text-slate-200 whitespace-nowrap">
                           {s.number_of_sample !== undefined && s.number_of_sample !== "" ? s.number_of_sample : "—"}
@@ -1695,10 +1745,10 @@ export default function QaHaccp() {
               <SearchableSelect
                 value={newSample.product}
                 onValueChange={(v) => setNewSample({ ...newSample, product: v })}
-                options={productOptions}
+                options={retentionProductOptions}
                 placeholder="Select product..."
                 searchPlaceholder="Search product name or code..."
-                allowCustom={productOptions.length === 0}
+                allowCustom={retentionProductOptions.length === 0}
                 clearable
               />
             </div>

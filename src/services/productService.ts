@@ -35,6 +35,23 @@ const foldDisplayNameIntoCustomFields = (payload: Record<string, any>): Record<s
   return next;
 };
 
+/** Extract unknown column name from either PostgREST schema-cache or Postgres error messages. */
+const extractMissingColumn = (error: any): string | null => {
+  const msg = String(error?.message || '');
+  const postgrest = msg.match(/Could not find the '([^']+)' column/);
+  if (postgrest) return postgrest[1];
+  const postgres = msg.match(/column "([^"]+)" of relation/);
+  if (postgres) return postgres[1];
+  return null;
+};
+
+const dropMissingColumnRow = (row: Record<string, any>, missingCol: string): Record<string, any> => {
+  if (missingCol === 'display_name') return foldDisplayNameIntoCustomFields(row);
+  const next = { ...row };
+  delete next[missingCol];
+  return next;
+};
+
 // Calculate derived fields according to factory datasheet logic
 export const calculateProductDerivedFields = (p: Partial<ProductInput>) => {
   const cartonSize = num(p.carton_size);
@@ -226,15 +243,10 @@ export const productService = {
         break;
       }
       lastError = error;
-      const missingMatch = error.message?.match(/Could not find the '([^']+)' column/);
-      if (missingMatch && missingMatch[1] in payload) {
-        if (missingMatch[1] === 'display_name') {
-          payload = foldDisplayNameIntoCustomFields(payload);
-        } else {
-          const next = { ...payload };
-          delete next[missingMatch[1]];
-          payload = next;
-        }
+      const missingCol = extractMissingColumn(error);
+      if (missingCol && missingCol in payload) {
+        console.warn(`[productService] Dropping unknown column "${missingCol}" during create.`);
+        payload = dropMissingColumnRow(payload, missingCol);
         continue;
       }
       break;
@@ -304,15 +316,10 @@ export const productService = {
         break;
       }
       lastError = error;
-      const missingMatch = error.message?.match(/Could not find the '([^']+)' column/);
-      if (missingMatch && missingMatch[1] in payload) {
-        if (missingMatch[1] === 'display_name') {
-          payload = foldDisplayNameIntoCustomFields(payload);
-        } else {
-          const next = { ...payload };
-          delete next[missingMatch[1]];
-          payload = next;
-        }
+      const missingCol = extractMissingColumn(error);
+      if (missingCol && missingCol in payload) {
+        console.warn(`[productService] Dropping unknown column "${missingCol}" during update.`);
+        payload = dropMissingColumnRow(payload, missingCol);
         continue;
       }
       break;
@@ -463,15 +470,10 @@ export const productService = {
           break;
         }
         insErr = res.error;
-        const missingMatch = res.error.message?.match(/Could not find the '([^']+)' column/);
-        if (missingMatch && rows.some((r) => missingMatch[1] in r)) {
-          console.warn(`[productService] Dropping unknown column "${missingMatch[1]}" during bulk insert.`);
-          rows = rows.map((r) => {
-            if (missingMatch[1] === 'display_name') return foldDisplayNameIntoCustomFields(r);
-            const next = { ...r };
-            delete next[missingMatch[1]];
-            return next;
-          });
+        const missingCol = extractMissingColumn(res.error);
+        if (missingCol && rows.some((r) => missingCol in r)) {
+          console.warn(`[productService] Dropping unknown column "${missingCol}" during bulk insert.`);
+          rows = rows.map((r) => dropMissingColumnRow(r, missingCol));
           continue;
         }
         break;
@@ -495,15 +497,10 @@ export const productService = {
           break;
         }
         updErr = res.error;
-        const missingMatch = res.error.message?.match(/Could not find the '([^']+)' column/);
-        if (missingMatch && rows.some((r) => missingMatch[1] in r)) {
-          console.warn(`[productService] Dropping unknown column "${missingMatch[1]}" during bulk upsert.`);
-          rows = rows.map((r) => {
-            if (missingMatch[1] === 'display_name') return foldDisplayNameIntoCustomFields(r);
-            const next = { ...r };
-            delete next[missingMatch[1]];
-            return next;
-          });
+        const missingCol = extractMissingColumn(res.error);
+        if (missingCol && rows.some((r) => missingCol in r)) {
+          console.warn(`[productService] Dropping unknown column "${missingCol}" during bulk upsert.`);
+          rows = rows.map((r) => dropMissingColumnRow(r, missingCol));
           continue;
         }
         break;
@@ -674,7 +671,7 @@ export const productService = {
 
     if (error) {
       console.error('Error creating machine in Supabase:', error);
-      throw error;
+      throw new Error(error.message || 'Failed to create machine.');
     }
     return data as Machine;
   },
@@ -693,7 +690,7 @@ export const productService = {
 
     if (error) {
       console.error('Error updating machine in Supabase:', error);
-      throw error;
+      throw new Error(error.message || 'Failed to update machine.');
     }
     return data as Machine;
   },
@@ -706,7 +703,7 @@ export const productService = {
 
     if (error) {
       console.error('Error deleting machine in Supabase:', error);
-      throw error;
+      throw new Error(error.message || 'Failed to delete machine.');
     }
   },
 
@@ -764,7 +761,7 @@ export const productService = {
 
     if (error) {
       console.error('Error creating packaging item in Supabase:', error);
-      throw error;
+      throw new Error(error.message || 'Failed to create packaging item.');
     }
     return {
       ...data,
@@ -801,7 +798,7 @@ export const productService = {
 
     if (error) {
       console.error('Error updating packaging item in Supabase:', error);
-      throw error;
+      throw new Error(error.message || 'Failed to update packaging item.');
     }
     return {
       ...data,
@@ -819,7 +816,7 @@ export const productService = {
 
     if (error) {
       console.error('Error deleting packaging item in Supabase:', error);
-      throw error;
+      throw new Error(error.message || 'Failed to delete packaging item.');
     }
   },
 

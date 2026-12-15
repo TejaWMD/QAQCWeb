@@ -110,13 +110,13 @@ export default function RequestsStoppages() {
 
     const refreshIfVisible = () => {
       if (typeof document === "undefined" || !document.hidden) {
-        load(true);
+        scheduleReload();
       }
     };
-    const onFocus = () => load(true);
+    const onFocus = () => scheduleReload();
     const onSwMessage = (event) => {
       if (event.data?.type === "SW_NOTIFICATION_RECEIVED") {
-        load(true);
+        scheduleReload();
       }
     };
 

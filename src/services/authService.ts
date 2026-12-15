@@ -261,7 +261,10 @@ export async function authenticateFromPortalSso(): Promise<PortalAuthResult> {
       .neq('deleted', true)
       .maybeSingle();
 
-    if (error || !row) {
+    if (error) {
+      throw new Error(error.message || 'Unable to verify account right now.');
+    }
+    if (!row) {
       clearStoredSessions();
       return { status: 'not_registered', profile: null };
     }
@@ -308,7 +311,10 @@ export async function authenticateFromPortalSso(): Promise<PortalAuthResult> {
     .neq('deleted', true)
     .maybeSingle();
 
-  if (error || !row) {
+  if (error) {
+    throw new Error(error.message || 'Unable to restore user session right now.');
+  }
+  if (!row) {
     clearStoredSessions();
     return { status: 'not_registered', profile: null };
   }

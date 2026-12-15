@@ -204,7 +204,7 @@ function extractMissingColumn(message?: string): string | null {
 }
 
 const TABLES_WITH_FULL_NAME = new Set(['profiles', 'registration_requests']);
-const TABLES_WITH_NAME = new Set(['machines', 'rack_lines', 'staging_areas', 'stock_takes', 'suppliers', 'users']);
+const TABLES_WITH_NAME = new Set(['ecom_packers', 'machines', 'rack_lines', 'staging_areas', 'stock_takes', 'suppliers', 'users']);
 
 function localTodayIso(): string {
   const d = new Date();
@@ -219,7 +219,7 @@ function stripVirtualFields(data: Record<string, any>, table?: string): Record<s
   if (!table || !TABLES_WITH_FULL_NAME.has(table)) {
     delete clean.full_name;
   }
-  if (table && !TABLES_WITH_NAME.has(table) && clean.description !== undefined && clean.name === clean.description) {
+  if (table && !TABLES_WITH_NAME.has(table) && clean.description !== undefined) {
     delete clean.name;
   }
   for (const key of Object.keys(clean)) {
@@ -358,7 +358,7 @@ function applyQueryFilters(qb: any, query: Record<string, any> = {}) {
         const subParts: string[] = [];
         for (const [k, v] of Object.entries(cond as Record<string, any>)) {
           const col = colName(k);
-          if (v && typeof v === 'object' && '$regex' in v) subParts.push(`${col}.ilike.${regexToLike(orSafe(v.$regex))}`);
+          if (v && typeof v === 'object' && '$regex' in v) subParts.push(`${col}.ilike.${orSafe(regexToLike(String(v.$regex)))}`);
           else if (v && typeof v === 'object' && '$ne' in v) {
             if (v.$ne === null) subParts.push(`${col}.not.is.null`);
             else if (typeof v.$ne === 'boolean') subParts.push(`${col}.not.is.${v.$ne}`);

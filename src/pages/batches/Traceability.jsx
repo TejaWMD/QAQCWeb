@@ -194,7 +194,7 @@ export default function Traceability() {
                       {pr.remarks && <span className="text-[#0F294A]"> · {pr.remarks}</span>}
                     </div>
                     <span className="text-[#64748B] whitespace-nowrap">
-                      {pr.released_by || pr.checked_by || "QA"}{pr.checked_at ? ` · ${fmtDateTime(pr.checked_at)}` : ""}
+                      {pr.released_by || pr.checked_by || "QA"}{(pr.released_at || pr.checked_at) ? ` · ${fmtDateTime(pr.released_at || pr.checked_at)}` : ""}
                     </span>
                   </div>
                 );

@@ -157,6 +157,42 @@ function applyDateBounds(qb: any, filters: OrderFilterParams) {
   return q;
 }
 
+const ORDER_ID_IN_CHUNK_SIZE = 150;
+
+/** Build base query for active (non-deleted) e-commerce orders with non-ID filters applied. */
+function buildActiveOrdersBaseQuery(filters: OrderFilterParams) {
+  let q = supabase
+    .from('ecom_orders')
+    .select('*')
+    .is('deleted_at', null)
+    .neq('deleted', true);
+  if (filters.orderCode?.trim()) {
+    q = q.ilike('order_code', `%${escapeIlike(filters.orderCode.trim())}%`);
+  }
+  return applyDateBounds(q, filters);
+}
+
+/** Chunk `.in('id', ...)` when batch search matches >150 orders so PostgREST URL limits are safe. */
+async function fetchChunkedActiveOrdersByIds(
+  filters: OrderFilterParams,
+  batchOrderIds: string[],
+  maxRows: number,
+  errorLabel: string
+): Promise<EcomOrder[]> {
+  const allRows: EcomOrder[] = [];
+  for (let i = 0; i < batchOrderIds.length; i += ORDER_ID_IN_CHUNK_SIZE) {
+    const chunk = batchOrderIds.slice(i, i + ORDER_ID_IN_CHUNK_SIZE);
+    const { data, error } = await buildActiveOrdersBaseQuery(filters)
+      .in('id', chunk)
+      .order('created_at', { ascending: false })
+      .limit(maxRows);
+    if (error) throw formatSupabaseError(errorLabel, error);
+    if (data?.length) allRows.push(...(data as EcomOrder[]));
+  }
+  allRows.sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+  return allRows.slice(0, maxRows);
+}
+
 export const ecommerceService = {
   // ---------------- ORDERS ----------------
 
@@ -319,24 +355,23 @@ export const ecommerceService = {
     const from = Math.max(0, (page - 1) * pageSize);
     const to = from + pageSize; // fetch pageSize + 1 rows to know if there is a next page
 
-    let q = supabase
-      .from('ecom_orders')
-      .select('*')
-      .is('deleted_at', null)
-      .neq('deleted', true);
-
-    if (filters.orderCode?.trim()) {
-      q = q.ilike('order_code', `%${escapeIlike(filters.orderCode.trim())}%`);
+    let fetched: EcomOrder[];
+    if (batchOrderIds !== null && batchOrderIds.length > ORDER_ID_IN_CHUNK_SIZE) {
+      const merged = await fetchChunkedActiveOrdersByIds(
+        filters,
+        batchOrderIds,
+        to + 1,
+        'Failed to load order records'
+      );
+      fetched = merged.slice(from, to + 1);
+    } else {
+      let q = buildActiveOrdersBaseQuery(filters);
+      if (batchOrderIds !== null) q = q.in('id', batchOrderIds);
+      const { data, error } = await q.order('created_at', { ascending: false }).range(from, to);
+      if (error) throw formatSupabaseError('Failed to load order records', error);
+      fetched = (data || []) as EcomOrder[];
     }
-    if (batchOrderIds !== null) {
-      q = q.in('id', batchOrderIds);
-    }
-    q = applyDateBounds(q, filters);
 
-    const { data, error } = await q.order('created_at', { ascending: false }).range(from, to);
-    if (error) throw formatSupabaseError('Failed to load order records', error);
-
-    const fetched = (data || []) as EcomOrder[];
     const hasNext = fetched.length > pageSize;
     const orders = hasNext ? fetched.slice(0, pageSize) : fetched;
     const itemsByOrderId = await fetchItemsForOrderIds(orders.map((o) => o.id));
@@ -356,24 +391,22 @@ export const ecommerceService = {
       return { orders: [], itemsByOrderId: {} };
     }
 
-    let q = supabase
-      .from('ecom_orders')
-      .select('*')
-      .is('deleted_at', null)
-      .neq('deleted', true);
-
-    if (filters.orderCode?.trim()) {
-      q = q.ilike('order_code', `%${escapeIlike(filters.orderCode.trim())}%`);
+    let orders: EcomOrder[];
+    if (batchOrderIds !== null && batchOrderIds.length > ORDER_ID_IN_CHUNK_SIZE) {
+      orders = await fetchChunkedActiveOrdersByIds(
+        filters,
+        batchOrderIds,
+        maxRows,
+        'Failed to export orders'
+      );
+    } else {
+      let q = buildActiveOrdersBaseQuery(filters);
+      if (batchOrderIds !== null) q = q.in('id', batchOrderIds);
+      const { data, error } = await q.order('created_at', { ascending: false }).limit(maxRows);
+      if (error) throw formatSupabaseError('Failed to export orders', error);
+      orders = (data || []) as EcomOrder[];
     }
-    if (batchOrderIds !== null) {
-      q = q.in('id', batchOrderIds);
-    }
-    q = applyDateBounds(q, filters);
 
-    const { data, error } = await q.order('created_at', { ascending: false }).limit(maxRows);
-    if (error) throw formatSupabaseError('Failed to export orders', error);
-
-    const orders = (data || []) as EcomOrder[];
     const itemsByOrderId = await fetchItemsForOrderIds(orders.map((o) => o.id));
     return { orders, itemsByOrderId };
   },
