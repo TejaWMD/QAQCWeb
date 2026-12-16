@@ -420,9 +420,10 @@ interface QueryOptions {
 
 function parseOptions(sortOrOpts: any, limitArg: any, defaultSort: string): Required<Pick<QueryOptions, 'sort' | 'limit'>> & QueryOptions {
   if (sortOrOpts && typeof sortOrOpts === 'object') {
+    const defaultLimit = sortOrOpts.distinct ? 5000 : 500;
     return {
       sort: sortOrOpts.sort || defaultSort,
-      limit: Number(sortOrOpts.limit ?? limitArg ?? 500),
+      limit: Number(sortOrOpts.limit ?? limitArg ?? defaultLimit),
       cursor: sortOrOpts.cursor,
       distinct: sortOrOpts.distinct,
       includeDeleted: Boolean(sortOrOpts.includeDeleted),

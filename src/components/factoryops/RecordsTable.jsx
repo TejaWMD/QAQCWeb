@@ -67,7 +67,7 @@ export default function RecordsTable({
   const load = async (silent = false) => {
     if (!silent) setLoading(true);
     try {
-      const data = await base44.entities[entity].list("-created_date", 1000);
+      const data = await base44.entities[entity].list({ sort: "-created_date", limit: 1000, throwOnError: true });
       setRecords(Array.isArray(data) ? data : []);
       if (markOverdue) {
         const today = todayStr();

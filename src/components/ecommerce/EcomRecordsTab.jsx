@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
   Search,
@@ -44,23 +44,44 @@ export default function EcomRecordsTab({ canDelete, canViewDeleted, onOpenDelete
     startDate: '',
     endDate: '',
   });
+  const [debouncedFilters, setDebouncedFilters] = useState(filters);
+  const requestIdRef = useRef(0);
+
+  useEffect(() => {
+    const textChanged =
+      filters.orderCode !== debouncedFilters.orderCode ||
+      filters.batchNumber !== debouncedFilters.batchNumber;
+    if (!textChanged) {
+      setDebouncedFilters(filters);
+      return undefined;
+    }
+    const timer = setTimeout(() => {
+      setDebouncedFilters(filters);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [filters, debouncedFilters.orderCode, debouncedFilters.batchNumber]);
 
   const loadPage = useCallback(
     async (p) => {
+      const reqId = ++requestIdRef.current;
       setLoading(true);
       setError('');
       try {
-        const res = await ecommerceService.queryActiveOrdersPage(filters, p, PAGE_SIZE);
+        const res = await ecommerceService.queryActiveOrdersPage(debouncedFilters, p, PAGE_SIZE);
+        if (reqId !== requestIdRef.current) return;
         setOrders(res.orders);
         setItems(res.itemsByOrderId);
         setHasNext(res.hasNext);
       } catch (err) {
+        if (reqId !== requestIdRef.current) return;
         setError(err?.message || 'Failed to load order records.');
       } finally {
-        setLoading(false);
+        if (reqId === requestIdRef.current) {
+          setLoading(false);
+        }
       }
     },
-    [filters]
+    [debouncedFilters]
   );
 
   useEffect(() => {

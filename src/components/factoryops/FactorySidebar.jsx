@@ -7,7 +7,7 @@ import NotificationBell from "@/components/NotificationBell";
 import {
   Radar, Clock, ShieldCheck, AlertTriangle, ScrollText,
   LayoutDashboard, Users, Upload,
-  Package, PackageCheck, ListChecks,
+  Package, PackageCheck, ListChecks, ClipboardList,
   CalendarDays, Trash2, Tag, Scale, X, PanelLeftClose, PanelLeftOpen, LayoutGrid, QrCode, MessageSquareText, ShoppingBag
 } from "lucide-react";
 
@@ -30,6 +30,7 @@ const planningItems = [
 const productionItems = [
   { key: "create_batch", label: "Label Generator", icon: Tag },
   { key: "batch_scan", label: "Barcode Lookup", icon: QrCode },
+  { key: "shift_log", label: "Daily Packaging Entry", icon: ClipboardList },
   { key: "production_line_logs", label: "Daily Packaging Data", icon: LayoutDashboard },
   { key: "yield_loss", label: "Residual Product Loss", icon: Scale },
 ];

@@ -120,7 +120,7 @@ export default function RequestsStoppages() {
       }
     };
 
-    const intervalId = window.setInterval(refreshIfVisible, 30000);
+    const intervalId = window.setInterval(refreshIfVisible, 60000);
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", refreshIfVisible);
     if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {

@@ -202,7 +202,7 @@ export default function CsvImportPanel({ config }) {
     let duplicatesSkipped = 0;
     if (typeof dedupKey === "function") {
       try {
-        const existing = await base44.entities[entity].list("-created_date", 2000);
+        const existing = await base44.entities[entity].list({ sort: "-created_date", limit: 2000, throwOnError: true });
         const existingKeys = new Set((Array.isArray(existing) ? existing : []).map(dedupKey));
         const seenInFile = new Set();
         toInsert = [];
@@ -215,8 +215,14 @@ export default function CsvImportPanel({ config }) {
           seenInFile.add(k);
           toInsert.push(rec);
         }
-      } catch {
-        // Fallback if list fails: proceed with in-file dedup only
+      } catch (err) {
+        setImporting(false);
+        toast({
+          title: "Could not verify existing records",
+          description: err?.message || "Aborted import to prevent duplicate rows. Please try again.",
+          variant: "destructive",
+        });
+        return;
       }
     }
 

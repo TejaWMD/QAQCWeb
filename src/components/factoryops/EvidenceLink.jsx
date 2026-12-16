@@ -20,6 +20,7 @@ export default function EvidenceLink({ uri, name }) {
         return;
       }
       const res = await base44.integrations.Core.CreateFileSignedUrl({ file_uri: uri });
+      if (!res?.signed_url) throw new Error("Missing signed URL");
       if (popup) popup.location.href = res.signed_url;
       else window.open(res.signed_url, "_blank");
     } catch {

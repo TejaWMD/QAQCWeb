@@ -142,7 +142,9 @@ async function resilientTableWrite(
     if (!res.error) return normalizeWrittenRow(res.data);
     lastError = res.error;
     const msg = res.error.message || '';
-    const missingMatch = msg.match(/Could not find the '([^']+)' column/);
+    const missingMatch =
+      msg.match(/Could not find the '([^']+)' column/) ||
+      msg.match(/column "([^"]+)" of relation "[^"]+" does not exist/i);
     if (missingMatch && missingMatch[1] in clean) {
       console.warn(`[Supabase:${table}] Dropping unknown column "${missingMatch[1]}" during write.`);
       const next = { ...clean };

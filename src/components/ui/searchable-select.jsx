@@ -48,6 +48,8 @@ export function SearchableSelect({
   clearable = false,
   disabled = false,
   className = "",
+  popoverClassName = "",
+  showFullOptions = false,
   id = undefined,
 }) {
   const [open, setOpen] = React.useState(false);
@@ -82,6 +84,7 @@ export function SearchableSelect({
           role="combobox"
           aria-expanded={open}
           disabled={disabled}
+          title={selected ? selected.label : value || undefined}
           className={cn(
             "w-full justify-between font-medium h-10 px-3.5 rounded-2xl bg-white border-[#efd5b6] text-[#51426e] hover:bg-[#fdf8f1] hover:text-[#51426e]",
             !value && "text-[#aa907a]",
@@ -112,7 +115,10 @@ export function SearchableSelect({
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        className="w-[--radix-popover-trigger-width] min-w-[220px] max-w-[calc(100vw-1.5rem)] p-0 bg-white border-2 border-[#efd5b6] text-[#51426e] shadow-xl rounded-2xl overflow-hidden"
+        className={cn(
+          popoverClassName || "w-[--radix-popover-trigger-width] min-w-[220px]",
+          "max-w-[calc(100vw-1.5rem)] p-0 bg-white border-2 border-[#efd5b6] text-[#51426e] shadow-xl rounded-2xl overflow-hidden"
+        )}
       >
         <Command shouldFilter>
           <CommandInput
@@ -134,18 +140,34 @@ export function SearchableSelect({
                   key={opt.value}
                   value={`${opt.label} ${opt.value} ${opt.sublabel || ""}`}
                   onSelect={() => pick(opt.value)}
-                  className="text-[#51426e] cursor-pointer aria-selected:bg-[#f9ca76]/45 aria-selected:text-[#51426e]"
+                  className={cn(
+                    "text-[#51426e] cursor-pointer aria-selected:bg-[#f9ca76]/45 aria-selected:text-[#51426e]",
+                    showFullOptions && "items-start py-2"
+                  )}
                 >
                   <Check
                     className={cn(
                       "mr-1.5 h-3.5 w-3.5 shrink-0 text-[#c48044]",
+                      showFullOptions && "mt-0.5 self-start",
                       value === opt.value ? "opacity-100" : "opacity-0"
                     )}
                   />
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm">{opt.label}</div>
+                    <div
+                      className={cn(
+                        "text-sm",
+                        showFullOptions ? "whitespace-normal break-words leading-snug" : "truncate"
+                      )}
+                    >
+                      {opt.label}
+                    </div>
                     {opt.sublabel && (
-                      <div className="truncate text-[11px] text-[#aa907a]">
+                      <div
+                        className={cn(
+                          "text-[11px] text-[#aa907a]",
+                          showFullOptions ? "whitespace-normal break-words leading-snug mt-0.5" : "truncate"
+                        )}
+                      >
                         {opt.sublabel}
                       </div>
                     )}

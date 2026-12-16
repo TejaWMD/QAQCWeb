@@ -149,6 +149,12 @@ export default function TaskMatrix({ embedded = false } = {}) {
     setViewMode(canCompileAll ? "compiled" : "mine");
   }, [canCompileAll]);
 
+  useEffect(() => {
+    const st = String(searchParams.get("status") || "").toLowerCase();
+    if (st === "overdue") setCategoryFilter("Overdue");
+    else if (st === "pending") setCategoryFilter("Pending");
+  }, [searchParams]);
+
   const load = async (silent = false) => {
     if (!silent) setLoading(true);
     try {
@@ -509,6 +515,7 @@ export default function TaskMatrix({ embedded = false } = {}) {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Statuses</SelectItem>
+                <SelectItem value="Overdue">Overdue</SelectItem>
                 {TASK_CATEGORIES.map((cat) => (
                   <SelectItem key={cat} value={cat}>{cat}</SelectItem>
                 ))}

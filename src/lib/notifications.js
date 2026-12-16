@@ -287,19 +287,27 @@ function writeLocal(items) {
   }
 }
 
+let inFlightNotifsLoad = null;
+
 export async function loadAllNotifications() {
-  try {
-    const page = await base44.entities.FormConfig.filter({ key: STORAGE_KEY }, { limit: 1, throwOnError: true });
-    const doc = (page.items || [])[0];
-    const items = doc?.required?.items;
-    if (Array.isArray(items)) {
-      writeLocal(items);
-      return items;
+  if (inFlightNotifsLoad) return inFlightNotifsLoad;
+  inFlightNotifsLoad = (async () => {
+    try {
+      const page = await base44.entities.FormConfig.filter({ key: STORAGE_KEY }, { limit: 1, throwOnError: true });
+      const doc = (page.items || [])[0];
+      const items = doc?.required?.items;
+      if (Array.isArray(items)) {
+        writeLocal(items);
+        return items;
+      }
+    } catch {
+      // fallback to localStorage
     }
-  } catch {
-    // fallback to localStorage
-  }
-  return readLocal();
+    return readLocal();
+  })().finally(() => {
+    inFlightNotifsLoad = null;
+  });
+  return inFlightNotifsLoad;
 }
 
 async function saveAllNotifications(items) {
@@ -478,8 +486,12 @@ function startSharedNotificationWatchers() {
   if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
     navigator.serviceWorker.addEventListener("message", handleNotifSwMessage);
   }
-  notifIntervalId = window.setInterval(handleNotifVisible, 15000);
-  notifUnsubRealtime = base44.entities.FormConfig.subscribe(dispatchNotificationChange);
+  notifIntervalId = window.setInterval(handleNotifVisible, 60000);
+  notifUnsubRealtime = base44.entities.FormConfig.subscribe((payload) => {
+    const changedKey = payload?.new?.key || payload?.old?.key;
+    if (changedKey && changedKey !== STORAGE_KEY) return;
+    dispatchNotificationChange();
+  });
 }
 
 function stopSharedNotificationWatchers() {
