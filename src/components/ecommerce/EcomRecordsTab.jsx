@@ -13,6 +13,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
+import { base44 } from '@/api/base44Client';
 import { actingUserName } from '@/lib/permissions';
 import { logHistory } from '@/lib/historyLog';
 import { ecommerceService } from '@/services/ecommerceService';
@@ -88,6 +89,21 @@ export default function EcomRecordsTab({ canDelete, canViewDeleted, onOpenDelete
     loadPage(page);
   }, [page, loadPage]);
 
+  useEffect(() => {
+    let timer = null;
+    const schedule = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => loadPage(page), 400);
+    };
+    const u1 = base44.entities.EcomOrder.subscribe(schedule);
+    const u2 = base44.entities.EcomOrderItem.subscribe(schedule);
+    return () => {
+      if (timer) clearTimeout(timer);
+      u1?.();
+      u2?.();
+    };
+  }, [page, loadPage]);
+
   const updateFilter = (patch) => {
     setFilters((f) => ({ ...f, ...patch }));
     setPage(1);
@@ -113,12 +129,6 @@ export default function EcomRecordsTab({ canDelete, canViewDeleted, onOpenDelete
     setDeletingId(orderId);
     try {
       await ecommerceService.softDeleteOrder(orderId, actorName);
-      setOrders((prev) => prev.filter((o) => o.id !== orderId));
-      setItems((prev) => {
-        const next = { ...prev };
-        delete next[orderId];
-        return next;
-      });
       setExpandedOrder(null);
       toast.success('Order moved to Recently Deleted.');
       logHistory({
@@ -131,6 +141,11 @@ export default function EcomRecordsTab({ canDelete, canViewDeleted, onOpenDelete
         oldValue: targetOrder?.status || 'active',
         newValue: 'deleted',
       });
+      if (orders.length <= 1 && page > 1) {
+        setPage((p) => Math.max(1, p - 1));
+      } else {
+        await loadPage(page);
+      }
     } catch (err) {
       toast.error(err?.message || 'Failed to delete order.');
     } finally {
@@ -459,15 +474,17 @@ export default function EcomRecordsTab({ canDelete, canViewDeleted, onOpenDelete
               );
             })}
           </div>
-
-          <EcomPagination
-            page={page}
-            hasNext={hasNext}
-            hasPrev={page > 1}
-            loading={loading}
-            onPageChange={setPage}
-          />
         </>
+      )}
+
+      {!loading && (orders.length > 0 || page > 1 || hasNext) && (
+        <EcomPagination
+          page={page}
+          hasNext={hasNext}
+          hasPrev={page > 1}
+          loading={loading}
+          onPageChange={setPage}
+        />
       )}
     </div>
   );

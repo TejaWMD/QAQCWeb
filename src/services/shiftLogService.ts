@@ -884,10 +884,12 @@ export async function deleteShiftSession(args: {
             supabase.from('wastage_logs').delete().eq('operation_log_id', args.operationLogId),
           ]
         : []),
-      ...(shiftIdsToClean.length
-        ? [supabase.from('packaging_wastes').delete().in('shift_log_id', shiftIdsToClean)]
-        : []),
     ]);
+    for (let i = 0; i < shiftIdsToClean.length; i += 150) {
+      const slice = shiftIdsToClean.slice(i, i + 150);
+      const pwRes = await supabase.from('packaging_wastes').delete().in('shift_log_id', slice);
+      cleanupResults.push(pwRes as any);
+    }
     const cleanupErrors = cleanupResults.map((r) => r.error).filter(Boolean);
     if (cleanupErrors.length > 0) {
       console.error('[deleteShiftSession] Linked cleanup errors:', cleanupErrors);

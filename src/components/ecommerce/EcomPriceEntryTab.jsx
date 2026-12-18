@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 import { toast } from 'sonner';
 import {
@@ -43,6 +43,7 @@ export default function EcomPriceEntryTab({ canViewCost }) {
     cost: '',
   });
   const [adding, setAdding] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
 
   const loadProducts = useCallback(async () => {
     setLoading(true);
@@ -67,14 +68,19 @@ export default function EcomPriceEntryTab({ canViewCost }) {
   }, [loadProducts]);
 
   const normName = (v) => String(v || '').trim().toLowerCase();
-  const allProductKeys = new Set(products.map((p) => normName(p.item_name)));
-  const seenUnmatched = new Set();
-  const unmatchedNames = scannedItemNames.filter((name) => {
-    const key = normName(name);
-    if (!key || allProductKeys.has(key) || seenUnmatched.has(key)) return false;
-    seenUnmatched.add(key);
-    return true;
-  });
+  const allProductKeys = useMemo(
+    () => new Set(products.map((p) => normName(p.item_name))),
+    [products]
+  );
+  const unmatchedNames = useMemo(() => {
+    const seenUnmatched = new Set();
+    return scannedItemNames.filter((name) => {
+      const key = normName(name);
+      if (!key || allProductKeys.has(key) || seenUnmatched.has(key)) return false;
+      seenUnmatched.add(key);
+      return true;
+    });
+  }, [scannedItemNames, allProductKeys]);
 
   const getFieldValue = (product, field) => {
     const edit = edits[product.id];
@@ -128,6 +134,7 @@ export default function EcomPriceEntryTab({ canViewCost }) {
   };
 
   const quickAddFromItem = async (itemName) => {
+    if (adding) return;
     const cleanName = String(itemName || '').trim();
     if (!cleanName || allProductKeys.has(normName(cleanName))) return;
     setAdding(true);
@@ -158,8 +165,10 @@ export default function EcomPriceEntryTab({ canViewCost }) {
   };
 
   const deleteProduct = async (productId) => {
+    if (deletingId) return;
     if (!window.confirm('Delete this product from the E-commerce price list?')) return;
     const target = products.find((p) => p.id === productId);
+    setDeletingId(productId);
     try {
       await ecommerceService.deleteProduct(productId);
       setProducts((prev) => prev.filter((p) => p.id !== productId));
@@ -175,6 +184,8 @@ export default function EcomPriceEntryTab({ canViewCost }) {
       });
     } catch (err) {
       toast.error(err?.message || 'Failed to delete product.');
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -210,6 +221,7 @@ export default function EcomPriceEntryTab({ canViewCost }) {
   };
 
   const saveAll = async () => {
+    if (saving) return;
     const changedIds = Object.keys(edits);
     if (!changedIds.length) {
       setEditMode(false);
@@ -441,6 +453,7 @@ export default function EcomPriceEntryTab({ canViewCost }) {
             getFieldValue={getFieldValue}
             onFieldChange={handleFieldChange}
             onDelete={deleteProduct}
+            deletingId={deletingId}
             onReorder={handleReorder}
           />
 
@@ -496,9 +509,10 @@ export default function EcomPriceEntryTab({ canViewCost }) {
                                     {!editMode && (
                                       <button
                                         type="button"
+                                        disabled={deletingId === product.id}
                                         onClick={() => deleteProduct(product.id)}
                                         aria-label="Delete product"
-                                        className="min-w-[40px] min-h-[40px] -mr-1.5 rounded-lg text-rose-400 hover:bg-rose-500/15 flex items-center justify-center flex-shrink-0"
+                                        className="min-w-[40px] min-h-[40px] -mr-1.5 rounded-lg text-rose-400 hover:bg-rose-500/15 flex items-center justify-center flex-shrink-0 disabled:opacity-50"
                                       >
                                         <Trash2 className="w-4 h-4" />
                                       </button>

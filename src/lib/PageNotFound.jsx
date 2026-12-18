@@ -20,7 +20,7 @@ export default function PageNotFound() {
                         </h2>
                         <p className="text-sm sm:text-base text-slate-600 break-words">
                             {pageName ? (
-                                <>Page <span className="font-medium text-slate-700">"{pageName}"</span> doesn&apos;t exist.</>
+                                <>Page <span className="font-medium text-slate-700">&ldquo;{pageName}&rdquo;</span> doesn&apos;t exist.</>
                             ) : (
                                 "This page doesn't exist."
                             )}

@@ -108,7 +108,7 @@ const AuthenticatedApp = () => {
           <Route path="/shift-log-draft" element={<ShiftLogDraft />} />
           <Route path="/production-line-logs" element={<ProductionLineLogs />} />
           <Route path="/yield-loss" element={<YieldLoss />} />
-          <Route path="/rework-items-data" element={<YieldLoss />} />
+          <Route path="/rework-items-data" element={<Navigate to="/qa-haccp?tab=rework" replace />} />
           <Route path="/packaging-stock" element={<Navigate to="/" replace />} />
           <Route path="/packaging-movements" element={<Navigate to="/" replace />} />
           <Route path="/packaging-approvals" element={<Navigate to="/" replace />} />

@@ -98,20 +98,20 @@ export default function useBatchTrace(batch, lot) {
           const prodDate = String(record.production_date || "").slice(0, 10);
           const [ordersRes, downtimesRes, movementsByOrder, movementsByDate, movementsByBatch, receipts] = await Promise.all([
             record.order_id
-              ? base44.entities.ProductionOrder.filter({ id: record.order_id }, { limit: 5 }).catch(() => [])
+              ? captureQuery("production order", base44.entities.ProductionOrder.filter({ id: record.order_id }, { limit: 5, throwOnError: true }))
               : record.order_number
-              ? base44.entities.ProductionOrder.filter({ order_number: record.order_number }, { limit: 5 }).catch(() => [])
+              ? captureQuery("production order", base44.entities.ProductionOrder.filter({ order_number: record.order_number }, { limit: 5, throwOnError: true }))
               : loadOrders(),
             prodDate
-              ? base44.entities.Downtime.filter({ shift_date: prodDate }, { limit: 300 }).catch(() => [])
+              ? captureQuery("downtime", base44.entities.Downtime.filter({ shift_date: prodDate }, { limit: 300, throwOnError: true }))
               : loadDowntimes(),
             record.order_number
-              ? base44.entities.PackagingMovement.filter({ production_order: record.order_number }, { limit: 300 }).catch(() => [])
+              ? captureQuery("packaging movements", base44.entities.PackagingMovement.filter({ production_order: record.order_number }, { limit: 300, throwOnError: true }))
               : Promise.resolve([]),
             prodDate
-              ? base44.entities.PackagingMovement.filter({ movement_date: prodDate }, { limit: 300 }).catch(() => [])
+              ? captureQuery("packaging movements", base44.entities.PackagingMovement.filter({ movement_date: prodDate }, { limit: 300, throwOnError: true }))
               : Promise.resolve([]),
-            base44.entities.PackagingMovement.filter({ batch_number: record.batch_number }, { limit: 300 }).catch(() => []),
+            captureQuery("packaging movements", base44.entities.PackagingMovement.filter({ batch_number: record.batch_number }, { limit: 300, throwOnError: true })),
             loadLotReceipts(),
           ]);
           if (!active) return;

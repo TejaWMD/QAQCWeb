@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import {
   fetchMutthaQueries,
   subscribeToMutthaQueries,
@@ -126,21 +127,30 @@ export default function QueryViewer() {
     if (isManual) setRefreshing(true);
     else setLoading(true);
 
-    const result = await fetchMutthaQueries();
-    if (!mountedRef.current) return;
-    if (result.error) {
-      setErrorState({
-        message: result.error,
-        isMissingView: result.isMissingView,
-      });
-    } else {
-      setQueries(result.queries);
-      setErrorState(null);
-      setLastUpdated(new Date());
+    try {
+      const result = await fetchMutthaQueries();
+      if (!mountedRef.current) return;
+      if (result.error) {
+        setErrorState({
+          message: result.error,
+          isMissingView: result.isMissingView,
+        });
+      } else {
+        setQueries(result.queries);
+        setErrorState(null);
+        setLastUpdated(new Date());
+      }
+    } catch (err) {
+      if (!mountedRef.current) return;
+      const msg = err?.message || "Failed to load QAQC queries.";
+      setErrorState({ message: msg, isMissingView: false });
+      toast.error(msg);
+    } finally {
+      if (mountedRef.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
-
-    setLoading(false);
-    setRefreshing(false);
   }, []);
 
   useEffect(() => {

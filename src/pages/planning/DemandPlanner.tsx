@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/api/supabaseClient';
+import { base44 } from '@/api/base44Client';
 import {
   calculateShortageAndPriority,
   optimizeProductionSequence,
@@ -129,6 +130,21 @@ export default function DemandPlanner() {
 
   useEffect(() => {
     loadData();
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const schedule = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => loadData(), 400);
+    };
+    const unsubs = [
+      base44.entities.Product.subscribe(schedule),
+      base44.entities.FinishedGoodsInventory.subscribe(schedule),
+      base44.entities.SalesPlanning.subscribe(schedule),
+      base44.entities.Machine.subscribe(schedule),
+    ];
+    return () => {
+      if (timer) clearTimeout(timer);
+      unsubs.forEach((u) => typeof u === 'function' && u());
+    };
   }, []);
 
   const fillFromShortages = () => {
@@ -294,13 +310,14 @@ export default function DemandPlanner() {
       const buf = Number(forecastForm.buffer_percentage) || 1.1;
       const reorder = Number(forecastForm.reorder_level) || 0;
 
-      const { data: existingPlans } = await supabase
+      const { data: existingPlans, error: planFetchErr } = await supabase
         .from('sales_planning')
         .select('id')
         .eq('product_id', targetRow.productId)
         .neq('deleted', true)
         .order('updated_at', { ascending: false })
         .limit(1);
+      if (planFetchErr) throw planFetchErr;
       const existingPlan = existingPlans?.[0] || null;
 
       const planPayload = {

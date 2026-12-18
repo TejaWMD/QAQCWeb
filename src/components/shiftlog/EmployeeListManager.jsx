@@ -64,18 +64,27 @@ export default function EmployeeListManager({ embedded = false, onChanged } = {}
 
   useEffect(() => {
     load();
+    let timer = null;
     const unsub = base44.entities.FormConfig.subscribe((payload) => {
       const changedKey = payload?.new?.key || payload?.old?.key;
       if (!changedKey || changedKey === EMPLOYEE_CONFIG_KEY) {
-        loadEmployees({ force: true })
-          .then((list) => {
-            setEmployees(list);
-            onChangedRef.current?.(list);
-          })
-          .catch(() => {});
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => {
+          loadEmployees({ force: true })
+            .then((list) => {
+              setEmployees(list);
+              onChangedRef.current?.(list);
+            })
+            .catch((err) => {
+              console.warn("[EmployeeListManager] Realtime refresh failed:", err?.message || err);
+            });
+        }, 300);
       }
-    });
-    return () => unsub?.();
+    }, 0);
+    return () => {
+      if (timer) clearTimeout(timer);
+      unsub?.();
+    };
   }, []);
 
   const filtered = useMemo(() => {

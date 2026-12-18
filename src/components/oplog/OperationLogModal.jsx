@@ -118,6 +118,8 @@ export default function OperationLogModal({ open, onClose, onSave, editData }) {
         rejected_wasted_qty: Number(formData.rejected_wasted_qty) || 0,
         downtime_min: Number(formData.downtime_min) || 0,
       });
+    } catch (err) {
+      toast.error(err?.message || "Failed to save operation log.");
     } finally {
       setSaving(false);
     }

@@ -371,7 +371,10 @@ export default function CreateBatch() {
   const generatePdf = async () => {
     try {
       const pageImgData = await renderLockedPageImage();
-      if (!pageImgData) return;
+      if (!pageImgData) {
+        toast({ title: "Label preview not ready", description: "Please wait for the label card to render and try again.", variant: "destructive" });
+        return;
+      }
       const { jsPDF } = await import("jspdf");
       const { pageW, pageH } = LOCKED_PRINT_TEMPLATE;
       const orientation = pageW >= pageH ? "landscape" : "portrait";
@@ -386,7 +389,10 @@ export default function CreateBatch() {
   const handlePrintNow = async () => {
     try {
       const pageImgData = await renderLockedPageImage();
-      if (!pageImgData) return;
+      if (!pageImgData) {
+        toast({ title: "Label preview not ready", description: "Please wait for the label card to render and try again.", variant: "destructive" });
+        return;
+      }
       const { pageW, pageH } = LOCKED_PRINT_TEMPLATE;
       setJob({
         pageImageUrl: pageImgData,

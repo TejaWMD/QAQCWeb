@@ -47,13 +47,14 @@ export default function StockInDialog({ open, item, items, user, onClose, onSave
     try {
       for (const l of lines) {
         const live = await base44.entities.PackagingItem.get(l.item_id);
-        if (!live) {
+        if (!live || live.deleted) {
           throw new Error("One of the selected packaging items no longer exists.");
         }
         await receiveStock({
           item: live,
           quantity: Number(l.quantity),
           user,
+          skipRefetch: true,
           extras: {
             movement_date: header.date,
             batch_number: (l.batch_number || "").trim(),

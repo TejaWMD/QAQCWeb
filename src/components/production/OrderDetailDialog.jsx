@@ -291,12 +291,12 @@ export default function OrderDetailDialog({
       });
     }
 
-    await run(
+    const ok = await run(
       patch,
       scheduleChanged ? "Rescheduled" : "Updated",
       `${order.order_number} updated (${fmtRange(startIso, endIso)} · ${fmtQty(qty)} cartons · ${editForm.priority})`
     );
-    setEditing(false);
+    if (ok) setEditing(false);
   };
 
   const risks = buildRisks({ order, product, packagingItems, receipts });
@@ -315,8 +315,10 @@ export default function OrderDetailDialog({
       toast({ title: details });
       onChanged?.();
       if (closeAfter) onClose();
+      return true;
     } catch (e) {
       toast({ title: "Could not update the order", description: e?.message || "Please try again.", variant: "destructive" });
+      return false;
     } finally {
       setBusy(false);
     }

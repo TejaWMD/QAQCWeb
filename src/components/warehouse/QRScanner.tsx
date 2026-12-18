@@ -66,8 +66,10 @@ export function CameraQRScanner({ onDecode }: { onDecode: (decodedText: string) 
         try {
           await html5Qr.start({ facingMode: 'environment' }, config, handleSuccess, () => {});
         } catch (primaryErr) {
+          if (!mountedRef.current || scannerRef.current !== html5Qr) return;
           // Fallback for devices where facingMode: 'environment' is overconstrained
           const cameras = await Html5QrcodeLib.getCameras();
+          if (!mountedRef.current || scannerRef.current !== html5Qr) return;
           if (!cameras || cameras.length === 0) {
             throw primaryErr;
           }
@@ -75,6 +77,16 @@ export function CameraQRScanner({ onDecode }: { onDecode: (decodedText: string) 
             cameras.find((c) => /back|rear|environment/i.test(c.label)) ||
             cameras[cameras.length - 1];
           await html5Qr.start(backCam.id, config, handleSuccess, () => {});
+        }
+
+        if (!mountedRef.current || scannerRef.current !== html5Qr) {
+          try {
+            if (html5Qr.isScanning) await html5Qr.stop();
+            html5Qr.clear();
+          } catch {
+            // ignore cleanup errors
+          }
+          return;
         }
 
         // Ensure iOS Safari / PWA plays video inline without going fullscreen

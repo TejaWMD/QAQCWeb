@@ -95,7 +95,7 @@ export default function Home() {
         });
       setLogs([...enrichedShifts, ...extraOps]);
     } catch (err) {
-      toast.error(err?.message || "Failed to load operations overview.");
+      if (!silent) toast.error(err?.message || "Failed to load operations overview.");
     } finally {
       if (!silent) setLoading(false);
     }

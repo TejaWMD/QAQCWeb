@@ -10,6 +10,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { ecommerceService } from '@/services/ecommerceService';
+import { base44 } from '@/api/base44Client';
 import { formatDateTime } from '@/lib/ecomTimezone';
 import { useAuth } from '@/lib/AuthContext';
 import { logHistory } from '@/lib/historyLog';
@@ -48,6 +49,19 @@ export default function EcomDeletedTab() {
     loadPage(page);
   }, [page, loadPage]);
 
+  useEffect(() => {
+    let timer = null;
+    const schedule = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => loadPage(page), 400);
+    };
+    const unsub = base44.entities.EcomOrder.subscribe(schedule);
+    return () => {
+      if (timer) clearTimeout(timer);
+      unsub?.();
+    };
+  }, [page, loadPage]);
+
   const restore = async (orderId) => {
     const targetOrder = orders.find((o) => o.id === orderId);
     setActionId(orderId);
@@ -64,7 +78,11 @@ export default function EcomDeletedTab() {
         oldValue: 'deleted',
         newValue: targetOrder?.status || 'building',
       });
-      await loadPage(page);
+      if (orders.length <= 1 && page > 1) {
+        setPage((p) => Math.max(1, p - 1));
+      } else {
+        await loadPage(page);
+      }
     } catch (err) {
       toast.error(err?.message || 'Failed to restore order.');
     } finally {
@@ -95,7 +113,11 @@ export default function EcomDeletedTab() {
         oldValue: targetOrder?.order_code || orderId,
         newValue: '',
       });
-      await loadPage(page);
+      if (orders.length <= 1 && page > 1) {
+        setPage((p) => Math.max(1, p - 1));
+      } else {
+        await loadPage(page);
+      }
     } catch (err) {
       toast.error(err?.message || 'Failed to permanently delete order.');
     } finally {
@@ -344,15 +366,17 @@ export default function EcomDeletedTab() {
               );
             })}
           </div>
-
-          <EcomPagination
-            page={page}
-            hasNext={hasNext}
-            hasPrev={page > 1}
-            loading={loading}
-            onPageChange={setPage}
-          />
         </>
+      )}
+
+      {!loading && (orders.length > 0 || page > 1 || hasNext) && (
+        <EcomPagination
+          page={page}
+          hasNext={hasNext}
+          hasPrev={page > 1}
+          loading={loading}
+          onPageChange={setPage}
+        />
       )}
     </div>
   );

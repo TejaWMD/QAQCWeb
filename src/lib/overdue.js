@@ -23,8 +23,8 @@ export const sweepOverdue = async (force = false) => {
           { limit: 200 }
         );
         const ids = (page.items || []).filter((r) => !r.deleted).map((r) => r.id);
-        if (ids.length > 0) {
-          await base44.entities[name].updateMany({ id: { $in: ids } }, { $set: { status: "Overdue" } });
+        for (let i = 0; i < ids.length; i += 150) {
+          await base44.entities[name].updateMany({ id: { $in: ids.slice(i, i + 150) } }, { $set: { status: "Overdue" } });
         }
       } catch {
         // Skip an entity the caller cannot read.

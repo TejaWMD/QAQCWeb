@@ -83,7 +83,7 @@ export default function PackagingStock() {
       setPendingCount(pendingList.length);
       setSettings(loadedSettings);
     } catch (e) {
-      toast({ title: "Could not load stock", description: e?.message || "Please try again.", variant: "destructive" });
+      if (!silent) toast({ title: "Could not load stock", description: e?.message || "Please try again.", variant: "destructive" });
     } finally {
       if (!silent) setLoading(false);
     }
@@ -93,11 +93,19 @@ export default function PackagingStock() {
     let active = true;
     load();
     loadUnitOptions().then((opts) => { if (active) setUnits(opts.map((o) => o.value)); }).catch(() => {});
-    const safeReload = () => { if (active) load(true); };
+    let timer = null;
+    const safeReload = () => {
+      if (!active) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (active) load(true);
+      }, 300);
+    };
     const unsubItem = base44.entities.PackagingItem.subscribe?.(safeReload);
     const unsubApproval = base44.entities.PackagingApproval.subscribe?.(safeReload);
     return () => {
       active = false;
+      if (timer) clearTimeout(timer);
       if (typeof unsubItem === "function") unsubItem();
       if (typeof unsubApproval === "function") unsubApproval();
     };
@@ -124,8 +132,8 @@ export default function PackagingStock() {
     setBusy(true);
     try {
       const [history, approvals] = await Promise.all([
-        base44.entities.PackagingMovement.filter({ item_id: deleting.id }, { limit: 1 }),
-        base44.entities.PackagingApproval.filter({ item_id: deleting.id }, { limit: 1 }),
+        base44.entities.PackagingMovement.filter({ item_id: deleting.id }, { limit: 1, throwOnError: true }),
+        base44.entities.PackagingApproval.filter({ item_id: deleting.id }, { limit: 1, throwOnError: true }),
       ]);
       if ((history.items || []).length || (approvals.items || []).length) {
         await base44.entities.PackagingItem.update(deleting.id, { active: false });
@@ -137,7 +145,7 @@ export default function PackagingStock() {
         await audit("Deleted", deleting.id, `Deleted ${deleting.item_code}`);
       }
       setDeleting(null);
-      load();
+      await load();
     } catch (e) {
       toast({ title: "Could not remove item", description: e?.message || "Please try again.", variant: "destructive" });
     } finally {

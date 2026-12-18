@@ -50,12 +50,20 @@ export default function EcomPackerTab() {
   const [error, setError] = useState('');
   const [packing, setPacking] = useState(false);
   const [packers, setPackers] = useState([]);
+  const [packersError, setPackersError] = useState('');
 
   useEffect(() => {
     ecommerceService
       .listPackers()
-      .then(setPackers)
-      .catch(() => {});
+      .then((list) => {
+        setPackers(list);
+        setPackersError('');
+      })
+      .catch((err) => {
+        const msg = err?.message || 'Failed to load packers.';
+        setPackersError(msg);
+        toast.error(msg);
+      });
   }, []);
 
   const handleOrderScan = async (code) => {
@@ -79,7 +87,13 @@ export default function EcomPackerTab() {
   };
 
   const markPacked = async () => {
-    if (!order) return;
+    if (!order || packing) return;
+    if (packersError && order.packer_name && !isAdmin) {
+      const msg = 'Cannot verify packer assignment because packer list failed to load. Please refresh.';
+      setError(msg);
+      toast.error(msg);
+      return;
+    }
     setPacking(true);
     setError('');
     try {
@@ -101,7 +115,9 @@ export default function EcomPackerTab() {
         newValue: 'packed',
       });
     } catch (err) {
-      setError(err?.message || 'Failed to mark order as packed.');
+      const msg = err?.message || 'Failed to mark order as packed.';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setPacking(false);
     }

@@ -30,10 +30,10 @@ export async function deleteWarehouseRackSafely(rack) {
   const code = rack.rack_code;
 
   const [whCount, pkgCount, pkgMovCount, wmsCount] = await Promise.all([
-    code ? base44.entities.GoodsReceipt.count({ rack_location: code, deleted: { $ne: true } }).catch(() => 0) : 0,
-    code ? base44.entities.PackagingItem.count({ default_rack: code, deleted: { $ne: true } }).catch(() => 0) : 0,
-    code ? base44.entities.PackagingMovement.count({ rack_location: code, deleted: { $ne: true } }).catch(() => 0) : 0,
-    code ? base44.entities.WmsStockItem.count({ rack: code, deleted: { $ne: true }, status: { $ne: "shipped" } }).catch(() => 0) : 0,
+    code ? base44.entities.GoodsReceipt.count({ rack_location: code, deleted: { $ne: true } }, { throwOnError: true }) : 0,
+    code ? base44.entities.PackagingItem.count({ default_rack: code, deleted: { $ne: true } }, { throwOnError: true }) : 0,
+    code ? base44.entities.PackagingMovement.count({ rack_location: code, deleted: { $ne: true } }, { throwOnError: true }) : 0,
+    code ? base44.entities.WmsStockItem.count({ rack: code, deleted: { $ne: true }, status: { $ne: "shipped" } }, { throwOnError: true }) : 0,
   ]);
 
   const refCount = (whCount || 0) + (pkgCount || 0) + (pkgMovCount || 0) + (wmsCount || 0);
@@ -76,13 +76,14 @@ export async function archiveProductSafely(product, deletedBy = "Admin") {
 export async function archiveMachineSafely(machineId, machineName) {
   if (!machineId) return;
   if (machineName) {
-    const { data: activeOrders } = await supabase
+    const { data: activeOrders, error: ordersErr } = await supabase
       .from("production_orders")
       .select("id, order_number, status")
       .eq("machine", machineName)
       .neq("deleted", true)
       .in("status", ["Planned", "In Progress"])
       .limit(5);
+    if (ordersErr) throw new Error(ordersErr.message);
 
     if (activeOrders && activeOrders.length > 0) {
       const nums = activeOrders.map((o) => o.order_number || o.id).join(", ");

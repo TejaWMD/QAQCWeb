@@ -90,7 +90,7 @@ export default function OvertimeRecord() {
       });
       setLogs(mapped.filter((l) => l.ot_duration_hours > 0));
     } catch (err) {
-      toast.error(err?.message || "Failed to load overtime records.");
+      if (!silent) toast.error(err?.message || "Failed to load overtime records.");
     } finally {
       if (!silent) setLoading(false);
     }

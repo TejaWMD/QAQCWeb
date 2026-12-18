@@ -58,7 +58,6 @@ export default defineConfig({
       'sonner',
       'xlsx',
       'html2canvas',
-      'next-themes',
     ],
   },
   resolve: {
@@ -85,7 +84,7 @@ export default defineConfig({
           if (normId.includes('/date-fns/')) return 'vendor-date';
           if (normId.includes('/lucide-react/')) return 'vendor-icons';
           if (normId.includes('/react-router') || normId.includes('/react-dom/') || normId.includes('/react/') || normId.includes('/scheduler/')) return 'vendor-react';
-          return 'vendor-misc';
+          return undefined;
         },
       },
     },

@@ -147,7 +147,7 @@ function ResultBanner({ result, label }) {
 
 // One-time historical CSV import with automatic deduplication against existing
 // Supabase records so re-uploading the same file never creates duplicate rows.
-export default function CsvImportPanel({ config }) {
+export default function CsvImportPanel({ config, onImported }) {
   const { entity, label, fields, required, dedupKey } = config;
   const { user } = useAuth();
   const { toast } = useToast();
@@ -259,6 +259,9 @@ export default function CsvImportPanel({ config }) {
     }
     setImporting(false);
     setResult({ created, duplicatesSkipped, ignoredSummary, rowErrors });
+    if (created > 0) {
+      onImported?.({ entity, created });
+    }
     try {
       const now = new Date();
       await base44.entities.AuditLog.create({

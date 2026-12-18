@@ -491,7 +491,7 @@ function startSharedNotificationWatchers() {
     const changedKey = payload?.new?.key || payload?.old?.key;
     if (changedKey && changedKey !== STORAGE_KEY) return;
     dispatchNotificationChange();
-  });
+  }, 0);
 }
 
 function stopSharedNotificationWatchers() {

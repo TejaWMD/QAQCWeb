@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -25,9 +26,21 @@ export default function RackSettingsCard() {
     }
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+    let timer = null;
+    const unsub = base44.entities.WarehouseRack.subscribe(() => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => load(), 300);
+    });
+    return () => {
+      if (timer) clearTimeout(timer);
+      unsub?.();
+    };
+  }, []);
 
   const add = async () => {
+    if (busy) return;
     const cleanCode = code.trim();
     if (!cleanCode) return setError("Rack code is required.");
     const exists = racks.some((r) => String(r.rack_code || "").trim().toLowerCase() === cleanCode.toLowerCase());
@@ -38,39 +51,54 @@ export default function RackSettingsCard() {
       await base44.entities.WarehouseRack.create({ rack_code: cleanCode, zone: zone.trim(), status: "Active" });
       setCode("");
       setZone("");
+      toast.success(`Rack "${cleanCode}" added.`);
       await load();
     } catch (e) {
-      setError(e?.message || "Could not add the rack.");
+      const msg = e?.message || "Could not add the rack.";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setBusy(false);
     }
   };
 
   const toggle = async (rack) => {
+    if (busy) return;
     setBusy(true);
     setError("");
     try {
-      await base44.entities.WarehouseRack.update(rack.id, { status: rack.status === "Active" ? "Inactive" : "Active" });
+      const nextStatus = rack.status === "Active" ? "Inactive" : "Active";
+      await base44.entities.WarehouseRack.update(rack.id, { status: nextStatus });
+      toast.success(`Rack "${rack.rack_code}" set to ${nextStatus}.`);
       await load();
     } catch (e) {
-      setError(e?.message || "Could not update rack status.");
+      const msg = e?.message || "Could not update rack status.";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setBusy(false);
     }
   };
 
   const remove = async (rack) => {
+    if (busy) return;
     if (!window.confirm(`Remove rack "${rack.rack_code}"?`)) return;
     setBusy(true);
     setError("");
     try {
       const res = await deleteWarehouseRackSafely(rack);
       if (res.action === "deactivated") {
-        setError(`Rack "${rack.rack_code}" is used by ${res.refCount} item(s) — set Inactive instead.`);
+        const msg = `Rack "${rack.rack_code}" is used by ${res.refCount} item(s) — set Inactive instead.`;
+        setError(msg);
+        toast.info(msg);
+      } else {
+        toast.success(`Rack "${rack.rack_code}" removed.`);
       }
       await load();
     } catch (e) {
-      setError(e?.message || "Could not remove the rack.");
+      const msg = e?.message || "Could not remove the rack.";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setBusy(false);
     }

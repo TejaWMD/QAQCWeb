@@ -1,28 +1,26 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef } from "react";
 import { Outlet, Link, Navigate, useLocation } from "react-router-dom";
 import { ShieldAlert } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { MODULES, canAccess, moduleForPath } from "@/lib/permissions";
 
 // Blocks the route when the signed-in member has not been assigned that module. The first
-// time the block is met, the account is re-read from the server, so a module an
-// administrator has just saved opens without signing in again.
+// time the block is met for a path, the account is silently re-read from the server so a
+// module an administrator has just saved opens without signing in again or unmounting routes.
 export default function ModuleGuard() {
   const { user, checkUserAuth } = useAuth();
   const location = useLocation();
-  const [rechecked, setRechecked] = useState(false);
+  const recheckedKeyRef = useRef("");
   const moduleKey = moduleForPath(location.pathname);
   const blocked = !!moduleKey && !canAccess(user, moduleKey);
+  const guardKey = `${user?.id || ""}:${location.pathname}`;
 
   useEffect(() => {
-    setRechecked(false);
-  }, [location.pathname]);
-
-  useEffect(() => {
-    if (!blocked || rechecked) return;
-    setRechecked(true);
-    checkUserAuth?.();
-  }, [blocked, rechecked, checkUserAuth]);
+    if (!blocked || !user?.id) return;
+    if (recheckedKeyRef.current === guardKey) return;
+    recheckedKeyRef.current = guardKey;
+    checkUserAuth?.({ silent: true });
+  }, [blocked, guardKey, user?.id, checkUserAuth]);
 
   if (!user?.id) {
     return <Navigate to="/" replace />;

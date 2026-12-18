@@ -140,25 +140,17 @@ export default function ProductPositiveRelease() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [relData, products, bats, batchRecRes, machineRows, itemRows, settingsDoc] = await Promise.all([
+      const [relData, products, bats, batchRecList, machineRows, itemRows, settingsDoc] = await Promise.all([
         loadQaSection('positive_releases', DEFAULT_POSITIVE_RELEASES),
-        productService.getActiveProducts().catch(() => []),
+        productService.getActiveProducts(),
         loadBatchOptions(),
-        supabase
-          .from('batch_records')
-          .select('batch_number, product_code, product_name, production_date, expiry_date, pcs_per_carton, quantity_cartons, carton_barcode')
-          .neq('deleted', true)
-          .order('created_at', { ascending: false })
-          .limit(500),
-        canEditDatasheet ? loadMachines().catch(() => []) : Promise.resolve([]),
-        canEditDatasheet ? loadPackagingItems().catch(() => []) : Promise.resolve([]),
+        base44.entities.BatchRecord.list({ sort: '-created_at', limit: 2000, throwOnError: true }),
+        canEditDatasheet ? loadMachines() : Promise.resolve([]),
+        canEditDatasheet ? loadPackagingItems() : Promise.resolve([]),
         canEditDatasheet
-          ? loadProductSettings().catch(() => ({ brands: [], channels: [] }))
+          ? loadProductSettings()
           : Promise.resolve({ brands: [], channels: [] }),
       ]);
-      if (batchRecRes.error) {
-        toast.error(`Failed to load batch records: ${batchRecRes.error.message}`);
-      }
       setReleases(Array.isArray(relData) ? relData : []);
       const activeProducts = Array.isArray(products)
         ? products.filter((p) => p.active !== false && p.status !== 'Inactive' && !p.hidden)
@@ -166,7 +158,7 @@ export default function ProductPositiveRelease() {
       setOpts({
         products: activeProducts,
         batches: bats,
-        batchRecords: batchRecRes.data || [],
+        batchRecords: Array.isArray(batchRecList) ? batchRecList : [],
       });
       if (canEditDatasheet) {
         setDsMeta({
@@ -185,6 +177,23 @@ export default function ProductPositiveRelease() {
 
   useEffect(() => {
     loadData();
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const unsub = base44.entities.FormConfig.subscribe((payload) => {
+      const changedKey = payload?.new?.key || payload?.old?.key;
+      if (changedKey && changedKey !== 'wmg_qa_haccp_positive_releases') return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        loadQaSection('positive_releases', DEFAULT_POSITIVE_RELEASES)
+          .then((relData) => {
+            if (Array.isArray(relData)) setReleases(relData);
+          })
+          .catch(() => {});
+      }, 300);
+    }, 0);
+    return () => {
+      if (timer) clearTimeout(timer);
+      unsub?.();
+    };
   }, [canEditDatasheet]);
 
   const persistReleases = async (next: PositiveReleaseRecord[]) => {
@@ -365,6 +374,8 @@ export default function ProductPositiveRelease() {
       setDecodedSummary(null);
       setVerification(null);
       setScanForm(EMPTY_SCAN_FORM);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to confirm positive release.');
     } finally {
       setSaving(false);
     }
@@ -403,6 +414,8 @@ export default function ProductPositiveRelease() {
       if (!ok) return;
       toast.success(`Updated ${editTarget.batch_number}`);
       setEditTarget(null);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to save changes.');
     } finally {
       setSaving(false);
     }
@@ -441,7 +454,7 @@ export default function ProductPositiveRelease() {
         owner: actor,
         status: 'Open',
       });
-      await createCapaDraft(user, {
+      const capa = await createCapaDraft(user, {
         title: `Product Hold: ${item.display_name || item.item_name} (${item.batch_number})`,
         source_module: 'Product Hold',
         production_line: '',
@@ -449,7 +462,11 @@ export default function ProductPositiveRelease() {
         description: item.remarks || 'Flagged Not In Control in Product Positive Release',
         source_record_id: hold?.id,
       });
-      toast.success(`Product Hold placed for batch ${item.batch_number} and CAPA draft raised.`);
+      if (capa) {
+        toast.success(`Product Hold placed for batch ${item.batch_number} and CAPA draft raised.`);
+      } else {
+        toast.warning(`Product Hold placed for batch ${item.batch_number}, but automatic CAPA draft creation failed.`);
+      }
     } catch (err: any) {
       toast.error(err?.message || 'Failed to place Product Hold.');
     }

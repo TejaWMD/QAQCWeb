@@ -31,6 +31,7 @@ export default function OperationLogs() {
   const [lineFilter, setLineFilter] = useState("");
   const [batchFilter, setBatchFilter] = useState("");
   const [empRev, setEmpRev] = useState(0);
+  const [deletingId, setDeletingId] = useState(null);
   const reloadTimerRef = useRef(null);
 
   useEffect(() => {
@@ -51,7 +52,7 @@ export default function OperationLogs() {
       const scoped = lineFilter ? items.filter((r) => matchesProductionLineFilter(r.production_line, lineFilter)) : items;
       setLogs(scoped);
     } catch (err) {
-      toast.error(err?.message || "Failed to load operation logs.");
+      if (!silent) toast.error(err?.message || "Failed to load operation logs.");
     } finally {
       if (!silent) setLoading(false);
     }
@@ -118,13 +119,17 @@ export default function OperationLogs() {
 
   // Removing a row removes the shift log session it came from, across every page.
   const handleDelete = async (id) => {
+    if (deletingId) return;
     if (!window.confirm("Delete this operation log and its linked shift, OT, and wastage records?")) return;
+    setDeletingId(id);
     try {
       await base44.functions.invoke("deleteShiftLog", { operationLogId: id });
       toast.success("Operation log deleted.");
       loadLogs(true);
     } catch (err) {
       toast.error(err?.message || "Failed to delete operation log.");
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -361,7 +366,7 @@ export default function OperationLogs() {
                           </Button>
                         )}
                         {isAdmin && (
-                          <Button variant="ghost" size="icon" aria-label="Delete record" onClick={() => handleDelete(log.id)} className="h-9 w-9 sm:h-8 sm:w-8 text-slate-400 hover:text-red-500">
+                          <Button variant="ghost" size="icon" aria-label="Delete record" disabled={deletingId === log.id} onClick={() => handleDelete(log.id)} className="h-9 w-9 sm:h-8 sm:w-8 text-slate-400 hover:text-red-500">
                             <Trash2 className="w-4 h-4" />
                           </Button>
                         )}

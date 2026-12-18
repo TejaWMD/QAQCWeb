@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { base44 } from "@/api/base44Client";
 import {
   listAllUsers,
   updateUserPermissions,
@@ -93,6 +94,7 @@ export default function UserManagement() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [draftPermissions, setDraftPermissions] = useState([]);
   const [saving, setSaving] = useState(false);
+  const [actionBusy, setActionBusy] = useState(false);
   const [feedback, setFeedback] = useState(null);
 
   // Add User modal state
@@ -135,6 +137,17 @@ export default function UserManagement() {
 
   useEffect(() => {
     loadUsers(false);
+    let timer = null;
+    const unsub = base44.entities.User.subscribe(() => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        listAllUsers().then(setUsers).catch(() => {});
+      }, 350);
+    });
+    return () => {
+      if (timer) clearTimeout(timer);
+      unsub?.();
+    };
   }, []);
 
   const selectedUser = useMemo(
@@ -242,6 +255,8 @@ export default function UserManagement() {
   };
 
   const handleRoleChange = async (u, nextRole) => {
+    if (actionBusy) return;
+    setActionBusy(true);
     setFeedback(null);
     try {
       const updated = await updateUserDetails(u.id, { role: nextRole });
@@ -266,10 +281,14 @@ export default function UserManagement() {
       const msg = err?.message || "Failed to update role.";
       setFeedback({ type: "error", message: msg });
       toast.error(msg);
+    } finally {
+      setActionBusy(false);
     }
   };
 
   const handleAppRoleChange = async (u, nextAppRole) => {
+    if (actionBusy) return;
+    setActionBusy(true);
     setFeedback(null);
     try {
       const roleDef = APP_ROLES.find((r) => r.key === nextAppRole);
@@ -304,11 +323,15 @@ export default function UserManagement() {
       const msg = err?.message || "Failed to update factory role.";
       setFeedback({ type: "error", message: msg });
       toast.error(msg);
+    } finally {
+      setActionBusy(false);
     }
   };
 
   const handleToggleSuspend = async (u) => {
+    if (actionBusy) return;
     const nextStatus = u.status === "suspended" ? "active" : "suspended";
+    setActionBusy(true);
     setFeedback(null);
     try {
       const updated = await updateUserDetails(u.id, { status: nextStatus });
@@ -328,11 +351,15 @@ export default function UserManagement() {
       toast.success(msg);
     } catch (err) {
       toast.error(err?.message || "Failed to update user status.");
+    } finally {
+      setActionBusy(false);
     }
   };
 
   const handleDeleteUser = async (u) => {
+    if (actionBusy) return;
     if (!window.confirm(`Remove user "${u.name}" (${u.email})? They will lose access immediately.`)) return;
+    setActionBusy(true);
     try {
       await softDeleteUser(u.id);
       setUsers((prev) => prev.filter((x) => x.id !== u.id));
@@ -349,6 +376,8 @@ export default function UserManagement() {
       toast.success(`Removed user ${u.name}.`);
     } catch (err) {
       toast.error(err?.message || "Failed to remove user.");
+    } finally {
+      setActionBusy(false);
     }
   };
 
@@ -697,9 +726,9 @@ export default function UserManagement() {
                     <div className="space-y-1">
                       <span className="text-xs font-medium text-[#64748B]">Account Role</span>
                       <Select
-                        value={selectedUser.role === "super_admin" ? "admin" : selectedUser.role}
+                        value={selectedUser.role === "super_admin" ? "admin" : selectedUser.role === "user" ? "staff" : (selectedUser.role || "staff")}
                         onValueChange={(val) => handleRoleChange(selectedUser, val)}
-                        disabled={selectedUser.id === currentUser?.id}
+                        disabled={actionBusy || selectedUser.id === currentUser?.id}
                       >
                         <SelectTrigger className="w-full h-10 sm:h-9 text-xs bg-white border-[#E2E8F0] text-[#0F294A]">
                           <SelectValue />
@@ -717,6 +746,7 @@ export default function UserManagement() {
                         <Select
                           value={selectedUser.app_role || "custom"}
                           onValueChange={(val) => handleAppRoleChange(selectedUser, val)}
+                          disabled={actionBusy}
                         >
                           <SelectTrigger className="w-full h-10 sm:h-9 text-xs bg-white border-[#E2E8F0] text-[#0F294A]">
                             <SelectValue />
@@ -738,6 +768,7 @@ export default function UserManagement() {
                         type="button"
                         variant="outline"
                         size="sm"
+                        disabled={actionBusy}
                         onClick={() => handleToggleSuspend(selectedUser)}
                         className="flex-1 sm:flex-none min-h-[38px] sm:min-h-[34px] text-xs border-[#E2E8F0]"
                       >
@@ -747,6 +778,7 @@ export default function UserManagement() {
                         type="button"
                         variant="outline"
                         size="sm"
+                        disabled={actionBusy}
                         onClick={() => handleDeleteUser(selectedUser)}
                         className="flex-1 sm:flex-none min-h-[38px] sm:min-h-[34px] text-xs border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
                       >

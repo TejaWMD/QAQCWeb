@@ -28,9 +28,12 @@ const DECISIONS = {
 export default function RequestDecisionDialog({ open, onOpenChange, request, user, onSaved }) {
   const [comment, setComment] = useState("");
   const [saving, setSaving] = useState(false);
+  const [openingEvidence, setOpeningEvidence] = useState(false);
   const [error, setError] = useState("");
 
   const openEvidence = async (file) => {
+    if (openingEvidence) return;
+    setOpeningEvidence(true);
     try {
       const uri = typeof file === "string" ? file : file?.uri || file?.file_uri;
       if (!uri) return;
@@ -42,6 +45,8 @@ export default function RequestDecisionDialog({ open, onOpenChange, request, use
       }
     } catch (err) {
       setError(err?.message || "Failed to open attached evidence.");
+    } finally {
+      setOpeningEvidence(false);
     }
   };
 
@@ -154,8 +159,9 @@ export default function RequestDecisionDialog({ open, onOpenChange, request, use
                 <button
                   key={idx}
                   type="button"
+                  disabled={openingEvidence}
                   onClick={() => openEvidence(f)}
-                  className="inline-flex items-center gap-1 min-h-[36px] sm:min-h-[28px] text-xs text-[#1D4ED8] hover:underline bg-white border border-[#E2E8F0] rounded px-2.5 py-1"
+                  className="inline-flex items-center gap-1 min-h-[36px] sm:min-h-[28px] text-xs text-[#1D4ED8] hover:underline bg-white border border-[#E2E8F0] rounded px-2.5 py-1 disabled:opacity-50"
                 >
                   <Paperclip className="w-3.5 h-3.5 shrink-0" />
                   <span className="truncate max-w-[200px]">

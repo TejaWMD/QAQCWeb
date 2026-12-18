@@ -389,6 +389,9 @@ export default function GenerateOrderDialog({
       const baseStartIso = fromLocalInput(`${tankDay}T${startTime || "08:00"}`);
       const nextStartByTank = new Map();
 
+      const payloads = [];
+      const auditMeta = [];
+
       for (const row of sequence) {
         const orderNumber = nextOrderNumber(runningOrders);
         const minutes = Math.max(15, Math.round(row.cookingHours * 60));
@@ -450,16 +453,31 @@ export default function GenerateOrderDialog({
           deleted: false,
         };
 
-        const created = await base44.entities.ProductionOrder.create(payload);
-        runningOrders.push(created || payload);
-        await logProductionAudit({
-          user,
-          action: "Created",
-          recordId: created?.id || "",
-          details: `${orderNumber} · ${row.product.product_name} · ${fmtQty(row.cartons)} cartons · ${row.batches} batch(es) · Batch: ${codes.join(", ")}`,
-          newValue: `${fmtDateTime(tankStart)} → ${fmtDateTime(endIso)}`,
+        payloads.push(payload);
+        runningOrders.push(payload);
+        auditMeta.push({
+          orderNumber,
+          productName: row.product.product_name,
+          cartons: row.cartons,
+          batches: row.batches,
+          codes,
+          tankStart,
+          endIso,
         });
       }
+
+      const createdRows = await base44.entities.ProductionOrder.bulkCreate(payloads);
+      await Promise.all(
+        auditMeta.map((meta, idx) =>
+          logProductionAudit({
+            user,
+            action: "Created",
+            recordId: createdRows?.[idx]?.id || "",
+            details: `${meta.orderNumber} · ${meta.productName} · ${fmtQty(meta.cartons)} cartons · ${meta.batches} batch(es) · Batch: ${meta.codes.join(", ")}`,
+            newValue: `${fmtDateTime(meta.tankStart)} → ${fmtDateTime(meta.endIso)}`,
+          }).catch(() => {})
+        )
+      );
 
       toast({
         title: `${sequence.length} Order(s) generated`,

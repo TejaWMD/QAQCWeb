@@ -27,22 +27,37 @@ const LAYOUT_HINTS =
   'F) batch | product | SKU | manufactured | expiry [| extra field]; ' +
   'G) [GTIN |] product | description | SKU | batch | expiry (Label Generator).';
 
+// Maps or strips ASCII control characters and BOM without triggering no-control-regex.
+function mapControlChars(str, mapper, skipTabAndNewlines = false) {
+  let out = '';
+  for (let i = 0; i < str.length; i += 1) {
+    const code = str.charCodeAt(i);
+    const isAsciiCtrl = code <= 0x1f || code === 0x7f;
+    const isSkipped = skipTabAndNewlines && (code === 0x09 || code === 0x0a || code === 0x0d);
+    if ((isAsciiCtrl && !isSkipped) || code === 0xfeff) {
+      out += mapper(code);
+    } else {
+      out += str[i];
+    }
+  }
+  return out;
+}
+
 // Shows CR, LF, STX/ETX and friends so a raw scanner payload can be read and copied.
 export function toVisibleEscapes(value) {
-  return String(value ?? '')
+  const escaped = String(value ?? '')
     .replace(/\\/g, '\\\\')
     .replace(/\r/g, '\\r')
     .replace(/\n/g, '\\n')
-    .replace(/\t/g, '\\t')
-    .replace(/[\u0000-\u001F\u007F\uFEFF]/g, (ch) => `\\x${ch.charCodeAt(0).toString(16).padStart(2, '0')}`);
+    .replace(/\t/g, '\\t');
+  return mapControlChars(escaped, (code) => `\\x${code.toString(16).padStart(2, '0')}`);
 }
 
 export function normalizeQrText(raw) {
-  return String(raw ?? '')
+  const cleaned = String(raw ?? '')
     .replace(/^(\]Q3|\]d2|\]C1)/i, '')
-    .replace(/[\r\n]+/g, ' ')
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\uFEFF]/g, '')
-    .trim();
+    .replace(/[\r\n]+/g, ' ');
+  return mapControlChars(cleaned, () => '', true).trim();
 }
 
 export function splitQrFields(raw) {

@@ -28,6 +28,17 @@ export const ACTUAL_PACKAGING_LINES = [
   "Tomyam Cup Sealer Line",
 ];
 
+const ACTUAL_PACKAGING_LINE_MAP = new Map(
+  ACTUAL_PACKAGING_LINES.map((line) => [line.toUpperCase(), line])
+);
+
+// Normalizes a Product Master line_type (e.g. "MAYO LINE") to its canonical display name ("Mayo Line").
+export const normalizePackagingLineName = (raw) => {
+  const cleaned = String(raw || "").trim();
+  if (!cleaned) return "";
+  return ACTUAL_PACKAGING_LINE_MAP.get(cleaned.toUpperCase()) || cleaned;
+};
+
 // "SA01 - Milan / Sufri Machine" -> "SA01"
 export const lineCode = (label) => String(label || "").split(" - ")[0].split(" ")[0];
 

@@ -21,8 +21,8 @@ export const productUsage = async (product) => {
   const results = await Promise.all(
     REFERENCING.map(async ([entity, label]) => {
       const [byId, byCode] = await Promise.all([
-        product.id ? base44.entities[entity].count({ product_id: product.id, deleted: { $ne: true } }).catch(() => 0) : 0,
-        product.product_code ? base44.entities[entity].count({ product_code: product.product_code, deleted: { $ne: true } }).catch(() => 0) : 0,
+        product.id ? base44.entities[entity].count({ product_id: product.id, deleted: { $ne: true } }, { throwOnError: true }) : 0,
+        product.product_code ? base44.entities[entity].count({ product_code: product.product_code, deleted: { $ne: true } }, { throwOnError: true }) : 0,
       ]);
       return { entity, label, count: Math.max(byId || 0, byCode || 0) };
     })
@@ -32,7 +32,7 @@ export const productUsage = async (product) => {
         item_code: product.product_code,
         status: { $ne: "shipped" },
         deleted: { $ne: true },
-      }).catch(() => 0)
+      }, { throwOnError: true })
     : 0;
   if (wmsCount > 0) {
     results.push({ entity: "WmsStockItem", label: "active WMS stock batch(es)", count: wmsCount });
@@ -59,10 +59,12 @@ export const deleteProduct = async ({ product, user }) => {
   const usage = await productUsage(product);
   if (usage.length) return { blocked: true, usage };
   const now = new Date().toISOString();
-  await Promise.all([
+  const [salesRes, invRes] = await Promise.all([
     supabase.from("sales_planning").update({ deleted: true, updated_at: now }).eq("product_id", product.id),
     supabase.from("finished_goods_inventory").update({ deleted: true, updated_at: now }).eq("product_id", product.id),
-  ]).catch(() => {});
+  ]);
+  if (salesRes.error) throw new Error(`Failed to archive sales planning links: ${salesRes.error.message}`);
+  if (invRes.error) throw new Error(`Failed to archive inventory links: ${invRes.error.message}`);
   await productService.softDeleteProduct(product.id, actingUserName(user));
   await logProductAudit({
     user,
@@ -78,10 +80,12 @@ export const deleteProduct = async ({ product, user }) => {
 export const restoreProduct = async ({ product, user }) => {
   await productService.restoreProduct(product.id);
   const now = new Date().toISOString();
-  await Promise.all([
+  const [salesRes, invRes] = await Promise.all([
     supabase.from("sales_planning").update({ deleted: false, updated_at: now }).eq("product_id", product.id),
     supabase.from("finished_goods_inventory").update({ deleted: false, updated_at: now }).eq("product_id", product.id),
-  ]).catch(() => {});
+  ]);
+  if (salesRes.error) throw new Error(`Failed to restore sales planning links: ${salesRes.error.message}`);
+  if (invRes.error) throw new Error(`Failed to restore inventory links: ${invRes.error.message}`);
   await logProductAudit({
     user,
     action: "Restored",

@@ -36,13 +36,19 @@ export default function EcomScanPad({
   const keepFocus = useCallback(() => {
     window.setTimeout(() => {
       const el = scanInputRef.current;
-      if (!el) return;
+      if (!el || !mountedRef.current) return;
       const active = document.activeElement;
-      const typingElsewhere =
+      const interactingElsewhere =
         !!active &&
         active !== el &&
-        (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable);
-      if (typingElsewhere) return;
+        (active.tagName === 'INPUT' ||
+          active.tagName === 'TEXTAREA' ||
+          active.tagName === 'SELECT' ||
+          active.tagName === 'BUTTON' ||
+          active.tagName === 'A' ||
+          active.isContentEditable ||
+          !!active.closest?.('button, select, a, [role="dialog"], [role="listbox"], [role="menu"]'));
+      if (interactingElsewhere) return;
       el.focus({ preventScroll: true });
     }, 0);
   }, []);
@@ -135,12 +141,24 @@ export default function EcomScanPad({
         try {
           await scanner.start({ facingMode: 'environment' }, config, onDecoded, () => {});
         } catch (primaryErr) {
+          if (!mountedRef.current || html5QrRef.current !== scanner) return;
           const cameras = await Html5Qrcode.getCameras();
+          if (!mountedRef.current || html5QrRef.current !== scanner) return;
           if (!cameras || cameras.length === 0) throw primaryErr;
           const backCam =
             cameras.find((c) => /back|rear|environment/i.test(c.label)) ||
             cameras[cameras.length - 1];
           await scanner.start(backCam.id, config, onDecoded, () => {});
+        }
+
+        if (!mountedRef.current || html5QrRef.current !== scanner) {
+          try {
+            if (scanner.isScanning) await scanner.stop();
+            scanner.clear();
+          } catch {
+            // ignore cleanup errors
+          }
+          return;
         }
 
         const container = document.getElementById(regionId);

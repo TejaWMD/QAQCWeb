@@ -54,8 +54,13 @@ export class ErrorBoundary extends React.Component {
               <Button
                 className="rounded-full bg-[#51426e] text-white hover:bg-[#3f3257] px-5"
                 onClick={() => {
+                  const hash = window.location.hash || "";
+                  if (!hash || hash === "#" || hash === "#/") {
+                    window.location.reload();
+                    return;
+                  }
                   this.setState({ hasError: false, error: null });
-                  window.location.href = `${import.meta.env.BASE_URL}#/`;
+                  window.location.hash = "#/";
                 }}
               >
                 Go to Dashboard

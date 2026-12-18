@@ -37,9 +37,9 @@ export default function Procurement() {
   const loadAll = async () => {
     try {
       const [s, r, o, mats, u] = await Promise.all([
-        supabase.from('suppliers').select('*').neq('deleted', true).order('name'),
-        supabase.from('purchase_requests').select('*').neq('deleted', true).order('created_at', { ascending: false }),
-        supabase.from('purchase_orders').select('*').neq('deleted', true).order('created_at', { ascending: false }),
+        supabase.from('suppliers').select('*').neq('deleted', true).order('name').limit(1000),
+        supabase.from('purchase_requests').select('*').neq('deleted', true).order('created_at', { ascending: false }).limit(1000),
+        supabase.from('purchase_orders').select('*').neq('deleted', true).order('created_at', { ascending: false }).limit(1000),
         loadMaterialAndPackagingOptions(),
         loadUnitOptions(),
       ]);
@@ -59,6 +59,20 @@ export default function Procurement() {
 
   useEffect(() => {
     loadAll();
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const schedule = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => loadAll(), 350);
+    };
+    const unsubs = [
+      base44.entities.Supplier.subscribe(schedule),
+      base44.entities.PurchaseRequest.subscribe(schedule),
+      base44.entities.PurchaseOrder.subscribe(schedule),
+    ];
+    return () => {
+      if (timer) clearTimeout(timer);
+      unsubs.forEach((u) => typeof u === 'function' && u());
+    };
   }, []);
 
   const [busy, setBusy] = useState(false);
@@ -82,6 +96,8 @@ export default function Procurement() {
       toast.success('Supplier added');
       setNewSup({ name: '', contact_person: '', phone: '', lead_time_days: '7' });
       loadAll();
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to add supplier.');
     } finally {
       setBusy(false);
     }
@@ -112,6 +128,8 @@ export default function Procurement() {
       toast.success('Purchase Request created');
       setNewPr({ material_name: '', packaging_item_id: null, required_quantity: '', unit: 'pcs', supplier_id: '' });
       loadAll();
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to create purchase request.');
     } finally {
       setBusy(false);
     }
@@ -156,6 +174,8 @@ export default function Procurement() {
       if (prErr) toast.error(`PO created (${poNumber}), but PR status update failed: ${prErr.message}`);
       else toast.success(`Converted to ${poNumber}`);
       loadAll();
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to convert purchase request to PO.');
     } finally {
       setBusy(false);
     }

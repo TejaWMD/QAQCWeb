@@ -59,6 +59,7 @@ export default function RecordsTable({
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
   const [editingRecord, setEditingRecord] = useState(null);
+  const [busyId, setBusyId] = useState(null);
   const [statusFilter, setStatusFilter] = useState(() => {
     const fromUrl = searchParams.get("status");
     return statuses && statuses.includes(fromUrl) ? fromUrl : "all";
@@ -76,7 +77,9 @@ export default function RecordsTable({
           .map((r) => r.id);
         if (ids.length > 0) {
           const idSet = new Set(ids);
-          await base44.entities[entity].updateMany({ id: { $in: ids } }, { $set: { status: "Overdue" } });
+          for (let i = 0; i < ids.length; i += 150) {
+            await base44.entities[entity].updateMany({ id: { $in: ids.slice(i, i + 150) } }, { $set: { status: "Overdue" } });
+          }
           setRecords((prev) => prev.map((r) => (idSet.has(r.id) ? { ...r, status: "Overdue" } : r)));
           await logSystemAction({
             module: title,
@@ -91,7 +94,7 @@ export default function RecordsTable({
         }
       }
     } catch (err) {
-      toast.error(err?.message || `Failed to load ${title || "records"}.`);
+      if (!silent) toast.error(err?.message || `Failed to load ${title || "records"}.`);
     } finally {
       if (!silent) setLoading(false);
     }
@@ -190,6 +193,7 @@ export default function RecordsTable({
   };
 
   const changeStatus = async (record, status) => {
+    if (busyId === record.id) return;
     if (guard) {
       const error = guard(record, status);
       if (error) {
@@ -197,6 +201,7 @@ export default function RecordsTable({
         return;
       }
     }
+    setBusyId(record.id);
     try {
       const prev = record.status || "";
       const nowIso = new Date().toISOString();
@@ -216,11 +221,15 @@ export default function RecordsTable({
       toast.success(`Status updated to "${status}" (${new Date(nowIso).toLocaleString()}).`);
     } catch (err) {
       toast.error(err?.message || "Failed to update status.");
+    } finally {
+      setBusyId(null);
     }
   };
 
   const remove = async (record) => {
+    if (busyId === record.id) return;
     if (!window.confirm("Delete this record?")) return;
+    setBusyId(record.id);
     try {
       await deleteEntityWithCleanup(entity, record.id);
       await audit("Deleted", record.id, "Record deleted");
@@ -228,6 +237,8 @@ export default function RecordsTable({
       toast.success("Record deleted successfully.");
     } catch (err) {
       toast.error(err?.message || "Failed to delete record.");
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -310,7 +321,7 @@ export default function RecordsTable({
                 ))}
                 <TableCell className="whitespace-nowrap">
                   {statuses && canEdit && canChangeRecord(user, record) ? (
-                    <Select value={record.status || statuses[0]} onValueChange={(v) => changeStatus(record, v)}>
+                    <Select value={record.status || statuses[0]} disabled={busyId === record.id} onValueChange={(v) => changeStatus(record, v)}>
                       <SelectTrigger className="min-h-[38px] h-9 w-[145px] bg-white border-[#E2E8F0] text-[#0F294A] text-xs">
                         <SelectValue />
                       </SelectTrigger>
@@ -341,6 +352,7 @@ export default function RecordsTable({
                       <Button
                         size="icon"
                         variant="ghost"
+                        disabled={busyId === record.id}
                         onClick={() => remove(record)}
                         className="text-rose-600 hover:text-rose-600 hover:bg-rose-600/10 h-9 w-9 p-0"
                         title="Delete record"

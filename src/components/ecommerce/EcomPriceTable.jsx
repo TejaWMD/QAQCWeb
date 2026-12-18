@@ -18,6 +18,7 @@ export default function EcomPriceTable({
   getFieldValue,
   onFieldChange,
   onDelete,
+  deletingId = null,
   onReorder,
 }) {
   const onDragEnd = (result) => {
@@ -117,14 +118,17 @@ export default function EcomPriceTable({
                             </button>
                           </td>
                           <td className="py-2.5 px-2 align-middle text-center">
-                            <button
-                              type="button"
-                              onClick={() => onDelete(product.id)}
-                              className="p-2 rounded-md text-rose-400 hover:bg-rose-500/15"
-                              title="Delete"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
+                            {!editMode && (
+                              <button
+                                type="button"
+                                disabled={deletingId === product.id}
+                                onClick={() => onDelete(product.id)}
+                                className="p-2 rounded-md text-rose-400 hover:bg-rose-500/15 disabled:opacity-50"
+                                title="Delete"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
                           </td>
                         </tr>
                       )}

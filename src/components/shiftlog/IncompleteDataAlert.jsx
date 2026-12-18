@@ -33,6 +33,7 @@ export default function IncompleteDataAlert({ records, onDelete, onSaved }) {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [editing, setEditing] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
 
   const within = (r) => {
     const d = r.shift_date;
@@ -113,7 +114,16 @@ export default function IncompleteDataAlert({ records, onDelete, onSaved }) {
                         <Button
                           variant="ghost"
                           size="icon"
-                          onClick={() => onDelete && onDelete(record)}
+                          disabled={deletingId === record.id}
+                          onClick={async () => {
+                            if (!onDelete || deletingId === record.id) return;
+                            setDeletingId(record.id);
+                            try {
+                              await onDelete(record);
+                            } finally {
+                              setDeletingId(null);
+                            }
+                          }}
                           className="text-red-500 hover:text-red-700 hover:bg-red-100 h-9 w-9 sm:h-7 sm:w-7"
                           title="Delete record">
                           <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />

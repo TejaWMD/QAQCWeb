@@ -60,6 +60,10 @@ export const ENTITY_TABLE_MAP: Record<string, string> = {
   CustomerOrder: 'customer_orders',
   DisciplineCase: 'discipline_cases',
   Downtime: 'downtimes',
+  EcomOrder: 'ecom_orders',
+  EcomOrderItem: 'ecom_order_items',
+  EcomPacker: 'ecom_packers',
+  EcomProduct: 'ecom_products',
   FillCheck: 'fill_checks',
   FinishedGoodsInventory: 'finished_goods_inventory',
   FormConfig: 'form_configs',
@@ -219,7 +223,7 @@ function stripVirtualFields(data: Record<string, any>, table?: string): Record<s
   if (!table || !TABLES_WITH_FULL_NAME.has(table)) {
     delete clean.full_name;
   }
-  if (table && !TABLES_WITH_NAME.has(table) && clean.description !== undefined) {
+  if (table && !TABLES_WITH_NAME.has(table)) {
     delete clean.name;
   }
   for (const key of Object.keys(clean)) {
@@ -269,9 +273,9 @@ function applyOperators(q: any, col: string, val: Record<string, any>) {
   let out = q;
   let matched = false;
   for (const [op, v] of Object.entries(val)) {
-    matched = true;
     switch (op) {
       case '$ne':
+        matched = true;
         if (v === null || typeof v === 'boolean') {
           // PostgREST `.neq(col, true)` excludes rows where `col IS NULL`; `.not(col, 'is', bool)` preserves NULLs.
           out = out.not(col, 'is', v);
@@ -282,22 +286,32 @@ function applyOperators(q: any, col: string, val: Record<string, any>) {
         }
         break;
       case '$eq':
+        matched = true;
         out = v === null ? out.is(col, null) : out.eq(col, v);
         break;
       case '$in':
+        matched = true;
         out = out.in(col, Array.isArray(v) ? v : [v]);
         break;
       case '$nin': {
-        const list = (Array.isArray(v) ? v : [v]).filter((item) => item !== undefined && item !== null);
+        matched = true;
+        const rawList = Array.isArray(v) ? v : [v];
+        const excludesNull = rawList.some((item) => item === null);
+        const list = rawList.filter((item) => item !== undefined && item !== null);
         if (list.length > 0) {
           const encoded = list
             .map((item) => (typeof item === 'string' ? `"${orSafe(item).replace(/"/g, '\\"')}"` : String(item)))
             .join(',');
-          out = out.or(`${col}.is.null,${col}.not.in.(${encoded})`);
+          out = excludesNull
+            ? out.not(col, 'is', null).not(col, 'in', `(${encoded})`)
+            : out.or(`${col}.is.null,${col}.not.in.(${encoded})`);
+        } else if (excludesNull) {
+          out = out.not(col, 'is', null);
         }
         break;
       }
       case '$gt': {
+        matched = true;
         const bound =
           DATE_ONLY_COLS.has(col) && typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
             ? `${v}T23:59:59.999Z`
@@ -306,6 +320,7 @@ function applyOperators(q: any, col: string, val: Record<string, any>) {
         break;
       }
       case '$gte': {
+        matched = true;
         const bound =
           DATE_ONLY_COLS.has(col) && typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
             ? `${v}T00:00:00.000Z`
@@ -314,6 +329,7 @@ function applyOperators(q: any, col: string, val: Record<string, any>) {
         break;
       }
       case '$lt': {
+        matched = true;
         const bound =
           DATE_ONLY_COLS.has(col) && typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
             ? `${v}T00:00:00.000Z`
@@ -322,6 +338,7 @@ function applyOperators(q: any, col: string, val: Record<string, any>) {
         break;
       }
       case '$lte': {
+        matched = true;
         const bound =
           DATE_ONLY_COLS.has(col) && typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
             ? `${v}T23:59:59.999Z`
@@ -330,12 +347,17 @@ function applyOperators(q: any, col: string, val: Record<string, any>) {
         break;
       }
       case '$regex':
+        matched = true;
         out = out.ilike(col, regexToLike(String(v)));
         break;
       case '$exists':
+        matched = true;
         out = v ? out.not(col, 'is', null) : out.is(col, null);
         break;
       default:
+        if (op.startsWith('$')) {
+          throw new Error(`Unsupported query operator "${op}" on column "${col}"`);
+        }
         break;
     }
   }
@@ -373,8 +395,20 @@ function applyQueryFilters(qb: any, query: Record<string, any> = {}) {
           else if (v && typeof v === 'object' && '$lt' in v) subParts.push(`${col}.lt.${orSafe(dateBound(col, '$lt', v.$lt))}`);
           else if (v && typeof v === 'object' && '$lte' in v) subParts.push(`${col}.lte.${orSafe(dateBound(col, '$lte', v.$lte))}`);
           else if (v && typeof v === 'object' && '$in' in v && Array.isArray(v.$in) && v.$in.length > 0) {
-            const list = v.$in.map((x: any) => `"${orSafe(x).replace(/"/g, '\\"')}"`).join(',');
+            const list = v.$in.map((x: any) => (typeof x === 'string' ? `"${orSafe(x).replace(/"/g, '\\"')}"` : orSafe(x))).join(',');
             subParts.push(`${col}.in.(${list})`);
+          } else if (v && typeof v === 'object' && '$nin' in v) {
+            const rawList = Array.isArray(v.$nin) ? v.$nin : [v.$nin];
+            const excludesNull = rawList.some((x: any) => x === null);
+            const list = rawList.filter((x: any) => x !== undefined && x !== null);
+            if (list.length > 0) {
+              const encoded = list.map((x: any) => (typeof x === 'string' ? `"${orSafe(x).replace(/"/g, '\\"')}"` : orSafe(x))).join(',');
+              subParts.push(excludesNull ? `and(${col}.not.is.null,${col}.not.in.(${encoded}))` : `or(${col}.is.null,${col}.not.in.(${encoded}))`);
+            } else if (excludesNull) {
+              subParts.push(`${col}.not.is.null`);
+            }
+          } else if (v && typeof v === 'object' && '$exists' in v) {
+            subParts.push(v.$exists ? `${col}.not.is.null` : `${col}.is.null`);
           } else if (v === null) subParts.push(`${col}.is.null`);
           else if (DATE_ONLY_COLS.has(col) && typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) {
             subParts.push(`and(${col}.gte.${v}T00:00:00.000Z,${col}.lte.${v}T23:59:59.999Z)`);
@@ -443,30 +477,53 @@ export function createSupabaseEntity(entityName: string) {
       !opts.includeDeleted && !('deleted' in (query || {}))
         ? { ...(query || {}), deleted: { $ne: true } }
         : query || {};
-    const exec = async (withOrder: boolean) => {
+    const targetLimit = opts.limit || 0;
+    const PAGE_SIZE = 1000;
+
+    const execRange = async (withOrder: boolean, from: number, to: number) => {
       let q = supabase.from(table).select('*');
       q = applyQueryFilters(q, effectiveQuery);
       if (withOrder) q = q.order(column, { ascending });
-      if (opts.limit) q = q.range(offset, offset + opts.limit); // limit + 1 rows, to detect more
+      q = q.range(from, to);
       return await q;
     };
-    let { data, error } = await exec(true);
+
+    const fetchAllPages = async (withOrder: boolean) => {
+      const targetTotal = targetLimit > 0 ? targetLimit + 1 : PAGE_SIZE;
+      const collected: any[] = [];
+      let cursorOffset = offset;
+      while (collected.length < targetTotal) {
+        const remaining = targetTotal - collected.length;
+        const batchSize = Math.min(PAGE_SIZE, remaining);
+        const { data, error } = await execRange(withOrder, cursorOffset, cursorOffset + batchSize - 1);
+        if (error) return { data: null, error };
+        const pageRows = data || [];
+        collected.push(...pageRows);
+        if (pageRows.length < batchSize) break;
+        cursorOffset += pageRows.length;
+      }
+      return { data: collected, error: null };
+    };
+
+    let useOrder = true;
+    let { data, error } = await fetchAllPages(true);
     const missingOrderCol = error ? extractMissingColumn(error.message) : null;
     if (error && ((missingOrderCol && missingOrderCol === column) || (!missingOrderCol && /order/i.test(error.message || '')))) {
-      const retry = await exec(false);
+      useOrder = false;
+      const retry = await fetchAllPages(false);
       data = retry.data;
       error = retry.error;
     }
     if (error) {
-      console.error(`[Supabase:${table}] ${label} error:`, error.message);
+      console.error(`[Supabase:${table}] ${label} error (${useOrder ? 'ordered' : 'unordered'}):`, error.message);
       notifyReadError(table, label, error.message);
       if (opts.throwOnError) throw new Error(error.message);
       return withPage([] as any[], { error: error.message });
     }
     const all = (data || []).map(normalizeRow);
-    const hasMore = !!opts.limit && all.length > opts.limit;
-    const rows = hasMore ? all.slice(0, opts.limit) : all;
-    return withPage(rows, { has_more: hasMore, next_cursor: hasMore ? String(offset + opts.limit) : null });
+    const hasMore = !!targetLimit && all.length > targetLimit;
+    const rows = hasMore ? all.slice(0, targetLimit) : all;
+    return withPage(rows, { has_more: hasMore, next_cursor: hasMore ? String(offset + targetLimit) : null });
   };
 
   const entity = {
@@ -474,14 +531,30 @@ export function createSupabaseEntity(entityName: string) {
       const opts = parseOptions(sortOrOpts, limit, '-created_at');
       if (opts.distinct) {
         const col = colName(opts.distinct);
-        const execDistinct = async (filterDeleted: boolean) => {
-          let dq = supabase.from(table).select(col);
-          if (filterDeleted) dq = dq.not('deleted', 'is', true);
-          return dq.limit(opts.limit || 5000);
+        const maxDistinctRows = opts.limit || 5000;
+        const PAGE_SIZE = 1000;
+        const fetchDistinctPages = async (filterDeleted: boolean) => {
+          const collected: any[] = [];
+          let cursorOffset = 0;
+          while (collected.length < maxDistinctRows) {
+            const batchSize = Math.min(PAGE_SIZE, maxDistinctRows - collected.length);
+            let dq = supabase.from(table).select(col);
+            if (filterDeleted) dq = dq.not('deleted', 'is', true);
+            const { data: pageData, error: pageError } = await dq.range(
+              cursorOffset,
+              cursorOffset + batchSize - 1
+            );
+            if (pageError) return { data: null, error: pageError };
+            const rows = pageData || [];
+            collected.push(...rows);
+            if (rows.length < batchSize) break;
+            cursorOffset += rows.length;
+          }
+          return { data: collected, error: null };
         };
-        let { data, error } = await execDistinct(!opts.includeDeleted);
+        let { data, error } = await fetchDistinctPages(!opts.includeDeleted);
         if (error && extractMissingColumn(error.message) === 'deleted') {
-          const retry = await execDistinct(false);
+          const retry = await fetchDistinctPages(false);
           data = retry.data;
           error = retry.error;
         }
@@ -501,7 +574,7 @@ export function createSupabaseEntity(entityName: string) {
       return run(query, parseOptions(sortOrOpts, limit, '-created_at'), 'filter');
     },
 
-    async count(query: Record<string, any> = {}) {
+    async count(query: Record<string, any> = {}, opts: { throwOnError?: boolean } = {}) {
       let q = supabase.from(table).select('id', { count: 'exact', head: true });
       const effectiveQuery = !('deleted' in (query || {})) ? { ...(query || {}), deleted: { $ne: true } } : query || {};
       q = applyQueryFilters(q, effectiveQuery);
@@ -509,6 +582,7 @@ export function createSupabaseEntity(entityName: string) {
       if (error) {
         console.error(`[Supabase:${table}] count error:`, error.message);
         notifyReadError(table, 'count', error.message);
+        if (opts.throwOnError) throw new Error(error.message);
         return 0;
       }
       return count || 0;
@@ -578,6 +652,15 @@ export function createSupabaseEntity(entityName: string) {
     },
 
     async updateMany(query: Record<string, any> = {}, change: Record<string, any> = {}) {
+      const inIds = Array.isArray(query?.id?.$in) && Object.keys(query).length === 1 ? query.id.$in : null;
+      if (inIds && inIds.length > 150) {
+        let totalUpdated = 0;
+        for (let i = 0; i < inIds.length; i += 150) {
+          const res = await entity.updateMany({ id: { $in: inIds.slice(i, i + 150) } }, change);
+          totalUpdated += res.updated || 0;
+        }
+        return { updated: totalUpdated };
+      }
       let values = stripVirtualFields({ ...(change.$set || change), updated_at: new Date().toISOString() }, table);
       delete values.id;
       let coercedTime = false;
@@ -615,6 +698,15 @@ export function createSupabaseEntity(entityName: string) {
     },
 
     async deleteMany(query: Record<string, any> = {}) {
+      const inIds = Array.isArray(query?.id?.$in) && Object.keys(query).length === 1 ? query.id.$in : null;
+      if (inIds && inIds.length > 150) {
+        let totalDeleted = 0;
+        for (let i = 0; i < inIds.length; i += 150) {
+          const res = await entity.deleteMany({ id: { $in: inIds.slice(i, i + 150) } });
+          totalDeleted += res.deleted || 0;
+        }
+        return { deleted: totalDeleted };
+      }
       let q = supabase.from(table).delete();
       q = applyQueryFilters(q, query);
       const { data, error } = await q.select('id');

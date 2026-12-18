@@ -35,7 +35,8 @@ export const createCapaDraft = async (user, { title, source_module, production_l
       changes: [`Status: — → Open`, `Raised by: System`, `Source: ${source_module || "quality record"}`],
     });
     return created;
-  } catch {
+  } catch (err) {
+    console.error("[createCapaDraft] Failed to auto-create CAPA draft:", err?.message || err);
     return null;
   }
 };

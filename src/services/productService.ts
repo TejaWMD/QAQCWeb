@@ -104,23 +104,31 @@ let inFlightActiveProducts: Promise<Product[]> | null = null;
 let inFlightMachines: Promise<Machine[]> | null = null;
 
 export const productService = {
-  // Fetch active products (coalesces concurrent in-flight requests)
+  // Fetch active products (coalesces concurrent in-flight requests, paginates past 1000 rows)
   async getActiveProducts(): Promise<Product[]> {
     if (inFlightActiveProducts) return inFlightActiveProducts;
     inFlightActiveProducts = (async () => {
       try {
-        const { data, error } = await supabase
-          .from('products')
-          .select('*')
-          .neq('deleted', true)
-          .order('product_code', { ascending: true });
+        const PAGE = 1000;
+        const all: any[] = [];
+        for (let offset = 0; ; offset += PAGE) {
+          const { data, error } = await supabase
+            .from('products')
+            .select('*')
+            .neq('deleted', true)
+            .order('product_code', { ascending: true })
+            .range(offset, offset + PAGE - 1);
 
-        if (error) {
-          console.warn('Error fetching active products:', error.message);
-          notifyProductReadError('products', error.message);
-          return [];
+          if (error) {
+            console.warn('Error fetching active products:', error.message);
+            notifyProductReadError('products', error.message);
+            return all.map(normalizeProductRow);
+          }
+          const rows = data || [];
+          all.push(...rows);
+          if (rows.length < PAGE) break;
         }
-        return (data || []).map(normalizeProductRow);
+        return all.map(normalizeProductRow);
       } catch (err: any) {
         console.warn('Network error loading active products:', err?.message || err);
         notifyProductReadError('products', err?.message);
@@ -132,20 +140,28 @@ export const productService = {
     return inFlightActiveProducts;
   },
 
-  // Fetch all products (including deleted)
+  // Fetch all products (including deleted, paginates past 1000 rows)
   async getAllProducts(): Promise<Product[]> {
     try {
-      const { data, error } = await supabase
-        .from('products')
-        .select('*')
-        .order('product_code', { ascending: true });
+      const PAGE = 1000;
+      const all: any[] = [];
+      for (let offset = 0; ; offset += PAGE) {
+        const { data, error } = await supabase
+          .from('products')
+          .select('*')
+          .order('product_code', { ascending: true })
+          .range(offset, offset + PAGE - 1);
 
-      if (error) {
-        console.warn('Error fetching all products:', error.message);
-        notifyProductReadError('products', error.message);
-        return [];
+        if (error) {
+          console.warn('Error fetching all products:', error.message);
+          notifyProductReadError('products', error.message);
+          return all.map(normalizeProductRow);
+        }
+        const rows = data || [];
+        all.push(...rows);
+        if (rows.length < PAGE) break;
       }
-      return (data || []).map(normalizeProductRow);
+      return all.map(normalizeProductRow);
     } catch (err: any) {
       console.warn('Network error loading products:', err?.message || err);
       notifyProductReadError('products', err?.message);
@@ -346,18 +362,21 @@ export const productService = {
   // Soft delete product
   async softDeleteProduct(id: string, deletedBy: string): Promise<void> {
     const now = new Date().toISOString();
-    const { error } = await supabase
-      .from('products')
-      .update({
-        deleted: true,
-        active: false,
-        deleted_date: now,
-        deleted_by: deletedBy,
-        updated_at: now,
-      })
-      .eq('id', id);
-
-    if (error) {
+    let payload: Record<string, any> = {
+      deleted: true,
+      active: false,
+      deleted_date: now,
+      deleted_by: deletedBy,
+      updated_at: now,
+    };
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const { error } = await supabase.from('products').update(payload).eq('id', id);
+      if (!error) return;
+      const missingCol = extractMissingColumn(error);
+      if (missingCol && missingCol in payload) {
+        payload = dropMissingColumnRow(payload, missingCol);
+        continue;
+      }
       console.error('Error deleting product:', error);
       throw new Error(error.message || 'Failed to delete product.');
     }
@@ -365,19 +384,22 @@ export const productService = {
 
   // Restore soft-deleted product
   async restoreProduct(id: string): Promise<void> {
-    const { error } = await supabase
-      .from('products')
-      .update({
-        deleted: false,
-        active: true,
-        status: 'Active',
-        deleted_date: null,
-        deleted_by: null,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', id);
-
-    if (error) {
+    let payload: Record<string, any> = {
+      deleted: false,
+      active: true,
+      status: 'Active',
+      deleted_date: null,
+      deleted_by: null,
+      updated_at: new Date().toISOString(),
+    };
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const { error } = await supabase.from('products').update(payload).eq('id', id);
+      if (!error) return;
+      const missingCol = extractMissingColumn(error);
+      if (missingCol && missingCol in payload) {
+        payload = dropMissingColumnRow(payload, missingCol);
+        continue;
+      }
       console.error('Error restoring product:', error);
       throw new Error(error.message || 'Failed to restore product.');
     }
@@ -656,43 +678,58 @@ export const productService = {
   },
 
   async createMachine(payload: Partial<Machine>): Promise<Machine> {
-    const prepared = {
+    let prepared = sanitizeProductWrite({
       ...payload,
       status: payload.status || 'Active',
       deleted: false,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
-    };
-    const { data, error } = await supabase
-      .from('machines')
-      .insert(prepared)
-      .select()
-      .single();
-
-    if (error) {
-      console.error('Error creating machine in Supabase:', error);
-      throw new Error(error.message || 'Failed to create machine.');
+    }, true);
+    let lastError: any = null;
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const { data, error } = await supabase
+        .from('machines')
+        .insert(prepared)
+        .select()
+        .single();
+      if (!error) return data as Machine;
+      lastError = error;
+      const missingCol = extractMissingColumn(error);
+      if (missingCol && missingCol in prepared) {
+        prepared = dropMissingColumnRow(prepared, missingCol);
+        continue;
+      }
+      break;
     }
-    return data as Machine;
+    console.error('Error creating machine in Supabase:', lastError);
+    throw new Error(lastError?.message || 'Failed to create machine.');
   },
 
   async updateMachine(id: string, payload: Partial<Machine>): Promise<Machine> {
-    const prepared = {
+    let prepared = sanitizeProductWrite({
       ...payload,
       updated_at: new Date().toISOString(),
-    };
-    const { data, error } = await supabase
-      .from('machines')
-      .update(prepared)
-      .eq('id', id)
-      .select()
-      .single();
-
-    if (error) {
-      console.error('Error updating machine in Supabase:', error);
-      throw new Error(error.message || 'Failed to update machine.');
+    }, false);
+    delete prepared.id;
+    let lastError: any = null;
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const { data, error } = await supabase
+        .from('machines')
+        .update(prepared)
+        .eq('id', id)
+        .select()
+        .single();
+      if (!error) return data as Machine;
+      lastError = error;
+      const missingCol = extractMissingColumn(error);
+      if (missingCol && missingCol in prepared) {
+        prepared = dropMissingColumnRow(prepared, missingCol);
+        continue;
+      }
+      break;
     }
-    return data as Machine;
+    console.error('Error updating machine in Supabase:', lastError);
+    throw new Error(lastError?.message || 'Failed to update machine.');
   },
 
   async deleteMachine(id: string): Promise<void> {
@@ -772,10 +809,10 @@ export const productService = {
   },
 
   async updatePackagingItem(id: string, payload: Partial<PackagingItem> & Record<string, any>): Promise<PackagingItem> {
-    const prepared: Record<string, any> = {
+    let prepared: Record<string, any> = sanitizeProductWrite({
       ...payload,
       updated_at: new Date().toISOString(),
-    };
+    }, false);
     if (prepared.name !== undefined && prepared.description === undefined) {
       prepared.description = prepared.name;
     }
@@ -785,27 +822,37 @@ export const productService = {
     if (prepared.safety_stock !== undefined && prepared.min_level === undefined) {
       prepared.min_level = num(prepared.safety_stock);
     }
+    delete prepared.id;
     delete prepared.name;
     delete prepared.current_stock;
     delete prepared.safety_stock;
 
-    const { data, error } = await supabase
-      .from('packaging_items')
-      .update(prepared)
-      .eq('id', id)
-      .select()
-      .single();
-
-    if (error) {
-      console.error('Error updating packaging item in Supabase:', error);
-      throw new Error(error.message || 'Failed to update packaging item.');
+    let lastError: any = null;
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const { data, error } = await supabase
+        .from('packaging_items')
+        .update(prepared)
+        .eq('id', id)
+        .select()
+        .single();
+      if (!error) {
+        return {
+          ...data,
+          name: data.description || data.item_code || '',
+          current_stock: num(data.quantity),
+          safety_stock: num(data.min_level),
+        } as PackagingItem;
+      }
+      lastError = error;
+      const missingCol = extractMissingColumn(error);
+      if (missingCol && missingCol in prepared) {
+        prepared = dropMissingColumnRow(prepared, missingCol);
+        continue;
+      }
+      break;
     }
-    return {
-      ...data,
-      name: data.description || data.item_code || '',
-      current_stock: num(data.quantity),
-      safety_stock: num(data.min_level),
-    } as PackagingItem;
+    console.error('Error updating packaging item in Supabase:', lastError);
+    throw new Error(lastError?.message || 'Failed to update packaging item.');
   },
 
   async deletePackagingItem(id: string): Promise<void> {

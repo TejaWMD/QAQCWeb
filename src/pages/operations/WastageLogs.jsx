@@ -69,7 +69,7 @@ export default function WastageLogs() {
 
       setLogs(merged);
     } catch (err) {
-      toast.error(err?.message || "Failed to load wastage logs.");
+      if (!silent) toast.error(err?.message || "Failed to load wastage logs.");
     } finally {
       if (!silent) setLoading(false);
     }

@@ -120,6 +120,7 @@ export default function TaskMatrix({ embedded = false } = {}) {
   const [qaqcMembers, setQaqcMembers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [savingTask, setSavingTask] = useState(false);
+  const [busyTaskId, setBusyTaskId] = useState(null);
   const [viewMode, setViewMode] = useState(() => (canCompileAll ? "compiled" : "mine"));
   const [memberFilter, setMemberFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState(() => {
@@ -161,7 +162,7 @@ export default function TaskMatrix({ embedded = false } = {}) {
       const data = await base44.entities.Task.list("-created_date", 300);
       setTasks(Array.isArray(data) ? data : []);
     } catch (err) {
-      toast.error(err?.message || "Failed to load tasks.");
+      if (!silent) toast.error(err?.message || "Failed to load tasks.");
     } finally {
       if (!silent) setLoading(false);
     }
@@ -252,6 +253,8 @@ export default function TaskMatrix({ embedded = false } = {}) {
   }, [scopedTasks, categoryFilter]);
 
   const updateCategory = async (task, nextCategory) => {
+    if (busyTaskId === task.id) return;
+    setBusyTaskId(task.id);
     try {
       const oldStatus = normalizeCategory(task.status);
       await base44.entities.Task.update(task.id, { status: nextCategory });
@@ -274,6 +277,8 @@ export default function TaskMatrix({ embedded = false } = {}) {
       toast.success(`Task categorized as "${nextCategory}".`);
     } catch (err) {
       toast.error(err?.message || "Failed to update task status.");
+    } finally {
+      setBusyTaskId(null);
     }
   };
 
@@ -390,11 +395,13 @@ export default function TaskMatrix({ embedded = false } = {}) {
   };
 
   const handleDeleteTask = async (task) => {
+    if (busyTaskId === task.id) return;
     if (!canChangeRecord(user, task)) {
       toast.error("You don't have permission to delete this task.");
       return;
     }
     if (!window.confirm(`Delete to-do "${task.title}"?`)) return;
+    setBusyTaskId(task.id);
     try {
       await deleteEntityWithCleanup("Task", task.id);
       try {
@@ -416,6 +423,8 @@ export default function TaskMatrix({ embedded = false } = {}) {
       await load(true);
     } catch (err) {
       toast.error(err?.message || "Could not delete task.");
+    } finally {
+      setBusyTaskId(null);
     }
   };
 
@@ -573,6 +582,7 @@ export default function TaskMatrix({ embedded = false } = {}) {
                       <td className="px-4 py-3">
                         <Checkbox
                           checked={done}
+                          disabled={busyTaskId === t.id}
                           onCheckedChange={() => toggleDone(t)}
                           className="border-slate-600 data-[state=checked]:bg-emerald-500 data-[state=checked]:border-emerald-500"
                         />
@@ -597,7 +607,7 @@ export default function TaskMatrix({ embedded = false } = {}) {
                       </td>
                       <td className="px-4 py-3 text-slate-300 whitespace-nowrap">{dueLabel}</td>
                       <td className="px-4 py-3 whitespace-nowrap">
-                        <Select value={category} onValueChange={(v) => updateCategory(t, v)}>
+                        <Select value={category} disabled={busyTaskId === t.id} onValueChange={(v) => updateCategory(t, v)}>
                           <SelectTrigger className={`min-h-[36px] sm:min-h-[30px] w-[155px] text-[11px] font-medium px-2.5 ${meta.pill}`}>
                             <SelectValue />
                           </SelectTrigger>
@@ -619,8 +629,9 @@ export default function TaskMatrix({ embedded = false } = {}) {
                         </button>
                         <button
                           type="button"
+                          disabled={busyTaskId === t.id}
                           onClick={() => handleDeleteTask(t)}
-                          className="h-9 w-9 sm:h-8 sm:w-8 inline-flex items-center justify-center rounded text-slate-400 hover:text-rose-400 hover:bg-[#1e293b]"
+                          className="h-9 w-9 sm:h-8 sm:w-8 inline-flex items-center justify-center rounded text-slate-400 hover:text-rose-400 hover:bg-[#1e293b] disabled:opacity-50"
                           title="Delete task"
                         >
                           <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />

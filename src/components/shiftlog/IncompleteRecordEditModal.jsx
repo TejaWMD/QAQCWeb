@@ -16,12 +16,27 @@ import {
 import { Save } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { DEFAULT_EMPLOYEES, calculateNationalityOt, loadEmployees } from "@/lib/employeeList";
-import { productionLines, productNames, wasteComponents } from "@/lib/shiftLogConstants";
+import {
+  ACTUAL_PACKAGING_LINES,
+  normalizePackagingLineName,
+  productionLines,
+  productNames,
+  wasteComponents,
+} from "@/lib/shiftLogConstants";
 import { BASELINE_PACKAGING_LINES } from "@/lib/baselineCapacityData";
 import {
-  loadBatchOptions,
+  loadGeneratedBatchOptions,
   loadProductOptions,
 } from "@/lib/masterOptions";
+
+const MAX_REASONABLE_SHIFT_HOURS = 12;
+
+const toMinutes = (t) => {
+  if (!t || !String(t).includes(":")) return null;
+  const [h, m] = String(t).split(":").map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return null;
+  return h * 60 + m;
+};
 
 const TASK_CHECKLIST = [
   { key: "task_filled_packed", label: "Filled & Packed" },
@@ -44,7 +59,7 @@ export default function IncompleteRecordEditModal({ record, open, onClose, onSav
 
   useEffect(() => {
     if (!open || opts.products.length) return;
-    Promise.all([loadProductOptions(), loadBatchOptions(), loadEmployees().catch(() => DEFAULT_EMPLOYEES)])
+    Promise.all([loadProductOptions(), loadGeneratedBatchOptions(), loadEmployees().catch(() => DEFAULT_EMPLOYEES)])
       .then(([products, batches, employees]) => setOpts({ products, batches, employees }))
       .catch(() => {});
   }, [open, opts.products.length]);
@@ -80,7 +95,55 @@ export default function IncompleteRecordEditModal({ record, open, onClose, onSav
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const status = TASK_CHECKLIST.every((t) => form[t.key]) ? "complete" : "incomplete";
 
+  const packagingLineOptions = (() => {
+    const map = new Map();
+    const add = (val) => {
+      const cleaned = String(val || "").trim();
+      if (!cleaned) return;
+      const key = cleaned.toUpperCase();
+      if (!map.has(key)) map.set(key, cleaned);
+    };
+    ACTUAL_PACKAGING_LINES.forEach(add);
+    opts.products.forEach((p) => add(normalizePackagingLineName(p.line_type)));
+    productionLines.forEach(add);
+    BASELINE_PACKAGING_LINES.forEach(add);
+    add(form.production_line);
+    return Array.from(map.values());
+  })();
+
+  const handleProductChange = (nextProductName) => {
+    const match = opts.products.find(
+      (p) =>
+        p.product_name === nextProductName ||
+        p.product_code === nextProductName ||
+        p.label === nextProductName
+    );
+    const resolvedLine = normalizePackagingLineName(match?.line_type);
+    setForm((f) => ({
+      ...f,
+      product_name: nextProductName,
+      production_line: resolvedLine || f.production_line,
+    }));
+  };
+
+  const startMin = toMinutes(form.start_time);
+  const endMin = toMinutes(form.end_time);
+  const hasInvalidTimeRange = startMin !== null && endMin !== null && endMin <= startMin;
+  const shiftHours = startMin !== null && endMin !== null && endMin > startMin ? (endMin - startMin) / 60 : 0;
+
   const handleSave = async () => {
+    if (hasInvalidTimeRange) {
+      toast.error("End Time must be after Start Time.");
+      return;
+    }
+    if (
+      shiftHours > MAX_REASONABLE_SHIFT_HOURS &&
+      !window.confirm(
+        `The entered shift duration is ${shiftHours.toFixed(2)} hours (exceeds ${MAX_REASONABLE_SHIFT_HOURS} hours). Please verify the Start and End times (AM/PM). Save anyway?`
+      )
+    ) {
+      return;
+    }
     const cleaned = staffNames.map((n) => n.trim()).filter(Boolean);
     // Overtime is recomputed from the edited times using employee nationality rules;
     // wastage details carry over from the stored record because this modal does not edit them.
@@ -152,7 +215,7 @@ export default function IncompleteRecordEditModal({ record, open, onClose, onSav
             <SearchableSelect
               value={form.production_line}
               onValueChange={(v) => set("production_line", v)}
-              options={Array.from(new Set([...productionLines, ...BASELINE_PACKAGING_LINES]))}
+              options={packagingLineOptions}
               placeholder="Select line"
               searchPlaceholder="Search line..."
               allowCustom
@@ -161,18 +224,20 @@ export default function IncompleteRecordEditModal({ record, open, onClose, onSav
           <Field label="Product" required>
             <SearchableSelect
               value={form.product_name}
-              onValueChange={(v) => set("product_name", v)}
+              onValueChange={handleProductChange}
               options={
                 opts.products.length
                   ? opts.products.map((p) => ({
                       value: p.product_name,
                       label: p.product_name,
+                      sublabel: [p.brand, normalizePackagingLineName(p.line_type)].filter(Boolean).join(" · ") || undefined,
                     }))
                   : productNames
               }
               placeholder="Select product"
               searchPlaceholder="Search product..."
               allowCustom
+              showFullOptions
             />
           </Field>
           <Field label="Product Type / Size">
@@ -181,21 +246,42 @@ export default function IncompleteRecordEditModal({ record, open, onClose, onSav
           <Field label="Lot # (Batch)" required>
             <SearchableSelect
               value={form.batch_number}
-              onValueChange={(v) => set("batch_number", v)}
+              onValueChange={(v) => set("batch_number", String(v || "").trim().toUpperCase())}
               options={opts.batches}
               placeholder="Select or enter batch..."
-              searchPlaceholder="Search batch..."
+              searchPlaceholder="Search or type batch..."
+              emptyText="No matching batch. Type to add a custom batch."
               allowCustom
+              clearable
+              showFullOptions
             />
           </Field>
           <Field label="Staff Count" required>
             <Input type="number" min="1" value={form.staff_count} onChange={(e) => set("staff_count", e.target.value)} className="min-h-[44px] sm:min-h-[40px]" />
           </Field>
           <Field label="Start Time">
-            <Input type="time" value={form.start_time} onChange={(e) => set("start_time", e.target.value)} className="min-h-[44px] sm:min-h-[40px]" />
+            <Input
+              type="time"
+              value={form.start_time}
+              onChange={(e) => set("start_time", e.target.value)}
+              className={`min-h-[44px] sm:min-h-[40px] ${hasInvalidTimeRange ? "border-red-400 focus-visible:ring-red-400" : ""}`}
+            />
           </Field>
           <Field label="End Time">
-            <Input type="time" value={form.end_time} onChange={(e) => set("end_time", e.target.value)} className="min-h-[44px] sm:min-h-[40px]" />
+            <Input
+              type="time"
+              value={form.end_time}
+              onChange={(e) => set("end_time", e.target.value)}
+              className={`min-h-[44px] sm:min-h-[40px] ${hasInvalidTimeRange ? "border-red-400 focus-visible:ring-red-400" : ""}`}
+            />
+            {hasInvalidTimeRange && (
+              <p className="text-[11px] text-red-600 mt-1">End Time must be after Start Time.</p>
+            )}
+            {!hasInvalidTimeRange && shiftHours > MAX_REASONABLE_SHIFT_HOURS && (
+              <p className="text-[11px] text-amber-700 mt-1">
+                Duration is {shiftHours.toFixed(2)} hrs (&gt; {MAX_REASONABLE_SHIFT_HOURS} hrs). Please verify AM/PM.
+              </p>
+            )}
           </Field>
           <Field label="Planned Qty">
             <Input type="number" value={form.planned_qty} onChange={(e) => set("planned_qty", e.target.value)} className="min-h-[44px] sm:min-h-[40px]" />

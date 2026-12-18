@@ -452,10 +452,12 @@ export const undoImport = async ({ record, user }) => {
   const changes = record.changes || [];
   const createdIds = changes.filter((row) => row.action === "create").map((row) => row.product_id).filter(Boolean);
   if (createdIds.length) {
-    try {
-      await base44.entities.Product.deleteMany({ id: { $in: createdIds } });
-    } catch {
-      for (const id of createdIds) await base44.entities.Product.delete(id);
+    for (const idChunk of chunks(createdIds, 150)) {
+      try {
+        await base44.entities.Product.deleteMany({ id: { $in: idChunk } });
+      } catch {
+        for (const id of idChunk) await base44.entities.Product.delete(id);
+      }
     }
   }
   const restores = changes

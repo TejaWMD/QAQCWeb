@@ -10,6 +10,7 @@ export const MODULES = [
   { key: "production_schedule", label: "Production Schedule", path: "/production-schedule", description: "Day timeline per machine with drag-and-drop planning" },
   { key: "create_batch", label: "Label Generator", path: "/create-batch", description: "Generate batch labels and view batch records" },
   { key: "batch_scan", label: "Carton Barcode Lookup", path: "/batch-scan", description: "Scan EAN-13 carton barcode to view product & batch history" },
+  { key: "traceability", label: "Batch Traceability", path: "/traceability", description: "Trace finished batches, supplier lots, and forward/backward links" },
   { key: "yield_loss", label: "Residual Product Loss", path: "/yield-loss", description: "Residual product loss (planned vs actual cartons by batch number)" },
   { key: "recently_deleted", label: "Recently Deleted", path: "/recently-deleted", description: "Deleted production orders, restorable by Admin", adminOnly: true },
   { key: "shift_log", label: "Daily Packaging Entry", path: "/shift-log-draft", description: "Daily packaging line record entry" },
@@ -124,7 +125,7 @@ export const effectiveModuleKeys = (user) => {
   if (assigned.length > 0) {
     return [...new Set([...BASE_MODULE_KEYS, ...ASSIGNABLE_MODULE_KEYS.filter((key) => assigned.includes(key))])];
   }
-  const preset = ROLE_PRESETS[user?.app_role];
+  const preset = ROLE_PRESETS[appRoleOf(user)];
   if (preset) return [...BASE_MODULE_KEYS, ...preset];
   return [...BASE_MODULE_KEYS];
 };
@@ -132,8 +133,9 @@ export const effectiveModuleKeys = (user) => {
 // The merged Production Line Logs page also admits members who were granted any
 // of the six modules it now contains, so no one loses access in the reorg.
 const MODULE_ALIASES = {
-  production_line_logs: ["dashboard", "operation_record", "overtime_record", "wastage_records", "baseline_capacity", "activity_logs"],
+  production_line_logs: ["dashboard", "operation_record", "overtime_record", "wastage_records", "baseline_capacity", "activity_logs", "shift_log"],
   create_batch: ["batch_records"],
+  traceability: ["create_batch", "batch_scan", "qa_haccp", "yield_loss", "wms_warehouse", "production_orders", "production_line_logs"],
   qa_haccp: ["task_matrix"],
   task_matrix: ["qa_haccp"],
   ecommerce: [
@@ -163,7 +165,7 @@ export const canAccess = (user, key) => {
 };
 
 export const moduleForPath = (pathname) => {
-  if (pathname === "/rework-items-data") return "yield_loss";
+  if (pathname === "/rework-items-data") return "qa_haccp";
   return MODULES.find((m) => m.path === pathname)?.key || null;
 };
 

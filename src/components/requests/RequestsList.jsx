@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { canChangeRecord } from "@/lib/permissions";
@@ -57,6 +57,8 @@ const Details = ({ row }) => {
 
 // One merged table for all three request types, each row tagged with its type.
 export default function RequestsList({ rows, loading, user, onStatusChange, onEdit, onRemove, readOnly = false }) {
+  const [busyId, setBusyId] = useState(null);
+  const [openingId, setOpeningId] = useState(null);
   return (
     <div className="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden">
       <TableScrollBox>
@@ -95,24 +97,31 @@ export default function RequestsList({ rows, loading, user, onStatusChange, onEd
                     {(row.evidence_files || []).length > 0 && (
                       <button
                         type="button"
+                        disabled={openingId === row.id}
                         onClick={async () => {
-                          for (const f of row.evidence_files || []) {
-                            const uri = typeof f === "string" ? f : f?.uri || f?.file_uri;
-                            if (!uri) continue;
-                            try {
-                              const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl({ file_uri: uri });
-                              if (signed_url) {
-                                window.open(signed_url, "_blank", "noopener,noreferrer");
-                              } else {
-                                toast.error("Could not get download link for evidence file.");
+                          if (openingId === row.id) return;
+                          setOpeningId(row.id);
+                          try {
+                            for (const f of row.evidence_files || []) {
+                              const uri = typeof f === "string" ? f : f?.uri || f?.file_uri;
+                              if (!uri) continue;
+                              try {
+                                const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl({ file_uri: uri });
+                                if (signed_url) {
+                                  window.open(signed_url, "_blank", "noopener,noreferrer");
+                                } else {
+                                  toast.error("Could not get download link for evidence file.");
+                                }
+                              } catch (err) {
+                                toast.error(err?.message || "Failed to open attached evidence.");
                               }
-                            } catch (err) {
-                              toast.error(err?.message || "Failed to open attached evidence.");
                             }
+                          } finally {
+                            setOpeningId(null);
                           }
                         }}
                         title="Open attached evidence"
-                        className="inline-flex items-center gap-0.5 min-h-[28px] sm:min-h-[22px] text-[10px] text-[#1D4ED8] hover:underline border border-[#E2E8F0] bg-[#F8FAFC] rounded px-2 py-0.5 cursor-pointer"
+                        className="inline-flex items-center gap-0.5 min-h-[28px] sm:min-h-[22px] text-[10px] text-[#1D4ED8] hover:underline border border-[#E2E8F0] bg-[#F8FAFC] rounded px-2 py-0.5 cursor-pointer disabled:opacity-50"
                       >
                         <Paperclip className="w-3 h-3" />{row.evidence_files.length}
                       </button>
@@ -137,7 +146,19 @@ export default function RequestsList({ rows, loading, user, onStatusChange, onEd
                 </TableCell>
                 <TableCell className="whitespace-nowrap">
                   {!readOnly && canChangeRequestStatus(user, row) ? (
-                    <Select value={row.status || statusesForType(row)[0]} onValueChange={(v) => onStatusChange(row, v)}>
+                    <Select
+                      value={row.status || statusesForType(row)[0]}
+                      disabled={busyId === row.id}
+                      onValueChange={async (v) => {
+                        if (busyId === row.id) return;
+                        setBusyId(row.id);
+                        try {
+                          await onStatusChange(row, v);
+                        } finally {
+                          setBusyId(null);
+                        }
+                      }}
+                    >
                       <SelectTrigger className="min-h-[40px] sm:min-h-[34px] w-[155px] bg-white border-[#E2E8F0] text-[#0F294A] text-xs">
                         <SelectValue />
                       </SelectTrigger>
@@ -176,7 +197,16 @@ export default function RequestsList({ rows, loading, user, onStatusChange, onEd
                       <Button
                         size="sm"
                         variant="ghost"
-                        onClick={() => onRemove(row)}
+                        disabled={busyId === row.id}
+                        onClick={async () => {
+                          if (busyId === row.id) return;
+                          setBusyId(row.id);
+                          try {
+                            await onRemove(row);
+                          } finally {
+                            setBusyId(null);
+                          }
+                        }}
                         title="Delete record"
                         className="text-rose-600 hover:text-rose-600 hover:bg-rose-600/10 h-10 w-10 sm:h-8 sm:w-8 p-0"
                       >

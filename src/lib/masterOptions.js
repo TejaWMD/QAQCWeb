@@ -136,6 +136,136 @@ export async function loadBatchOptions() {
     }));
 }
 
+const extractBatchCodes = (raw) => {
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (!trimmed) return [];
+    if (trimmed.startsWith("[")) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        // fall through to comma split
+      }
+    }
+    return trimmed.split(/[,\n;]+/);
+  }
+  return [];
+};
+
+export async function loadGeneratedBatchOptions() {
+  const [batchRows, orderRows] = await Promise.all([
+    safeRows(
+      supabase
+        .from("batch_records")
+        .select("id, batch_number, product_id, product_code, product_name, machine, production_date, created_at")
+        .neq("deleted", true)
+        .order("production_date", { ascending: false })
+        .limit(500)
+    ),
+    safeRows(
+      supabase
+        .from("production_orders")
+        .select("id, order_number, product_id, product_code, product_name, machine, batch_codes, status, planned_start, created_at")
+        .neq("deleted", true)
+        .order("planned_start", { ascending: false })
+        .limit(500)
+    ),
+  ]);
+
+  const byCode = new Map();
+  const upsert = (rawCode, entry) => {
+    const code = String(rawCode || "").trim().toUpperCase();
+    if (!code) return;
+    const existing = byCode.get(code);
+    if (!existing) {
+      byCode.set(code, {
+        code,
+        product_id: entry.product_id || "",
+        product_code: entry.product_code || "",
+        product_name: entry.product_name || "",
+        machine: entry.machine || "",
+        date: entry.date || "",
+        order_number: entry.order_number || "",
+        sources: new Set(entry.source ? [entry.source] : []),
+      });
+      return;
+    }
+    if (entry.source) existing.sources.add(entry.source);
+    if (!existing.product_id && entry.product_id) existing.product_id = entry.product_id;
+    if (!existing.product_code && entry.product_code) existing.product_code = entry.product_code;
+    if (!existing.product_name && entry.product_name) existing.product_name = entry.product_name;
+    if (!existing.machine && entry.machine) existing.machine = entry.machine;
+    if (!existing.order_number && entry.order_number) existing.order_number = entry.order_number;
+    if (entry.date && (!existing.date || entry.date > existing.date)) {
+      existing.date = entry.date;
+    }
+  };
+
+  for (const b of batchRows) {
+    const date = b.production_date
+      ? String(b.production_date).slice(0, 10)
+      : b.created_at
+        ? String(b.created_at).slice(0, 10)
+        : "";
+    upsert(b.batch_number, {
+      product_id: b.product_id,
+      product_code: b.product_code,
+      product_name: b.product_name,
+      machine: b.machine,
+      date,
+      source: "Label Generator",
+    });
+  }
+
+  for (const o of orderRows) {
+    if (String(o.status || "").trim().toLowerCase() === "cancelled") continue;
+    const date = o.planned_start
+      ? String(o.planned_start).slice(0, 10)
+      : o.created_at
+        ? String(o.created_at).slice(0, 10)
+        : "";
+    const codes = extractBatchCodes(o.batch_codes);
+    for (const code of codes) {
+      upsert(code, {
+        product_id: o.product_id,
+        product_code: o.product_code,
+        product_name: o.product_name,
+        machine: o.machine,
+        date,
+        order_number: o.order_number,
+        source: "Production Schedule",
+      });
+    }
+  }
+
+  return Array.from(byCode.values())
+    .sort((a, b) => {
+      if (a.date !== b.date) return (b.date || "").localeCompare(a.date || "");
+      return a.code.localeCompare(b.code);
+    })
+    .map((item) => {
+      const sourceList = Array.from(item.sources);
+      const sourceLabel =
+        sourceList.length === 2
+          ? "Schedule & Label"
+          : sourceList[0] || "";
+      return {
+        value: item.code,
+        label: item.code,
+        sublabel: [item.product_name || item.product_code, item.date, sourceLabel]
+          .filter(Boolean)
+          .join(" · "),
+        product_id: item.product_id,
+        product_code: item.product_code,
+        product_name: item.product_name,
+        date: item.date,
+        sources: sourceList,
+      };
+    });
+}
+
 export async function loadMaterialAndPackagingOptions() {
   const [pkg, wh] = await Promise.all([
     productService.getPackagingItems(),

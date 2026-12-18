@@ -127,10 +127,11 @@ export const logMovement = (item, type, quantity, user, extras = {}) =>
 const setItemQuantity = (item, quantity) =>
   base44.entities.PackagingItem.update(item.id, { quantity: Math.max(0, num(quantity)) });
 
-export const receiveStock = async ({ item, quantity, user, extras = {} }) => {
+export const receiveStock = async ({ item, quantity, user, extras = {}, skipRefetch = false }) => {
   const qty = num(quantity);
   if (!(qty > 0)) throw new Error("Quantity must be greater than zero.");
-  const live = (await base44.entities.PackagingItem.get(item.id)) || item;
+  const live = skipRefetch ? item : (await base44.entities.PackagingItem.get(item.id)) || item;
+  if (!live || live.deleted) throw new Error(`Packaging item "${item?.item_code || item?.id}" no longer exists.`);
   const movement = await logMovement(live, "In", qty, user, extras);
   await setItemQuantity(live, num(live.quantity) + qty);
   await logAudit(user, "Created", live.id, `Stock in ${fmtQty(qty)} ${live.unit || ""} of ${live.item_code}`);
@@ -141,7 +142,7 @@ export const issueStock = async ({ item, quantity, user, extras = {} }) => {
   const qty = num(quantity);
   if (!(qty > 0)) throw new Error("Quantity must be greater than zero.");
   const live = await base44.entities.PackagingItem.get(item.id);
-  if (!live) throw new Error(`Packaging item "${item.item_code || item.id}" no longer exists.`);
+  if (!live || live.deleted) throw new Error(`Packaging item "${item.item_code || item.id}" no longer exists.`);
   if (qty > num(live.quantity)) {
     throw new Error(`Only ${fmtQty(live.quantity)} ${live.unit || ""} of ${live.item_code} in stock.`);
   }
@@ -252,7 +253,7 @@ export const decideApproval = async ({ approval, decision, comment, user }) => {
   let liveItem = null;
   if (decision === "Approved") {
     liveItem = await base44.entities.PackagingItem.get(liveApproval.item_id);
-    if (!liveItem) {
+    if (!liveItem || liveItem.deleted) {
       throw new Error(`Packaging item "${liveApproval.item_code || liveApproval.item_id}" no longer exists.`);
     }
     if (liveApproval.approval_type !== "Stock Adjustment" && num(liveApproval.requested_qty) > num(liveItem.quantity)) {
@@ -301,13 +302,18 @@ export const decideApproval = async ({ approval, decision, comment, user }) => {
       await logAudit(user, "Updated", liveApproval.item_id, `Approved stock ${liveApproval.approval_type.toLowerCase()} for ${liveApproval.item_code}`);
     } catch (err) {
       // Roll back approval status if stock mutation failed so request isn't lost
-      await base44.entities.PackagingApproval.update(liveApproval.id, {
-        status: "Pending",
-        decided_by: "",
-        decided_by_id: "",
-        decided_date: null,
-        decision_comment: "",
-      }).catch(() => {});
+      try {
+        await base44.entities.PackagingApproval.update(liveApproval.id, {
+          status: "Pending",
+          decided_by: "",
+          decided_by_id: "",
+          decided_date: null,
+          decision_comment: "",
+        });
+      } catch (rbErr) {
+        console.error("[Packaging] Approval rollback failed:", rbErr?.message || rbErr);
+        throw new Error(`${err?.message || "Stock update failed"} (and approval rollback failed — please verify request status).`);
+      }
       throw err;
     }
   }
@@ -330,7 +336,7 @@ export const batchSummary = (movements = []) => {
 };
 
 export const loadItemBatches = async (itemId) => {
-  const page = await base44.entities.PackagingMovement.filter({ item_id: itemId }, { sort: "created_date", limit: 500 });
+  const page = await base44.entities.PackagingMovement.filter({ item_id: itemId }, { sort: "created_date", limit: 2000 });
   return batchSummary(page.items || []);
 };
 

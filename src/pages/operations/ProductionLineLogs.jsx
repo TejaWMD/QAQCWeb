@@ -43,6 +43,7 @@ export default function ProductionLineLogs() {
 
   const [importOpen, setImportOpen] = useState(false);
   const [destination, setDestination] = useState(IMPORT_ENTITY_CONFIGS[0]?.entity || "OperationLog");
+  const [refreshTick, setRefreshTick] = useState(0);
 
   const onTabChange = (value) => {
     setTab(value);
@@ -83,7 +84,7 @@ export default function ProductionLineLogs() {
         {TABS.map((t) => (
           <TabsContent key={t.value} value={t.value} className="mt-0 focus-visible:outline-none">
             <Suspense fallback={<div className="p-8 text-center text-sm text-[#64748B]">Loading...</div>}>
-              <t.Component onSavedTab={onTabChange} />
+              <t.Component key={`${t.value}-${refreshTick}`} onSavedTab={onTabChange} />
             </Suspense>
           </TabsContent>
         ))}
@@ -112,7 +113,13 @@ export default function ProductionLineLogs() {
               </Select>
             </div>
 
-            {activeConfig && <CsvImportPanel key={activeConfig.entity} config={activeConfig} />}
+            {activeConfig && (
+              <CsvImportPanel
+                key={activeConfig.entity}
+                config={activeConfig}
+                onImported={() => setRefreshTick((n) => n + 1)}
+              />
+            )}
           </div>
         </DialogContent>
       </Dialog>

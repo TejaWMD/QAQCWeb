@@ -61,6 +61,7 @@ export default function RequestsStoppages() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [evidenceFilter, setEvidenceFilter] = useState("all");
   const [unreadAlerts, setUnreadAlerts] = useState([]);
+  const [dismissingId, setDismissingId] = useState(null);
 
   const load = async (silent = false) => {
     if (!silent) setLoading(true);
@@ -81,16 +82,24 @@ export default function RequestsStoppages() {
   useEffect(() => { load(); }, []);
 
   useEffect(() => {
-    loadFormConfig().then(setConfig);
+    loadFormConfig()
+      .then(setConfig)
+      .catch((err) => {
+        console.warn("[RequestsStoppages] Failed to load form config:", err?.message || err);
+      });
   }, []);
 
   useEffect(() => {
     const refreshNotifs = async () => {
       if (!user) return;
-      const list = await loadAllNotifications();
-      setUnreadAlerts(
-        list.filter((n) => isNotificationForUser(n, user) && !isNotificationRead(n, user))
-      );
+      try {
+        const list = await loadAllNotifications();
+        setUnreadAlerts(
+          list.filter((n) => isNotificationForUser(n, user) && !isNotificationRead(n, user))
+        );
+      } catch (err) {
+        console.warn("[RequestsStoppages] Failed to load notifications:", err?.message || err);
+      }
     };
     refreshNotifs();
     return subscribeNotifications(refreshNotifs);
@@ -338,16 +347,21 @@ export default function RequestsStoppages() {
                 </div>
                 <button
                   type="button"
+                  disabled={dismissingId === alert.id}
                   onClick={async () => {
+                    if (dismissingId === alert.id) return;
+                    setDismissingId(alert.id);
                     try {
                       await markNotificationRead(alert.id, user);
                       setUnreadAlerts((prev) => prev.filter((a) => a.id !== alert.id));
                     } catch (err) {
                       toast.error(err?.message || "Failed to dismiss notification.");
+                    } finally {
+                      setDismissingId(null);
                     }
                   }}
                   title="Dismiss"
-                  className="min-h-[36px] min-w-[36px] sm:min-h-[28px] sm:min-w-[28px] inline-flex items-center justify-center rounded-md hover:bg-black/5 shrink-0 -mr-1 -mt-1"
+                  className="min-h-[36px] min-w-[36px] sm:min-h-[28px] sm:min-w-[28px] inline-flex items-center justify-center rounded-md hover:bg-black/5 disabled:opacity-50 shrink-0 -mr-1 -mt-1"
                 >
                   <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                 </button>
@@ -459,7 +473,11 @@ export default function RequestsStoppages() {
         onOpenChange={setSettingsOpen}
         config={config}
         user={user}
-        onSaved={() => loadFormConfig().then(setConfig)}
+        onSaved={() =>
+          loadFormConfig()
+            .then(setConfig)
+            .catch((err) => toast.error(err?.message || "Failed to refresh form settings."))
+        }
       />
       <RequestDecisionDialog
         open={!!deciding}

@@ -13,27 +13,32 @@ export default function LossTodayTile() {
   useEffect(() => {
     let active = true;
     (async () => {
-      const today = todayStr();
-      const [orders, shiftLogs, operationLogs, products, reworks] = await Promise.all([
-        loadOrders().catch(() => []),
-        loadShiftEntries().catch(() => []),
-        loadOperationLogs().catch(() => []),
-        loadProducts().catch(() => []),
-        base44.entities.ReworkRecord.list("-rework_date", 200).catch(() => []),
-      ]);
-      if (!active) return;
-      const residualRows = computeResidualProductLoss({ orders, shiftLogs, operationLogs, products });
-      const residualCtns = residualRows
-        .filter((r) => r.match_status === "Matched" && String(r.date || "").slice(0, 10) === today)
-        .reduce((sum, r) => sum + (Number(r.residual_loss_cartons) || 0), 0);
-      const reworkKg = (Array.isArray(reworks) ? reworks : [])
-        .filter((r) => !r.deleted && String(r.rework_date || "").slice(0, 10) === today)
-        .reduce((sum, r) => sum + (Number(r.quantity_kg) || 0), 0);
-      setState({
-        loading: false,
-        residualCtns: Math.round(residualCtns * 100) / 100,
-        reworkKg: Math.round(reworkKg * 10) / 10,
-      });
+      try {
+        const today = todayStr();
+        const [orders, shiftLogs, operationLogs, products, reworks] = await Promise.all([
+          loadOrders().catch(() => []),
+          loadShiftEntries().catch(() => []),
+          loadOperationLogs().catch(() => []),
+          loadProducts().catch(() => []),
+          base44.entities.ReworkRecord.list("-rework_date", 200).catch(() => []),
+        ]);
+        if (!active) return;
+        const residualRows = computeResidualProductLoss({ orders, shiftLogs, operationLogs, products });
+        const residualCtns = residualRows
+          .filter((r) => r.match_status === "Matched" && String(r.date || "").slice(0, 10) === today)
+          .reduce((sum, r) => sum + (Number(r.residual_loss_cartons) || 0), 0);
+        const reworkKg = (Array.isArray(reworks) ? reworks : [])
+          .filter((r) => !r.deleted && String(r.rework_date || "").slice(0, 10) === today)
+          .reduce((sum, r) => sum + (Number(r.quantity_kg) || 0), 0);
+        setState({
+          loading: false,
+          residualCtns: Math.round(residualCtns * 100) / 100,
+          reworkKg: Math.round(reworkKg * 10) / 10,
+        });
+      } catch (err) {
+        console.warn("[LossTodayTile] Failed to compute today's loss:", err?.message || err);
+        if (active) setState((prev) => ({ ...prev, loading: false }));
+      }
     })();
     return () => { active = false; };
   }, []);

@@ -1,19 +1,27 @@
-import { cleanupOutdatedCaches, precacheAndRoute } from 'workbox-precaching';
+import { cleanupOutdatedCaches, matchPrecache, precacheAndRoute } from 'workbox-precaching';
 import { clientsClaim } from 'workbox-core';
 import { registerRoute } from 'workbox-routing';
 import { NetworkFirst } from 'workbox-strategies';
 
 clientsClaim();
 cleanupOutdatedCaches();
-precacheAndRoute(self.__WB_MANIFEST);
 
 registerRoute(
   ({ request }) => request.mode === 'navigate',
   new NetworkFirst({
     cacheName: 'pages-cache',
     networkTimeoutSeconds: 5,
+    plugins: [
+      {
+        handlerDidError: async () => {
+          return (await matchPrecache('index.html')) || Response.error();
+        },
+      },
+    ],
   })
 );
+
+precacheAndRoute(self.__WB_MANIFEST);
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -98,7 +106,10 @@ self.addEventListener('notificationclick', (event) => {
   }
 
   const notifData = event.notification.data || {};
-  const rawPath = typeof notifData.path === 'string' ? notifData.path.trim() : '/downtime';
+  const rawPath =
+    typeof notifData.path === 'string' && notifData.path.trim()
+      ? notifData.path.trim()
+      : '/downtime';
   const hashPath = rawPath.startsWith('/') ? `#${rawPath}` : `#/${rawPath}`;
   const targetUrl = new URL(hashPath, self.registration.scope).href;
 
@@ -106,15 +117,16 @@ self.addEventListener('notificationclick', (event) => {
     self.clients
       .matchAll({ type: 'window', includeUncontrolled: true })
       .then((clientList) => {
-        for (const client of clientList) {
-          if ('focus' in client) {
-            client.postMessage({
-              type: 'QAQC_OPEN_PATH_FROM_NOTIFICATION',
-              path: rawPath,
-              data: notifData,
-            });
-            return client.focus();
-          }
+        const scopedClient = clientList.find(
+          (c) => c.url && c.url.startsWith(self.registration.scope) && 'focus' in c
+        );
+        if (scopedClient) {
+          scopedClient.postMessage({
+            type: 'QAQC_OPEN_PATH_FROM_NOTIFICATION',
+            path: rawPath,
+            data: notifData,
+          });
+          return scopedClient.focus();
         }
         if (self.clients.openWindow) {
           return self.clients.openWindow(targetUrl);

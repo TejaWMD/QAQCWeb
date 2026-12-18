@@ -53,11 +53,11 @@ export default function NotificationBell({ compact = false, suppressToasts = fal
         return;
       }
 
-      if (notifyNew && !suppressToasts) {
+      if (notifyNew) {
         mine.forEach((n) => {
           if (!seenIdsRef.current.has(n.id)) {
             seenIdsRef.current.add(n.id);
-            if (!isNotificationRead(n, user)) {
+            if (!suppressToasts && !isNotificationRead(n, user)) {
               if (POSITIVE_STATUSES.has(n.status)) {
                 toast.success(`${n.title}: ${n.message}`, { duration: 6000 });
               } else if (n.status === "Rejected") {
@@ -85,14 +85,23 @@ export default function NotificationBell({ compact = false, suppressToasts = fal
   }, [refresh]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user) return undefined;
+    let active = true;
     syncPushSubscriptionIfGranted(user)
-      .then(() => getPushStatus(user).then(setPushStatus))
-      .catch(() => {});
+      .then(() => getPushStatus(user))
+      .then((status) => {
+        if (active) setPushStatus(status);
+      })
+      .catch((err) => {
+        console.warn("[NotificationBell] Push sync failed:", err?.message || err);
+      });
+    return () => {
+      active = false;
+    };
   }, [user]);
 
   useEffect(() => {
-    if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return undefined;
+    if (suppressToasts || typeof navigator === "undefined" || !("serviceWorker" in navigator)) return undefined;
     const onSwMessage = (event) => {
       if (event.data?.type === "QAQC_OPEN_PATH_FROM_NOTIFICATION" && event.data?.path) {
         navigate(event.data.path);
@@ -100,7 +109,7 @@ export default function NotificationBell({ compact = false, suppressToasts = fal
     };
     navigator.serviceWorker.addEventListener("message", onSwMessage);
     return () => navigator.serviceWorker.removeEventListener("message", onSwMessage);
-  }, [navigate]);
+  }, [navigate, suppressToasts]);
 
   const handleTogglePush = async () => {
     if (!user || pushBusy) return;
@@ -228,39 +237,46 @@ export default function NotificationBell({ compact = false, suppressToasts = fal
               No notifications.
             </p>
           ) : (
-            myNotifications.slice(0, 30).map((item) => {
-              const unread = !isNotificationRead(item, user);
-              const positive = POSITIVE_STATUSES.has(item.status);
-              const rejected = item.status === "Rejected";
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handleOpenItem(item)}
-                  className={`w-full text-left px-3.5 py-2.5 flex items-start gap-2.5 transition-colors hover:bg-[#efd5b6]/40 ${
-                    unread ? "bg-[#f9ca76]/20" : ""
-                  }`}
-                >
-                  {positive ? (
-                    <CheckCircle2 className="w-4 h-4 text-[#8eba4e] shrink-0 mt-0.5" />
-                  ) : rejected ? (
-                    <XCircle className="w-4 h-4 text-[#ec532f] shrink-0 mt-0.5" />
-                  ) : (
-                    <Clock className="w-4 h-4 text-[#fab247] shrink-0 mt-0.5" />
-                  )}
-                  <div className="min-w-0 flex-1 space-y-0.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className={`text-xs font-semibold ${positive ? "text-[#4f7320]" : rejected ? "text-[#c93b1a]" : "text-[#c48044]"}`}>
-                        {item.title}
-                      </span>
-                      <span className="text-[10px] text-[#756256] shrink-0">{fmtTime(item.created_at)}</span>
+            <>
+              {myNotifications.slice(0, 30).map((item) => {
+                const unread = !isNotificationRead(item, user);
+                const positive = POSITIVE_STATUSES.has(item.status);
+                const rejected = item.status === "Rejected";
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleOpenItem(item)}
+                    className={`w-full text-left px-3.5 py-2.5 flex items-start gap-2.5 transition-colors hover:bg-[#efd5b6]/40 ${
+                      unread ? "bg-[#f9ca76]/20" : ""
+                    }`}
+                  >
+                    {positive ? (
+                      <CheckCircle2 className="w-4 h-4 text-[#8eba4e] shrink-0 mt-0.5" />
+                    ) : rejected ? (
+                      <XCircle className="w-4 h-4 text-[#ec532f] shrink-0 mt-0.5" />
+                    ) : (
+                      <Clock className="w-4 h-4 text-[#fab247] shrink-0 mt-0.5" />
+                    )}
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={`text-xs font-semibold ${positive ? "text-[#4f7320]" : rejected ? "text-[#c93b1a]" : "text-[#c48044]"}`}>
+                          {item.title}
+                        </span>
+                        <span className="text-[10px] text-[#756256] shrink-0">{fmtTime(item.created_at)}</span>
+                      </div>
+                      <p className="text-xs text-[#3d3154] leading-snug">{item.message}</p>
                     </div>
-                    <p className="text-xs text-[#3d3154] leading-snug">{item.message}</p>
-                  </div>
-                  {unread && <span className="w-2 h-2 rounded-full bg-[#fab247] shrink-0 mt-1.5" />}
-                </button>
-              );
-            })
+                    {unread && <span className="w-2 h-2 rounded-full bg-[#fab247] shrink-0 mt-1.5" />}
+                  </button>
+                );
+              })}
+              {myNotifications.length > 30 && (
+                <div className="px-3.5 py-2 text-center text-[11px] text-[#756256] bg-[#fdf7ef]">
+                  Showing latest 30 of {myNotifications.length} notifications
+                </div>
+              )}
+            </>
           )}
         </div>
       </PopoverContent>

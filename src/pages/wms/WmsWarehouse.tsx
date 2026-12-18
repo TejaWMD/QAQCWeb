@@ -25,6 +25,7 @@ import { fmtDay } from '@/lib/labels';
 import { eventStamp, todayStr } from '@/lib/warehouse';
 import { productDisplayName } from '@/lib/productMaster';
 import { DEFAULT_POSITIVE_RELEASES, loadQaSection } from '@/lib/qaHaccpStore';
+import { productService } from '@/services/productService';
 
 const EMPTY_SCAN_FORM = {
   item_code: '',
@@ -141,9 +142,11 @@ export default function WmsWarehouse() {
     try {
       if (stockOnly) {
         const [sRes, holdsRes, prData] = await Promise.all([
-          supabase.from('wms_stock_items').select('*').neq('deleted', true).neq('status', 'shipped').order('scanned_at', { ascending: false }),
+          supabase.from('wms_stock_items').select('*').neq('deleted', true).neq('status', 'shipped').order('scanned_at', { ascending: false }).limit(2000),
           supabase.from('product_holds').select('id, batch_number, hold_reason, status').neq('deleted', true),
-          loadQaSection('positive_releases', DEFAULT_POSITIVE_RELEASES).catch(() => []),
+          loadQaSection('positive_releases', DEFAULT_POSITIVE_RELEASES, {
+            onRemoteError: (err: any) => toast.error(`Failed to load QA Positive Release alerts: ${err?.message || 'Database error'}`),
+          }),
         ]);
         if (sRes.error) {
           console.error('[WMS] Failed to load wms_stock_items:', sRes.error.message);
@@ -162,26 +165,23 @@ export default function WmsWarehouse() {
         return;
       }
 
-      const [sRes, lRes, stRes, wrRes, prodsRes, batchRecRes, holdsRes, prData] = await Promise.all([
-        supabase.from('wms_stock_items').select('*').neq('deleted', true).neq('status', 'shipped').order('scanned_at', { ascending: false }),
+      const [sRes, lRes, stRes, wrRes, prodsList, batchRowsList, holdsRes, prData] = await Promise.all([
+        supabase.from('wms_stock_items').select('*').neq('deleted', true).neq('status', 'shipped').order('scanned_at', { ascending: false }).limit(2000),
         supabase.from('rack_lines').select('*').neq('deleted', true).order('sort_order'),
         supabase.from('staging_areas').select('*').neq('deleted', true).order('sort_order'),
         supabase.from('warehouse_racks').select('rack_code').neq('deleted', true).eq('status', 'Active').order('rack_code'),
-        supabase.from('products').select('*').neq('deleted', true).order('product_code'),
-        supabase
-          .from('batch_records')
-          .select('id, batch_number, product_id, product_code, product_name, machine, production_date, expiry_date, pcs_per_carton, quantity_cartons, carton_barcode')
-          .neq('deleted', true)
-          .order('production_date', { ascending: false })
-          .limit(500),
+        productService.getActiveProducts(),
+        base44.entities.BatchRecord.list({ sort: '-production_date', limit: 2000, throwOnError: true }),
         supabase.from('product_holds').select('id, batch_number, hold_reason, status').neq('deleted', true),
-        loadQaSection('positive_releases', DEFAULT_POSITIVE_RELEASES).catch(() => []),
+        loadQaSection('positive_releases', DEFAULT_POSITIVE_RELEASES, {
+          onRemoteError: (err: any) => toast.error(`Failed to load QA Positive Release alerts: ${err?.message || 'Database error'}`),
+        }),
       ]);
       if (sRes.error) {
         console.error('[WMS] Failed to load wms_stock_items:', sRes.error.message);
         toast.error(`Failed to load WMS stock: ${sRes.error.message}`);
       }
-      const auxErr = lRes.error || stRes.error || wrRes.error || prodsRes.error || batchRecRes.error || holdsRes.error;
+      const auxErr = lRes.error || stRes.error || wrRes.error || holdsRes.error;
       if (auxErr) {
         toast.error(`Failed to load WMS reference data: ${auxErr.message}`);
       }
@@ -193,7 +193,7 @@ export default function WmsWarehouse() {
         (holdsRes.data || []).filter((h: any) => !['Released', 'Completed', 'Verified'].includes(h.status))
       );
       setPositiveReleases(Array.isArray(prData) ? prData : []);
-      const batchRows = batchRecRes.data || [];
+      const batchRows = Array.isArray(batchRowsList) ? batchRowsList : [];
       const batchOptions = batchRows
         .filter((b: any) => b.batch_number)
         .map((b: any) => {
@@ -207,7 +207,7 @@ export default function WmsWarehouse() {
           };
         });
       setOpts({
-        products: (prodsRes.data || []).filter((p: any) => p.active !== false && p.status !== 'Inactive' && !p.hidden),
+        products: (prodsList || []).filter((p: any) => p.active !== false && p.status !== 'Inactive' && !p.hidden),
         batches: batchOptions,
         batchRecords: batchRows,
       });
@@ -218,13 +218,46 @@ export default function WmsWarehouse() {
 
   useEffect(() => {
     loadWms(false);
-    const unsub = base44.entities.WmsStockItem.subscribe(() => {
-      loadWms(true);
-    }, 350);
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const schedule = (full = false) => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => loadWms(!full), 350);
+    };
+    const unsubs = [
+      base44.entities.WmsStockItem.subscribe(() => schedule(false), 350),
+      base44.entities.ProductHold.subscribe(() => schedule(false), 350),
+      base44.entities.FormConfig.subscribe((payload) => {
+        const key = payload?.new?.key || payload?.old?.key;
+        if (!key || key === 'wmg_qa_haccp_positive_releases') schedule(false);
+      }, 0),
+      base44.entities.WarehouseRack.subscribe(() => schedule(true), 350),
+      base44.entities.RackLine.subscribe(() => schedule(true), 350),
+      base44.entities.StagingArea.subscribe(() => schedule(true), 350),
+    ];
     return () => {
-      unsub?.();
+      if (timer) clearTimeout(timer);
+      unsubs.forEach((u) => u?.());
     };
   }, [loadWms]);
+
+  const productCodeOptions = useMemo(
+    () =>
+      opts.products.map((p: any) => ({
+        value: p.product_code,
+        label: `${p.product_code} — ${productDisplayName(p) || p.product_name}`,
+      })),
+    [opts.products]
+  );
+
+  const productNameOptions = useMemo(
+    () =>
+      opts.products.map((p: any) => ({
+        value: p.product_name,
+        label: productDisplayName(p) || p.product_name,
+        sublabel: p.product_code,
+      })),
+    [opts.products]
+  );
 
   const layout = useMemo(() => buildRackLayout(rackLines), [rackLines]);
 
@@ -486,6 +519,8 @@ export default function WmsWarehouse() {
       setVerification(null);
       setScanForm({ ...EMPTY_SCAN_FORM, rack: targetRack });
       loadWms(true);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to save stock-in.');
     } finally {
       setBusy(false);
     }
@@ -600,6 +635,8 @@ export default function WmsWarehouse() {
       setIssueLoose('');
       setIssueRef('');
       loadWms(true);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to issue stock.');
     } finally {
       setBusy(false);
     }
@@ -683,6 +720,8 @@ export default function WmsWarehouse() {
 
       setEditTarget(null);
       loadWms(true);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to save stock changes.');
     } finally {
       setBusy(false);
     }
@@ -704,6 +743,8 @@ export default function WmsWarehouse() {
       ]);
       toast.success('Deleted.');
       loadWms(true);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to delete stock row.');
     } finally {
       setBusy(false);
     }
@@ -862,10 +903,7 @@ export default function WmsWarehouse() {
                     ...(match ? { item_name: match.product_name, pcs_per_carton: String(Number(match.carton_size) || 24) } : {}),
                   });
                 }}
-                options={opts.products.map((p) => ({
-                  value: p.product_code,
-                  label: `${p.product_code} — ${productDisplayName(p) || p.product_name}`,
-                }))}
+                options={productCodeOptions}
                 placeholder="Item Code"
                 searchPlaceholder="Search code..."
                 className="min-h-[44px] sm:min-h-[40px]"
@@ -891,11 +929,7 @@ export default function WmsWarehouse() {
                       : {}),
                   });
                 }}
-                options={opts.products.map((p) => ({
-                  value: p.product_name,
-                  label: productDisplayName(p) || p.product_name,
-                  sublabel: p.product_code,
-                }))}
+                options={productNameOptions}
                 placeholder="Product Name"
                 searchPlaceholder="Search product..."
                 className="min-h-[44px] sm:min-h-[40px]"
@@ -1063,6 +1097,7 @@ export default function WmsWarehouse() {
                             size="icon"
                             variant="ghost"
                             aria-label="Edit stock"
+                            disabled={busy}
                             className="h-9 w-9 sm:h-8 sm:w-8 text-slate-500 hover:text-[#1D4ED8]"
                             onClick={() => {
                               setEditTarget(item);
@@ -1081,6 +1116,7 @@ export default function WmsWarehouse() {
                             size="icon"
                             variant="ghost"
                             aria-label="Delete stock"
+                            disabled={busy}
                             className="h-9 w-9 sm:h-8 sm:w-8 text-rose-500 hover:text-rose-700"
                             onClick={() => handleDeleteStock(item)}
                           >

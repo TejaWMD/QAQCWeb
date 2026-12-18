@@ -9,11 +9,27 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/components/ui/use-toast";
 import { Calendar, Plus, Trash2, Timer, Save, ClipboardList, AlertTriangle, Recycle, CheckCircle2, Gauge, ChevronsUpDown, Search, Users, X } from "lucide-react";
-import { productionLines, wasteComponents, productNames } from "@/lib/shiftLogConstants";
+import {
+  ACTUAL_PACKAGING_LINES,
+  normalizePackagingLineName,
+  productionLines,
+  wasteComponents,
+  productNames,
+} from "@/lib/shiftLogConstants";
 import { BASELINE_PACKAGING_LINES } from "@/lib/baselineCapacityData";
 import IncompleteDataAlert from "@/components/shiftlog/IncompleteDataAlert";
 import WastageGroupTable from "@/components/shiftlog/WastageGroupTable";
@@ -21,7 +37,7 @@ import WastagePickerRow from "@/components/shiftlog/WastagePickerRow";
 import EmployeeListManager from "@/components/shiftlog/EmployeeListManager";
 import { pcsPerCarton } from "@/lib/packingConfig";
 import { todayStr } from "@/lib/warehouse";
-import { loadProductOptions } from "@/lib/masterOptions";
+import { loadGeneratedBatchOptions, loadProductOptions } from "@/lib/masterOptions";
 import {
   DEFAULT_EMPLOYEES,
   calculateNationalityOt,
@@ -51,14 +67,29 @@ const downtimeReasons = [
 { label: "Others", hint: "Any other reason — specify in Remarks" }];
 
 
+const MAX_REASONABLE_SHIFT_HOURS = 12;
+
+const toMinutes = (t) => {
+  if (!t || !String(t).includes(":")) return null;
+  const [h, m] = String(t).split(":").map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return null;
+  return h * 60 + m;
+};
+
+const isInvalidTimeRange = (start, end) => {
+  if (!start || !end) return false;
+  const s = toMinutes(start);
+  const e = toMinutes(end);
+  if (s === null || e === null) return false;
+  return e <= s;
+};
+
 const calcMinutes = (start, end) => {
   if (!start || !end) return 0;
-  const [sh, sm] = start.split(":").map(Number);
-  const [eh, em] = end.split(":").map(Number);
-  let s = sh * 60 + sm;
-  let e = eh * 60 + em;
-  if (e < s) e += 1440;
-  return Math.max(0, e - s);
+  const s = toMinutes(start);
+  const e = toMinutes(end);
+  if (s === null || e === null || e <= s) return 0;
+  return e - s;
 };
 
 const calcHours = (start, end) => calcMinutes(start, end) / 60;
@@ -77,7 +108,7 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
   const [form, setForm] = useState({
     shift_date: todayStr(),
     shift_type: "Morning",
-    production_line: productionLines[0],
+    production_line: "",
     task: "Carton Packing",
     product_name: "",
     product_type: "",
@@ -111,13 +142,14 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
   const [staffPickerOpen, setStaffPickerOpen] = useState(false);
   const [staffSearch, setStaffSearch] = useState("");
   const [employeeDialogOpen, setEmployeeDialogOpen] = useState(false);
-  const [timeRows, setTimeRows] = useState([{ start: "08:00", end: "17:00", actual_output: "" }]);
+  const [timeRows, setTimeRows] = useState([{ start: "", end: "", actual_output: "" }]);
   const [downtimeRows, setDowntimeRows] = useState([{ reason: "", start: "", end: "", remarks: "" }]);
   const [logRecords, setLogRecords] = useState([]);
   const [primaryContainer, setPrimaryContainer] = useState("");
   const [closure, setClosure] = useState("");
   const [outputUnit, setOutputUnit] = useState("units");
-  const [opts, setOpts] = useState({ products: [] });
+  const [opts, setOpts] = useState({ products: [], batches: [] });
+  const [longDurationConfirm, setLongDurationConfirm] = useState(null);
 
   useEffect(() => {
     base44.entities.ShiftLog.filter({}, { sort: "-created_date", limit: 100 })
@@ -130,7 +162,7 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
         });
       });
     loadProductOptions()
-      .then((products) => setOpts({ products }))
+      .then((products) => setOpts((prev) => ({ ...prev, products })))
       .catch((err) => {
         toast({
           title: "Could not load product options",
@@ -138,6 +170,9 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
           variant: "destructive",
         });
       });
+    loadGeneratedBatchOptions()
+      .then((batches) => setOpts((prev) => ({ ...prev, batches })))
+      .catch(() => {});
     loadEmployees()
       .then((list) => setEmployees(list))
       .catch(() => {});
@@ -186,6 +221,80 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
   const breakHours = Number(form.break_duration) || 0;
   const netHours = Math.max(0, grossHours - breakHours);
 
+  const validTimeRows = useMemo(
+    () => timeRows.filter((r) => r.start && r.end && !isInvalidTimeRange(r.start, r.end)),
+    [timeRows]
+  );
+
+  const invalidSegmentNumbers = useMemo(
+    () =>
+      timeRows
+        .map((r, i) => (isInvalidTimeRange(r.start, r.end) ? i + 1 : null))
+        .filter((n) => n !== null),
+    [timeRows]
+  );
+
+  const invalidDowntimeNumbers = useMemo(
+    () =>
+      downtimeRows
+        .map((r, i) => (isInvalidTimeRange(r.start, r.end) ? i + 1 : null))
+        .filter((n) => n !== null),
+    [downtimeRows]
+  );
+
+  const longDurationWarnings = useMemo(() => {
+    const list = [];
+    timeRows.forEach((r, i) => {
+      if (isInvalidTimeRange(r.start, r.end)) return;
+      const hrs = calcHours(r.start, r.end);
+      if (hrs > MAX_REASONABLE_SHIFT_HOURS) {
+        list.push(`Segment ${i + 1} (${r.start}–${r.end}): ${hrs.toFixed(2)} hrs`);
+      }
+    });
+    if (grossHours > MAX_REASONABLE_SHIFT_HOURS && (timeRows.length > 1 || list.length === 0)) {
+      list.push(`Total gross duration: ${grossHours.toFixed(2)} hrs`);
+    }
+    return list;
+  }, [timeRows, grossHours]);
+
+  const packagingLineOptions = useMemo(() => {
+    const map = new Map();
+    const add = (val) => {
+      const cleaned = String(val || "").trim();
+      if (!cleaned) return;
+      const key = cleaned.toUpperCase();
+      if (!map.has(key)) map.set(key, cleaned);
+    };
+    ACTUAL_PACKAGING_LINES.forEach(add);
+    opts.products.forEach((p) => add(normalizePackagingLineName(p.line_type)));
+    productionLines.forEach(add);
+    BASELINE_PACKAGING_LINES.forEach(add);
+    logRecords.forEach((r) => add(r.production_line));
+    add(form.production_line);
+    return Array.from(map.values());
+  }, [opts.products, logRecords, form.production_line]);
+
+  const batchOptions = useMemo(() => {
+    const all = opts.batches || [];
+    if (!form.product_name && !matchedProduct) return all;
+    const prodId = matchedProduct?.id || "";
+    const prodCode = String(matchedProduct?.product_code || "").trim().toUpperCase();
+    const prodName = String(matchedProduct?.product_name || form.product_name || "").trim().toLowerCase();
+    const isMatch = (b) => {
+      if (prodId && b.product_id && b.product_id === prodId) return true;
+      if (prodCode && b.product_code && String(b.product_code).trim().toUpperCase() === prodCode) return true;
+      if (prodName && b.product_name && String(b.product_name).trim().toLowerCase() === prodName) return true;
+      return false;
+    };
+    const matching = [];
+    const others = [];
+    for (const b of all) {
+      if (isMatch(b)) matching.push(b);
+      else others.push(b);
+    }
+    return [...matching, ...others];
+  }, [opts.batches, matchedProduct, form.product_name]);
+
   const activeEmployees = useMemo(
     () => (employees || []).filter((e) => e.active !== false),
     [employees]
@@ -199,13 +308,13 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
   const otSummary = useMemo(
     () =>
       calculateNationalityOt({
-        segments: timeRows,
+        segments: validTimeRows,
         staffNames,
         staffCount: Number(form.staff_count) || 0,
         employees,
         hourlyRate: form.hourly_ot_rate,
       }),
-    [timeRows, staffNames, form.staff_count, employees, form.hourly_ot_rate]
+    [validTimeRows, staffNames, form.staff_count, employees, form.hourly_ot_rate]
   );
   const otHours = otSummary.effectiveOtHoursPerStaff;
   const otManHours = otSummary.totalOtManHours;
@@ -216,7 +325,33 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
   const totalWaste = wasteComponents.reduce((s, c) => s + (Number(form[`${c.key}_waste`]) || 0), 0);
   const totalUsed = wasteComponents.reduce((s, c) => s + (Number(form[`${c.key}_used`]) || 0), 0);
 
-  // Pcs per carton & size from Product Master or product name string
+  const handleProductChange = (nextProductName) => {
+    const match = opts.products.find(
+      (p) =>
+        p.product_name === nextProductName ||
+        p.product_code === nextProductName ||
+        p.label === nextProductName
+    );
+    const resolvedLine = normalizePackagingLineName(match?.line_type);
+    const pcs =
+      Number(match?.carton_size) ||
+      Number(match?.pcs_per_carton) ||
+      pcsPerCarton(match?.product_name_original || nextProductName) ||
+      "";
+    const packType =
+      match?.pack_size ||
+      (match?.size_value ? `${match.size_value}${match.size_unit || ""}` : "") ||
+      "";
+    setForm((f) => ({
+      ...f,
+      product_name: nextProductName,
+      production_line: resolvedLine || (match ? "" : f.production_line),
+      pcs_per_carton: pcs || f.pcs_per_carton,
+      product_type: packType || f.product_type,
+    }));
+  };
+
+  // Sync pcs/carton, pack type & packaging line if Product Master finishes loading after product selection
   useEffect(() => {
     if (!form.product_name) return;
     const match = opts.products.find(
@@ -225,6 +360,7 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
         p.product_code === form.product_name ||
         p.label === form.product_name
     );
+    const resolvedLine = normalizePackagingLineName(match?.line_type);
     const pcs =
       Number(match?.carton_size) ||
       Number(match?.pcs_per_carton) ||
@@ -236,6 +372,7 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
       "";
     setForm((f) => ({
       ...f,
+      production_line: f.production_line || resolvedLine,
       pcs_per_carton: pcs || f.pcs_per_carton,
       product_type: f.product_type || packType,
     }));
@@ -294,10 +431,10 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
   const removeDowntime = (i) => setDowntimeRows((a) => a.filter((_, idx) => idx !== i));
   const updateDowntime = (i, k, v) => setDowntimeRows((a) => a.map((r, idx) => idx === i ? { ...r, [k]: v } : r));
 
-  const handleSave = async () => {
+  const handleSave = async ({ skipLongDurationConfirm = false } = {}) => {
     const cleanedNames = staffNames.map((n) => n.trim()).filter(Boolean);
     const errors = [];
-    if (!String(form.production_line || "").trim()) errors.push("Production Line");
+    if (!String(form.production_line || "").trim()) errors.push("Packaging Line");
     if (!form.product_name) errors.push("Product");
     if (!form.batch_number.trim()) errors.push("Lot # (Batch)");
     if (!form.staff_count || Number(form.staff_count) < 1) errors.push("Staff Count");
@@ -310,6 +447,40 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
     if (!hasWaste) errors.push("at least 1 Wastage component");
     if (errors.length) {
       toast({ title: "Incomplete log", description: `Please fill: ${errors.join(", ")}`, variant: "destructive" });
+      return;
+    }
+
+    if (invalidSegmentNumbers.length > 0) {
+      toast({
+        title: "Invalid work segment time",
+        description: `End time must be after Start time for Segment ${invalidSegmentNumbers.join(", ")}.`,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const incompleteDowntime = downtimeRows
+      .map((r, i) => ((Boolean(r.start) !== Boolean(r.end)) ? i + 1 : null))
+      .filter((n) => n !== null);
+    if (incompleteDowntime.length > 0) {
+      toast({
+        title: "Incomplete downtime time",
+        description: `Please enter both Start and End times for Downtime row ${incompleteDowntime.join(", ")}.`,
+        variant: "destructive",
+      });
+      return;
+    }
+    if (invalidDowntimeNumbers.length > 0) {
+      toast({
+        title: "Invalid downtime time",
+        description: `End time must be after Start time for Downtime row ${invalidDowntimeNumbers.join(", ")}.`,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!skipLongDurationConfirm && longDurationWarnings.length > 0) {
+      setLongDurationConfirm({ reasons: longDurationWarnings });
       return;
     }
 
@@ -399,7 +570,7 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
             <CheckCircle2 className="w-3.5 h-3.5" />
             {status === "complete" ? "Complete" : `Incomplete (${checkedCount}/4)`}
           </span>
-          <Button onClick={handleSave} disabled={saving} className="min-h-[44px] sm:min-h-[40px] bg-[#0F294A] hover:bg-[#193B68] text-white whitespace-nowrap">
+          <Button onClick={() => handleSave()} disabled={saving} className="min-h-[44px] sm:min-h-[40px] bg-[#0F294A] hover:bg-[#193B68] text-white whitespace-nowrap">
             <Save className="w-4 h-4 mr-1.5" /> {saving ? "Saving..." : "Save Log"}
           </Button>
         </div>
@@ -440,34 +611,30 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
                 <SearchableSelect
                   value={form.production_line || ""}
                   onValueChange={(v) => set("production_line", v)}
-                  options={Array.from(
-                    new Set([
-                      ...productionLines,
-                      ...BASELINE_PACKAGING_LINES,
-                      ...logRecords.map((r) => r.production_line).filter(Boolean),
-                    ])
-                  )}
+                  options={packagingLineOptions}
                   placeholder="Select packaging line"
                   searchPlaceholder="Search packaging line..."
                   allowCustom
+                  clearable
                 />
               </Field>
               <Field label="Product" required>
                 <SearchableSelect
                   value={form.product_name}
-                  onValueChange={(v) => set("product_name", v)}
+                  onValueChange={handleProductChange}
                   options={
                     opts.products.length
                       ? opts.products.map((p) => ({
                           value: p.product_name,
                           label: p.product_name,
-                          sublabel: p.brand,
+                          sublabel: [p.brand, normalizePackagingLineName(p.line_type)].filter(Boolean).join(" · ") || undefined,
                         }))
                       : productNames
                   }
                   placeholder="Select product"
                   searchPlaceholder="Search product..."
                   allowCustom
+                  showFullOptions
                 />
               </Field>
               <Field label="Planned Qty (Carton)" required>
@@ -480,10 +647,16 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
                 <Input value={totalPlanned.toLocaleString()} readOnly className="bg-slate-50 font-semibold text-slate-700" />
               </Field>
               <Field label="Lot # (Batch)" required>
-                <Input
+                <SearchableSelect
                   value={form.batch_number || ""}
-                  onChange={(e) => set("batch_number", e.target.value.toUpperCase())}
-                  placeholder="Enter batch number..."
+                  onValueChange={(v) => set("batch_number", String(v || "").trim().toUpperCase())}
+                  options={batchOptions}
+                  placeholder="Select or enter batch..."
+                  searchPlaceholder="Search or type batch number..."
+                  emptyText="No matching batch. Type to add a custom batch."
+                  allowCustom
+                  clearable
+                  showFullOptions
                 />
               </Field>
               <Field label="Staff Count" required>
@@ -673,36 +846,57 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {timeRows.map((row, i) =>
-                    <tr key={i}>
-                        <td className="px-3 py-2 text-slate-700 whitespace-nowrap">Segment {i + 1}</td>
-                        <td className="px-2 py-1.5"><Input type="time" value={row.start} onChange={(e) => updateTimeRow(i, "start", e.target.value)} className="h-10 sm:h-8" /></td>
-                        <td className="px-2 py-1.5"><Input type="time" value={row.end} onChange={(e) => updateTimeRow(i, "end", e.target.value)} className="h-10 sm:h-8" /></td>
-                        <td className="px-3 py-2 text-right text-slate-700 tabular-nums">{calcHours(row.start, row.end).toFixed(2)}</td>
-                        <td className="px-2 py-1.5"><Input type="number" value={row.actual_output} onChange={(e) => updateTimeRow(i, "actual_output", e.target.value)} className="h-10 sm:h-8 text-right" placeholder="0" /></td>
-                        <td className="px-3 py-2 text-right text-slate-700 tabular-nums">
-                          {calcUpm(
-                            row.start,
-                            row.end,
-                            outputUnit === "carton"
-                              ? (Number(row.actual_output) || 0) * (pcsPerCartonValue > 0 ? pcsPerCartonValue : 1)
-                              : row.actual_output
-                          ).toFixed(2)}
-                        </td>
-                        <td className="px-2 py-1.5">
-                          {timeRows.length > 1 &&
-                        <Button variant="ghost" size="icon" onClick={() => removeTimeRow(i)} className="text-red-400 hover:text-red-600 h-10 w-10 sm:h-8 sm:w-8">
-                              <Trash2 className="w-4 h-4" />
-                            </Button>
-                        }
-                        </td>
-                      </tr>
-                    )}
+                    {timeRows.map((row, i) => {
+                      const invalidRange = isInvalidTimeRange(row.start, row.end);
+                      const segHours = calcHours(row.start, row.end);
+                      const isLongSegment = !invalidRange && segHours > MAX_REASONABLE_SHIFT_HOURS;
+                      return (
+                        <tr key={i} className={invalidRange ? "bg-red-50/50" : isLongSegment ? "bg-amber-50/50" : ""}>
+                          <td className="px-3 py-2 text-slate-700 whitespace-nowrap">Segment {i + 1}</td>
+                          <td className="px-2 py-1.5">
+                            <Input
+                              type="time"
+                              value={row.start}
+                              onChange={(e) => updateTimeRow(i, "start", e.target.value)}
+                              className={`h-10 sm:h-8 ${invalidRange ? "border-red-400 focus-visible:ring-red-400" : ""}`}
+                            />
+                          </td>
+                          <td className="px-2 py-1.5">
+                            <Input
+                              type="time"
+                              value={row.end}
+                              onChange={(e) => updateTimeRow(i, "end", e.target.value)}
+                              className={`h-10 sm:h-8 ${invalidRange ? "border-red-400 focus-visible:ring-red-400" : ""}`}
+                            />
+                          </td>
+                          <td className={`px-3 py-2 text-right tabular-nums whitespace-nowrap ${invalidRange ? "text-red-600 font-semibold" : isLongSegment ? "text-amber-700 font-semibold" : "text-slate-700"}`}>
+                            {invalidRange ? "Invalid" : segHours.toFixed(2)}
+                          </td>
+                          <td className="px-2 py-1.5"><Input type="number" value={row.actual_output} onChange={(e) => updateTimeRow(i, "actual_output", e.target.value)} className="h-10 sm:h-8 text-right" placeholder="0" /></td>
+                          <td className="px-3 py-2 text-right text-slate-700 tabular-nums">
+                            {calcUpm(
+                              row.start,
+                              row.end,
+                              outputUnit === "carton"
+                                ? (Number(row.actual_output) || 0) * (pcsPerCartonValue > 0 ? pcsPerCartonValue : 1)
+                                : row.actual_output
+                            ).toFixed(2)}
+                          </td>
+                          <td className="px-2 py-1.5">
+                            {timeRows.length > 1 &&
+                          <Button variant="ghost" size="icon" onClick={() => removeTimeRow(i)} className="text-red-400 hover:text-red-600 h-10 w-10 sm:h-8 sm:w-8">
+                                <Trash2 className="w-4 h-4" />
+                              </Button>
+                          }
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                   <tfoot className="bg-slate-50 border-t-2 border-slate-200">
                     <tr>
                       <td className="px-3 py-2 font-semibold text-slate-700" colSpan={3}>Gross Duration</td>
-                      <td className="px-3 py-2 text-right font-semibold text-slate-700 tabular-nums">{grossHours.toFixed(2)} hrs</td>
+                      <td className={`px-3 py-2 text-right font-semibold tabular-nums whitespace-nowrap ${grossHours > MAX_REASONABLE_SHIFT_HOURS ? "text-amber-700" : "text-slate-700"}`}>{grossHours.toFixed(2)} hrs</td>
                       <td className="px-3 py-2 text-right font-semibold text-slate-700 tabular-nums">
                         {outputUnit === "carton" && pcsPerCartonValue > 0
                           ? `${rawActualSum.toLocaleString()} ctn (${totalActual.toLocaleString()} pcs)`
@@ -714,6 +908,22 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
                   </tfoot>
                 </table>
               </div>
+              {invalidSegmentNumbers.length > 0 && (
+                <div className="mt-2 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
+                  <span>
+                    End time must be after Start time for Segment {invalidSegmentNumbers.join(", ")}. Please check AM/PM and update the times before saving.
+                  </span>
+                </div>
+              )}
+              {longDurationWarnings.length > 0 && (
+                <div className="mt-2 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+                  <span>
+                    <strong>Long duration warning (&gt; {MAX_REASONABLE_SHIFT_HOURS} hrs):</strong> {longDurationWarnings.join("; ")}. Please double-check AM/PM and times — you will be asked to confirm before saving.
+                  </span>
+                </div>
+              )}
               <Button variant="outline" size="sm" onClick={addTimeRow} className="min-h-[40px] sm:min-h-[34px] text-sky-600 border-sky-200 hover:bg-sky-50 mt-2">
                 <Plus className="w-4 h-4 mr-1" /> Add Segment
               </Button>
@@ -783,30 +993,49 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {downtimeRows.map((row, i) =>
-                  <tr key={i}>
-                      <td className="px-3 py-2 text-slate-500">{i + 1}</td>
-                      <td className="px-2 py-1.5">
-                        <Select value={row.reason} onValueChange={(v) => updateDowntime(i, "reason", v)}>
-                          <SelectTrigger className="h-10 sm:h-8"><SelectValue placeholder="Select reason" /></SelectTrigger>
-                          <SelectContent>
-                            {downtimeReasons.map((r) => <SelectItem key={r.label} value={r.label}>{r.label} — {r.hint}</SelectItem>)}
-                          </SelectContent>
-                        </Select>
-                      </td>
-                      <td className="px-2 py-1.5"><Input type="time" value={row.start} onChange={(e) => updateDowntime(i, "start", e.target.value)} className="h-10 sm:h-8" /></td>
-                      <td className="px-2 py-1.5"><Input type="time" value={row.end} onChange={(e) => updateDowntime(i, "end", e.target.value)} className="h-10 sm:h-8" /></td>
-                      <td className="px-3 py-2 text-right text-slate-700 tabular-nums">{calcMinutes(row.start, row.end)}</td>
-                      <td className="px-2 py-1.5"><Input value={row.remarks} onChange={(e) => updateDowntime(i, "remarks", e.target.value)} className="h-10 sm:h-8" placeholder="Remarks" /></td>
-                      <td className="px-2 py-1.5">
-                        {downtimeRows.length > 1 &&
-                      <Button variant="ghost" size="icon" onClick={() => removeDowntime(i)} className="text-red-400 hover:text-red-600 h-10 w-10 sm:h-8 sm:w-8">
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
-                      }
-                      </td>
-                    </tr>
-                  )}
+                  {downtimeRows.map((row, i) => {
+                    const invalidDt = isInvalidTimeRange(row.start, row.end);
+                    return (
+                      <tr key={i} className={invalidDt ? "bg-red-50/50" : ""}>
+                        <td className="px-3 py-2 text-slate-500">{i + 1}</td>
+                        <td className="px-2 py-1.5">
+                          <Select value={row.reason} onValueChange={(v) => updateDowntime(i, "reason", v)}>
+                            <SelectTrigger className="h-10 sm:h-8"><SelectValue placeholder="Select reason" /></SelectTrigger>
+                            <SelectContent>
+                              {downtimeReasons.map((r) => <SelectItem key={r.label} value={r.label}>{r.label} — {r.hint}</SelectItem>)}
+                            </SelectContent>
+                          </Select>
+                        </td>
+                        <td className="px-2 py-1.5">
+                          <Input
+                            type="time"
+                            value={row.start}
+                            onChange={(e) => updateDowntime(i, "start", e.target.value)}
+                            className={`h-10 sm:h-8 ${invalidDt ? "border-red-400 focus-visible:ring-red-400" : ""}`}
+                          />
+                        </td>
+                        <td className="px-2 py-1.5">
+                          <Input
+                            type="time"
+                            value={row.end}
+                            onChange={(e) => updateDowntime(i, "end", e.target.value)}
+                            className={`h-10 sm:h-8 ${invalidDt ? "border-red-400 focus-visible:ring-red-400" : ""}`}
+                          />
+                        </td>
+                        <td className={`px-3 py-2 text-right tabular-nums ${invalidDt ? "text-red-600 font-semibold" : "text-slate-700"}`}>
+                          {invalidDt ? "Invalid" : calcMinutes(row.start, row.end)}
+                        </td>
+                        <td className="px-2 py-1.5"><Input value={row.remarks} onChange={(e) => updateDowntime(i, "remarks", e.target.value)} className="h-10 sm:h-8" placeholder="Remarks" /></td>
+                        <td className="px-2 py-1.5">
+                          {downtimeRows.length > 1 &&
+                        <Button variant="ghost" size="icon" onClick={() => removeDowntime(i)} className="text-red-400 hover:text-red-600 h-10 w-10 sm:h-8 sm:w-8">
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                        }
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
                 <tfoot className="bg-slate-50 border-t-2 border-slate-200">
                   <tr>
@@ -818,6 +1047,14 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
                 </tfoot>
               </table>
             </div>
+            {invalidDowntimeNumbers.length > 0 && (
+              <div className="mt-2 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
+                <span>
+                  End time must be after Start time for Downtime row {invalidDowntimeNumbers.join(", ")}.
+                </span>
+              </div>
+            )}
             <Button variant="outline" size="sm" onClick={addDowntime} className="min-h-[40px] sm:min-h-[34px] text-amber-600 border-amber-200 hover:bg-amber-50 mt-2">
               <Plus className="w-4 h-4 mr-1" /> Add Downtime
             </Button>
@@ -884,6 +1121,50 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
           <span className="flex items-center gap-1.5"><Gauge className="w-4 h-4 text-violet-400 shrink-0" /> UPM: <span className="font-bold text-violet-400 tabular-nums">{totalUpm.toFixed(2)}</span></span>
         </div>
       </div>
+
+      {/* Confirmation dialog when work segment / shift duration exceeds 12 hours */}
+      <AlertDialog
+        open={Boolean(longDurationConfirm)}
+        onOpenChange={(open) => {
+          if (!open) setLongDurationConfirm(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 text-amber-700">
+              <AlertTriangle className="w-5 h-5 shrink-0" />
+              Confirm Long Shift Duration
+            </AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-2 text-sm text-slate-600">
+                <p>
+                  The entered work duration exceeds {MAX_REASONABLE_SHIFT_HOURS} hours:
+                </p>
+                <ul className="list-disc pl-5 space-y-1 font-medium text-slate-800">
+                  {(longDurationConfirm?.reasons || []).map((reason) => (
+                    <li key={reason}>{reason}</li>
+                  ))}
+                </ul>
+                <p>
+                  Please verify the Start and End times (including AM/PM) are correct. Do you want to save this log anyway?
+                </p>
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Go Back &amp; Edit</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setLongDurationConfirm(null);
+                handleSave({ skipLongDurationConfirm: true });
+              }}
+              className="bg-amber-600 hover:bg-amber-700 text-white"
+            >
+              Save Anyway
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Quick Employee List Manager Dialog (Packaging Supervisor / Manager / Admin) */}
       <Dialog open={employeeDialogOpen} onOpenChange={setEmployeeDialogOpen}>

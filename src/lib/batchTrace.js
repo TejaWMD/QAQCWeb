@@ -62,8 +62,9 @@ export const removeBatchFromOrder = async ({ record }) => {
 // Saving a batch marks it on the order and adds its cartons to the produced total.
 export const recordBatchOnOrder = async ({ order, batchNumber, cartons, recordId, user }) => {
   if (!order) return null;
-  const entries = order.recorded_batches || [];
-  if (entries.some((e) => upper(e.batch_number) === upper(batchNumber))) return order;
+  const freshOrder = (await findOrderForBatch({ order_id: order.id, order_number: order.order_number })) || order;
+  const entries = freshOrder.recorded_batches || [];
+  if (entries.some((e) => upper(e.batch_number) === upper(batchNumber))) return freshOrder;
   const recorded_batches = [
     ...entries,
     {
@@ -75,8 +76,8 @@ export const recordBatchOnOrder = async ({ order, batchNumber, cartons, recordId
     },
   ];
   const produced_cartons = recorded_batches.reduce((sum, e) => sum + num(e.cartons), 0);
-  const updated = await base44.entities.ProductionOrder.update(order.id, { recorded_batches, produced_cartons });
-  return updated || { ...order, recorded_batches, produced_cartons };
+  const updated = await base44.entities.ProductionOrder.update(freshOrder.id, { recorded_batches, produced_cartons });
+  return updated || { ...freshOrder, recorded_batches, produced_cartons };
 };
 
 // ---- loaders ---------------------------------------------------------------

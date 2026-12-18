@@ -28,7 +28,16 @@ BEGIN
     'packaging_movements',
     'product_holds',
     'purchase_requests',
-    'purchase_orders'
+    'purchase_orders',
+    'machines',
+    'baseline_capacitys',
+    'haccpchecks',
+    'fill_checks',
+    'batch_yields',
+    'halal_verifications',
+    'staffing_records',
+    'packaging_wastes',
+    'users'
   ] LOOP
     IF to_regclass('public.' || tbl) IS NOT NULL THEN
       EXECUTE format('ALTER TABLE public.%I REPLICA IDENTITY FULL', tbl);

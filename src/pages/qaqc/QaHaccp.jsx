@@ -1486,7 +1486,7 @@ export default function QaHaccp() {
             guard={holdGuard}
             onAfterChange={async (record) => {
               if (record && !["Released", "Completed", "Verified"].includes(record.status)) {
-                await createCapaDraft(user, {
+                const capa = await createCapaDraft(user, {
                   title: `Product Hold: ${record.product_name || record.product_code || "Batch"} (${record.batch_number || "N/A"})`,
                   source_module: "Product Hold",
                   production_line: record.production_line || "",
@@ -1494,6 +1494,9 @@ export default function QaHaccp() {
                   description: record.hold_reason || "",
                   source_record_id: record.id,
                 });
+                if (!capa) {
+                  toast.warning("Product Hold saved, but automatic CAPA draft creation failed.");
+                }
               }
             }}
             canAdd={canEditQa}

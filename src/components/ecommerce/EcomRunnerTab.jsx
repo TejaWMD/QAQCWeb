@@ -60,6 +60,8 @@ export default function EcomRunnerTab() {
   const [scannedOrderCode, setScannedOrderCode] = useState('');
   const [packers, setPackers] = useState([]);
   const [packerLoading, setPackerLoading] = useState(false);
+  const [assigningPacker, setAssigningPacker] = useState(false);
+  const [removingItemId, setRemovingItemId] = useState(null);
   const [newPackerName, setNewPackerName] = useState('');
   const [addingPacker, setAddingPacker] = useState(false);
   const [scanError, setScanError] = useState('');
@@ -100,6 +102,7 @@ export default function EcomRunnerTab() {
   };
 
   const selectPlatform = async (platform) => {
+    if (loading) return;
     setLoading(true);
     try {
       const ord = await ecommerceService.createOrder({
@@ -233,10 +236,12 @@ export default function EcomRunnerTab() {
   };
 
   const removeItem = async (itemId) => {
+    if (removingItemId) return;
     if (order?.status === 'packed' && !window.confirm('This order is already packed. Remove this item anyway?')) {
       return;
     }
     const targetItem = items.find((i) => i.id === itemId);
+    setRemovingItemId(itemId);
     try {
       await ecommerceService.removeOrderItem(itemId);
       setItems((prev) => prev.filter((i) => i.id !== itemId));
@@ -251,6 +256,8 @@ export default function EcomRunnerTab() {
       });
     } catch (err) {
       toast.error(err?.message || 'Failed to remove item.');
+    } finally {
+      setRemovingItemId(null);
     }
   };
 
@@ -308,12 +315,17 @@ export default function EcomRunnerTab() {
   };
 
   const selectPacker = async (packer) => {
+    if (assigningPacker) return;
     if (!order) {
       setStep('done');
       return;
     }
+    if (order.status === 'packed' && !window.confirm('This order is already packed. Reassign packer anyway?')) {
+      return;
+    }
     const name = packer ? packer.name : '';
     const packerId = packer ? packer.user_id || packer.id || null : null;
+    setAssigningPacker(true);
     try {
       await ecommerceService.assignOrderPacker(order.id, name, packerId);
       const prevPacker = order.packer_name || '';
@@ -333,6 +345,8 @@ export default function EcomRunnerTab() {
       });
     } catch (err) {
       toast.error(err?.message || 'Failed to assign packer.');
+    } finally {
+      setAssigningPacker(false);
     }
   };
 
@@ -478,8 +492,9 @@ export default function EcomRunnerTab() {
                   </span>
                   <button
                     type="button"
+                    disabled={removingItemId === item.id}
                     onClick={() => removeItem(item.id)}
-                    className="min-w-[44px] min-h-[44px] -mr-1.5 rounded-lg text-rose-400 hover:bg-rose-500/15 flex items-center justify-center shrink-0 transition"
+                    className="min-w-[44px] min-h-[44px] -mr-1.5 rounded-lg text-rose-400 hover:bg-rose-500/15 flex items-center justify-center shrink-0 transition disabled:opacity-50"
                     title="Remove item"
                     aria-label="Remove item"
                   >
@@ -505,9 +520,9 @@ export default function EcomRunnerTab() {
           {items.length > 0 && (
             <button
               type="button"
-              onClick={() => {
-                loadPackers();
+              onClick={async () => {
                 setStep('select_packer');
+                await loadPackers();
               }}
               className="w-full min-h-[48px] bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-3.5 rounded-xl flex items-center justify-center gap-2 active:scale-[0.98] transition"
             >
@@ -628,8 +643,9 @@ export default function EcomRunnerTab() {
                 <button
                   key={p.id}
                   type="button"
+                  disabled={assigningPacker}
                   onClick={() => selectPacker(p)}
-                  className="min-h-[48px] bg-[#0e131d] rounded-xl py-3 px-3 font-semibold text-sm text-white border border-[#1e293b] hover:border-cyan-400 hover:bg-cyan-500/10 active:scale-[0.98] transition break-words"
+                  className="min-h-[48px] bg-[#0e131d] rounded-xl py-3 px-3 font-semibold text-sm text-white border border-[#1e293b] hover:border-cyan-400 hover:bg-cyan-500/10 active:scale-[0.98] transition break-words disabled:opacity-50"
                 >
                   {p.name}
                 </button>

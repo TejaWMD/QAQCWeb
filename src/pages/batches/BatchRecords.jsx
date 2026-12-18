@@ -267,7 +267,7 @@ export default function BatchRecords({ embedded = false, onChanged } = {}) {
       await Promise.race([
         Promise.all(
           images.map((img) =>
-            img.complete
+            img.complete && img.naturalWidth > 0
               ? Promise.resolve()
               : new Promise((resolve) => {
                   img.onload = resolve;
@@ -326,7 +326,24 @@ export default function BatchRecords({ embedded = false, onChanged } = {}) {
             size="sm"
             onClick={() => {
               setJob(null);
-              setTimeout(() => window.print(), 50);
+              const win = window.open("", "_blank", "width=1024,height=720");
+              if (!win) {
+                toast({ title: "Pop-up blocked", description: "Allow pop-ups to print Batch Records.", variant: "destructive" });
+                return;
+              }
+              const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+              const trs = rows
+                .map(
+                  (r) =>
+                    `<tr><td>${esc(r.batch_number)}</td><td>${esc(r.product_code)}</td><td>${esc(r.product_name)}</td><td>${esc(fmtDay(r.production_date))}</td><td>${esc(fmtDay(r.expiry_date))}</td><td>${esc(r.machine || "—")}</td><td>${esc(r.quantity_cartons || 0)}</td></tr>`
+                )
+                .join("");
+              win.document.write(
+                `<!doctype html><html><head><title>Batch Records</title><style>body{font-family:Arial,sans-serif;padding:20px;color:#0f294a}h2{margin:0 0 12px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left}th{background:#f1f5f9}</style></head><body><h2>Batch Records (${rows.length})</h2><table><thead><tr><th>Batch</th><th>Code</th><th>Product</th><th>Production Date</th><th>Expiry Date</th><th>Machine</th><th>Cartons</th></tr></thead><tbody>${trs}</tbody></table></body></html>`
+              );
+              win.document.close();
+              win.focus();
+              win.print();
             }}
             className={`${subtleButton} flex-1 sm:flex-none min-h-[40px]`}
             disabled={rows.length === 0}

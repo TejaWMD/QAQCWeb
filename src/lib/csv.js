@@ -53,7 +53,7 @@ export function coerceValue(field, raw) {
 
   if (type === "date") {
     if (/^\d{4}-\d{2}-\d{2}/.test(value)) return { value: value.slice(0, 10) };
-    const dmy = value.match(/^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})$/); // DD/MM/YYYY (plant locale)
+    const dmy = value.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/); // DD/MM/YYYY (plant locale)
     if (dmy) {
       const dd = Number(dmy[1]);
       const mm = Number(dmy[2]);

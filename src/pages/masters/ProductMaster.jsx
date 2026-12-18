@@ -108,7 +108,7 @@ export default function ProductMaster() {
       await auditFieldChanges({ user, recordId: product.product_code, before: product, after: payload });
       toast({
         title: "Saved",
-        description: `${product.product_code} updated (Cartons/Batch: ${payload.cartons_per_batch || "—"})`,
+        description: `${product.product_code} updated (${field.replace(/_/g, " ")}: ${payload[field] ?? value ?? "—"}; Cartons/Batch: ${payload.cartons_per_batch || "—"})`,
       });
       await load();
     } catch (e) {

@@ -13,9 +13,10 @@ export function useHardwareScanner(onScan: (value: string) => void, enabled = tr
     if (!enabled) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName?.toLowerCase();
-      if (tag === 'input' || tag === 'textarea' || target?.isContentEditable) {
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
         return;
       }
 
@@ -29,6 +30,7 @@ export function useHardwareScanner(onScan: (value: string) => void, enabled = tr
         const scanned = bufferRef.current.trim();
         bufferRef.current = '';
         if (scanned.length >= 4) {
+          e.preventDefault();
           onScanRef.current(scanned);
         }
         return;

@@ -36,6 +36,7 @@ export default function BaselineCapacity() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editRec, setEditRec] = useState(null);
   const [seeding, setSeeding] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
 
   const handleLoadDefaults = async () => {
     if (seeding) return;
@@ -99,7 +100,7 @@ export default function BaselineCapacity() {
       }
       setModalOpen(false);
       setEditRec(null);
-      load();
+      load({ silent: true });
     } catch (err) {
       toast.error(err?.message || "Failed to save baseline capacity.");
       throw err;
@@ -107,15 +108,19 @@ export default function BaselineCapacity() {
   };
 
   const handleDelete = async (id) => {
+    if (deletingId) return;
     if (!window.confirm("Delete this baseline capacity record?")) return;
+    setDeletingId(id);
     try {
       const target = records.find((r) => r.id === id);
       await base44.entities.BaselineCapacity.delete(id);
       logHistory({ user: currentUser, module: "Baseline Capacity", action: "Deleted", entity: "BaselineCapacity", recordId: id, details: `${target?.packing_line_code || "Line"} — ${target?.product_name || "Product"}` }).catch(() => {});
       toast.success("Baseline capacity deleted.");
-      load();
+      load({ silent: true });
     } catch (err) {
       toast.error(err?.message || "Failed to delete baseline capacity.");
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -280,7 +285,7 @@ export default function BaselineCapacity() {
                           </Button>
                     }
                         {isAdmin &&
-                    <Button variant="ghost" size="icon" aria-label="Delete record" onClick={() => handleDelete(r.id)} className="h-9 w-9 sm:h-8 sm:w-8 text-slate-400 hover:text-red-500">
+                    <Button variant="ghost" size="icon" aria-label="Delete record" disabled={deletingId === r.id} onClick={() => handleDelete(r.id)} className="h-9 w-9 sm:h-8 sm:w-8 text-slate-400 hover:text-red-500">
                             <Trash2 className="w-4 h-4" />
                           </Button>
                     }

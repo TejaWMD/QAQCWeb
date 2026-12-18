@@ -2,7 +2,6 @@ import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { actingUserName } from "@/lib/permissions";
-import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
 import { AlertTriangle } from "lucide-react";
 import AddRecordDialog from "@/components/factoryops/AddRecordDialog";
@@ -12,7 +11,6 @@ import { capaFormFields } from "@/lib/capaForm";
 // CAPA Tracker as Open. Shown only to the QA/QC team (and the MD / admins).
 export default function RaiseCapaButton({ onRaised, className = "" }) {
   const { user } = useAuth();
-  const { toast } = useToast();
   const [open, setOpen] = useState(false);
 
   const submit = async (values) => {
@@ -45,7 +43,6 @@ export default function RaiseCapaButton({ onRaised, className = "" }) {
     } catch {
       // The audit trail must never block raising a CAPA.
     }
-    toast({ title: "CAPA raised", description: "Added to CAPA Tracker." });
     onRaised?.(created);
   };
 

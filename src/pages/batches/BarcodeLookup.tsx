@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from '@/components/ui/table';
 import { toast } from 'sonner';
+import { productService } from '@/services/productService';
 import { Search, Package, History } from 'lucide-react';
 import { fmtDay } from '@/lib/labels';
 
@@ -30,18 +31,15 @@ export default function BarcodeLookup() {
     if (!force && productsCacheRef.current.items.length > 0 && now - productsCacheRef.current.loadedAt < 60_000) {
       return productsCacheRef.current.items;
     }
-    const { data: allProds, error: prodErr } = await supabase
-      .from('products')
-      .select('*')
-      .neq('deleted', true);
-    if (prodErr) throw new Error(prodErr.message);
-    const items = allProds || [];
+    const items = await productService.getActiveProducts();
     productsCacheRef.current = { items, loadedAt: now };
     return items;
   };
 
   useEffect(() => {
-    getProductsList().catch(() => {});
+    getProductsList().catch((err) => {
+      console.warn('[BarcodeLookup] Initial product preload failed:', err?.message || err);
+    });
     const unsubscribe = base44.entities.Product.subscribe(() => {
       productsCacheRef.current.loadedAt = 0;
     });
