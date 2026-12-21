@@ -8,6 +8,7 @@ import { deriveDisplayName, productDisplayName } from "@/lib/productMaster";
 import { useAuth } from "@/lib/AuthContext";
 import { actingUserName, appRoleOf, canAccess, statusChangeGuard } from "@/lib/permissions";
 import RaiseCapaButton from "@/components/qaqc/RaiseCapaButton";
+import RetentionSampleImportDialog from "@/components/qaqc/RetentionSampleImportDialog";
 import RecordsTable from "@/components/factoryops/RecordsTable";
 import EvidenceLink from "@/components/factoryops/EvidenceLink";
 import { createCapaDraft } from "@/lib/capaDraft";
@@ -188,10 +189,11 @@ export default function QaHaccp() {
   const [editingWeeklyDocId, setEditingWeeklyDocId] = useState(null);
   const [newWeeklyDoc, setNewWeeklyDoc] = useState({ document_name: "", pic: "", remarks: "" });
 
-  // Modals (Add / Edit Retention Sample)
+  // Modals (Add / Edit / Import Retention Sample)
   const [sampleModalOpen, setSampleModalOpen] = useState(false);
   const [editingSampleId, setEditingSampleId] = useState(null);
   const [newSample, setNewSample] = useState(EMPTY_SAMPLE);
+  const [sampleImportOpen, setSampleImportOpen] = useState(false);
 
   const fileInputRef = useRef(null);
 
@@ -274,6 +276,7 @@ export default function QaHaccp() {
   // Retention sample dropdown uses Product Name (not Carton Description)
   const retentionProductLookup = useMemo(() => {
     const byCartonDesc = new Map();
+    const byCode = new Map();
     const byDisplayKey = new Map();
     products.forEach((p) => {
       const displayName = productDisplayName(p);
@@ -281,6 +284,10 @@ export default function QaHaccp() {
       const cartonKey = String(p.product_name || "").trim().toLowerCase();
       if (cartonKey && !byCartonDesc.has(cartonKey)) {
         byCartonDesc.set(cartonKey, displayName);
+      }
+      const codeKey = String(p.product_code || "").trim().toLowerCase();
+      if (codeKey && !byCode.has(codeKey)) {
+        byCode.set(codeKey, displayName);
       }
       const key = displayName.toLowerCase();
       const existing = byDisplayKey.get(key);
@@ -307,7 +314,7 @@ export default function QaHaccp() {
         sublabel: [...item.brands, ...item.codes].filter(Boolean).join(" · ") || undefined,
       }))
       .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: "base" }));
-    return { options, byCartonDesc };
+    return { options, byCartonDesc, byCode, byDisplayKey };
   }, [products]);
 
   const retentionProductOptions = retentionProductLookup.options;
@@ -315,7 +322,10 @@ export default function QaHaccp() {
   const resolveRetentionProductName = (raw) => {
     const trimmed = String(raw || "").trim();
     if (!trimmed) return "";
-    const mapped = retentionProductLookup.byCartonDesc.get(trimmed.toLowerCase());
+    const lower = trimmed.toLowerCase();
+    const exactDisplay = retentionProductLookup.byDisplayKey.get(lower);
+    if (exactDisplay) return exactDisplay.value;
+    const mapped = retentionProductLookup.byCartonDesc.get(lower) || retentionProductLookup.byCode.get(lower);
     if (mapped) return mapped;
     return deriveDisplayName(trimmed) || trimmed;
   };
@@ -732,6 +742,15 @@ export default function QaHaccp() {
     if (ok) toast.success("Retention sample deleted.");
   };
 
+  const handleRetentionSamplesImport = async (importedRows) => {
+    if (!Array.isArray(importedRows) || !importedRows.length) return false;
+    const ok = await persistSamples([...importedRows, ...samples]);
+    if (ok) {
+      toast.success(`Imported ${importedRows.length} retention sample${importedRows.length === 1 ? "" : "s"}.`);
+    }
+    return ok;
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-[#f7ecde] flex items-center justify-center">
@@ -773,13 +792,23 @@ export default function QaHaccp() {
             </>
           )}
           {tab === "control" && canEditQa && (
-            <Button
-              size="sm"
-              onClick={openAddSample}
-              className="flex-1 sm:flex-none min-h-[44px] sm:min-h-[38px] bg-[#51426e] hover:bg-[#3f3257] text-white"
-            >
-              <Plus className="w-4 h-4 mr-1" /> Add Item
-            </Button>
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setSampleImportOpen(true)}
+                className="flex-1 sm:flex-none min-h-[44px] sm:min-h-[38px] bg-[#fffdf9] border-[#bfbcb4] text-[#51426e] hover:bg-[#efd5b6]"
+              >
+                <Upload className="w-4 h-4 mr-1.5" /> Import
+              </Button>
+              <Button
+                size="sm"
+                onClick={openAddSample}
+                className="flex-1 sm:flex-none min-h-[44px] sm:min-h-[38px] bg-[#51426e] hover:bg-[#3f3257] text-white"
+              >
+                <Plus className="w-4 h-4 mr-1" /> Add Item
+              </Button>
+            </>
           )}
           {tab === "rework" && canEditYieldSettings(user) && (
             <Button
@@ -1385,20 +1414,9 @@ export default function QaHaccp() {
           <div className="rounded-xl bg-[#111827] border border-[#1e293b] overflow-hidden">
             <div className="px-4 py-3 border-b border-[#1e293b] flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-white">Retention Samples</h3>
-              <div className="flex items-center gap-3">
-                <span className="text-xs text-slate-400">
-                  {samples.length} sample{samples.length === 1 ? "" : "s"}
-                </span>
-                {canEditQa && (
-                  <Button
-                    size="sm"
-                    onClick={openAddSample}
-                    className="min-h-[38px] sm:min-h-[34px] px-3 text-xs bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 hover:bg-cyan-500/30"
-                  >
-                    <Plus className="w-3.5 h-3.5 mr-1" /> Add item
-                  </Button>
-                )}
-              </div>
+              <span className="text-xs text-slate-400">
+                {samples.length} sample{samples.length === 1 ? "" : "s"}
+              </span>
             </div>
             <TableScrollBox>
               <table className="w-full min-w-[700px] text-xs">
@@ -1859,6 +1877,12 @@ export default function QaHaccp() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <RetentionSampleImportDialog
+        open={sampleImportOpen}
+        onOpenChange={setSampleImportOpen}
+        resolveProductName={resolveRetentionProductName}
+        onImport={handleRetentionSamplesImport}
+      />
     </div>
   );
 }
