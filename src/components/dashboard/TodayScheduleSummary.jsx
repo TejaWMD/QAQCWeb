@@ -20,9 +20,9 @@ export default function TodayScheduleSummary() {
   useEffect(() => {
     let active = true;
     let timer = null;
-    const load = async () => {
+    const load = async (force = false) => {
       try {
-        const [orderRows, machineRows] = await Promise.all([loadOrders(), loadMachines()]);
+        const [orderRows, machineRows] = await Promise.all([loadOrders({ force }), loadMachines()]);
         if (!active) return;
         setOrders(orderRows);
         setMachines(machineRows);
@@ -35,10 +35,10 @@ export default function TodayScheduleSummary() {
     const debouncedLoad = () => {
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
-        if (active) load();
+        if (active) load(true);
       }, 300);
     };
-    load();
+    load(false);
     const unsubscribe = base44.entities.ProductionOrder.subscribe(debouncedLoad);
     return () => {
       active = false;

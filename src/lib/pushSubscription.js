@@ -109,63 +109,76 @@ async function saveSubscriptionToQaqcDb(user, sub) {
   return { ok: true };
 }
 
+const inFlightPushStatus = new Map();
+const inFlightPushSync = new Map();
+
 export async function getPushStatus(user) {
   const userEmail = resolvePushUserEmail(user);
-  if (isIosDevice() && !isStandalonePwa()) {
-    return {
-      supported: false,
-      needsIosInstall: true,
-      permission: "unsupported",
-      isSubscribed: false,
-    };
-  }
+  const key = userEmail || "__anon__";
+  if (inFlightPushStatus.has(key)) return inFlightPushStatus.get(key);
 
-  if (!isPushSupported()) {
-    return {
-      supported: false,
-      needsIosInstall: false,
-      permission: "unsupported",
-      isSubscribed: false,
-    };
-  }
+  const task = (async () => {
+    if (isIosDevice() && !isStandalonePwa()) {
+      return {
+        supported: false,
+        needsIosInstall: true,
+        permission: "unsupported",
+        isSubscribed: false,
+      };
+    }
 
-  const permission = Notification.permission;
-  const reg = await getSwRegistration();
-  const sub = reg ? await reg.pushManager.getSubscription() : null;
+    if (!isPushSupported()) {
+      return {
+        supported: false,
+        needsIosInstall: false,
+        permission: "unsupported",
+        isSubscribed: false,
+      };
+    }
 
-  if (!sub || permission !== "granted") {
+    const permission = Notification.permission;
+    const reg = await getSwRegistration();
+    const sub = reg ? await reg.pushManager.getSubscription() : null;
+
+    if (!sub || permission !== "granted") {
+      return {
+        supported: true,
+        needsIosInstall: false,
+        permission,
+        isSubscribed: false,
+      };
+    }
+
+    if (userEmail) {
+      try {
+        const { data, error } = await supabase
+          .from("qaqc_push_subscriptions")
+          .select("endpoint")
+          .eq("user_email", userEmail);
+
+        const hasEndpoint =
+          !error && Array.isArray(data) && data.some((row) => row.endpoint === sub.endpoint);
+
+        if (!hasEndpoint) {
+          await saveSubscriptionToQaqcDb(user, sub);
+        }
+      } catch {
+        // Non-blocking sync
+      }
+    }
+
     return {
       supported: true,
       needsIosInstall: false,
       permission,
-      isSubscribed: false,
+      isSubscribed: true,
     };
-  }
+  })().finally(() => {
+    inFlightPushStatus.delete(key);
+  });
 
-  if (userEmail) {
-    try {
-      const { data, error } = await supabase
-        .from("qaqc_push_subscriptions")
-        .select("endpoint")
-        .eq("user_email", userEmail);
-
-      const hasEndpoint =
-        !error && Array.isArray(data) && data.some((row) => row.endpoint === sub.endpoint);
-
-      if (!hasEndpoint) {
-        await saveSubscriptionToQaqcDb(user, sub);
-      }
-    } catch {
-      // Non-blocking sync
-    }
-  }
-
-  return {
-    supported: true,
-    needsIosInstall: false,
-    permission,
-    isSubscribed: true,
-  };
+  inFlightPushStatus.set(key, task);
+  return task;
 }
 
 export async function enablePushNotifications(user) {
@@ -277,21 +290,30 @@ export async function syncPushSubscriptionIfGranted(user) {
   if (!userEmail || !isPushSupported() || Notification.permission !== "granted") {
     return;
   }
-  try {
-    const reg = await getSwRegistration();
-    if (!reg) return;
-    let sub = await reg.pushManager.getSubscription();
-    if (!sub) {
-      if (!VAPID_PUBLIC_KEY) return;
-      sub = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
-      });
+  if (inFlightPushSync.has(userEmail)) return inFlightPushSync.get(userEmail);
+
+  const task = (async () => {
+    try {
+      const reg = await getSwRegistration();
+      if (!reg) return;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        if (!VAPID_PUBLIC_KEY) return;
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+        });
+      }
+      await getPushStatus(user);
+    } catch {
+      // Non-blocking background sync
     }
-    await getPushStatus(user);
-  } catch {
-    // Non-blocking background sync
-  }
+  })().finally(() => {
+    inFlightPushSync.delete(userEmail);
+  });
+
+  inFlightPushSync.set(userEmail, task);
+  return task;
 }
 
 export async function showSystemNotification(title, body, tag = "qaqc-alert", path = "/downtime") {

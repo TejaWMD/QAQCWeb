@@ -101,11 +101,22 @@ const sanitizeProductWrite = (raw: Record<string, any>, isInsert = false): Recor
 };
 
 let inFlightActiveProducts: Promise<Product[]> | null = null;
+let cachedActiveProducts: Product[] | null = null;
+let cachedActiveProductsAt = 0;
+const ACTIVE_PRODUCTS_CACHE_TTL_MS = 5000;
 let inFlightMachines: Promise<Machine[]> | null = null;
 
+function invalidateActiveProductsCache() {
+  cachedActiveProducts = null;
+  cachedActiveProductsAt = 0;
+}
+
 export const productService = {
-  // Fetch active products (coalesces concurrent in-flight requests, paginates past 1000 rows)
-  async getActiveProducts(): Promise<Product[]> {
+  // Fetch active products (coalesces concurrent in-flight requests, 5s cache, paginates past 1000 rows)
+  async getActiveProducts(force = false): Promise<Product[]> {
+    if (!force && cachedActiveProducts && Date.now() - cachedActiveProductsAt < ACTIVE_PRODUCTS_CACHE_TTL_MS) {
+      return cachedActiveProducts;
+    }
     if (inFlightActiveProducts) return inFlightActiveProducts;
     inFlightActiveProducts = (async () => {
       try {
@@ -128,7 +139,10 @@ export const productService = {
           all.push(...rows);
           if (rows.length < PAGE) break;
         }
-        return all.map(normalizeProductRow);
+        const normalized = all.map(normalizeProductRow);
+        cachedActiveProducts = normalized;
+        cachedActiveProductsAt = Date.now();
+        return normalized;
       } catch (err: any) {
         console.warn('Network error loading active products:', err?.message || err);
         notifyProductReadError('products', err?.message);
@@ -283,6 +297,7 @@ export const productService = {
       }).catch(() => {});
     }
 
+    invalidateActiveProductsCache();
     return normalizeProductRow(insertedData);
   },
 
@@ -356,6 +371,7 @@ export const productService = {
       }).catch(() => {});
     }
 
+    invalidateActiveProductsCache();
     return normalizeProductRow(updatedData);
   },
 
@@ -371,7 +387,10 @@ export const productService = {
     };
     for (let attempt = 0; attempt < 5; attempt++) {
       const { error } = await supabase.from('products').update(payload).eq('id', id);
-      if (!error) return;
+      if (!error) {
+        invalidateActiveProductsCache();
+        return;
+      }
       const missingCol = extractMissingColumn(error);
       if (missingCol && missingCol in payload) {
         payload = dropMissingColumnRow(payload, missingCol);
@@ -394,7 +413,10 @@ export const productService = {
     };
     for (let attempt = 0; attempt < 5; attempt++) {
       const { error } = await supabase.from('products').update(payload).eq('id', id);
-      if (!error) return;
+      if (!error) {
+        invalidateActiveProductsCache();
+        return;
+      }
       const missingCol = extractMissingColumn(error);
       if (missingCol && missingCol in payload) {
         payload = dropMissingColumnRow(payload, missingCol);
@@ -416,6 +438,7 @@ export const productService = {
       console.error('Error permanently deleting product:', error);
       throw new Error(error.message || 'Failed to delete product.');
     }
+    invalidateActiveProductsCache();
   },
 
   // Bulk upsert products (used by Excel / CSV import)
@@ -543,6 +566,7 @@ export const productService = {
       this.ensureMasterLists({ brands: uniqueBrands, customers: uniqueCustomers }).catch(() => {});
     }
 
+    invalidateActiveProductsCache();
     return { count: totalSaved };
   },
 

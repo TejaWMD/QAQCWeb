@@ -488,8 +488,10 @@ export function createSupabaseEntity(entityName: string) {
       return await q;
     };
 
+    const wantsPaginationMeta = opts.cursor !== undefined || (targetLimit > 0 && targetLimit % PAGE_SIZE !== 0);
+
     const fetchAllPages = async (withOrder: boolean) => {
-      const targetTotal = targetLimit > 0 ? targetLimit + 1 : PAGE_SIZE;
+      const targetTotal = targetLimit > 0 ? (wantsPaginationMeta ? targetLimit + 1 : targetLimit) : PAGE_SIZE;
       const collected: any[] = [];
       let cursorOffset = offset;
       while (collected.length < targetTotal) {
@@ -521,7 +523,7 @@ export function createSupabaseEntity(entityName: string) {
       return withPage([] as any[], { error: error.message });
     }
     const all = (data || []).map(normalizeRow);
-    const hasMore = !!targetLimit && all.length > targetLimit;
+    const hasMore = wantsPaginationMeta ? (!!targetLimit && all.length > targetLimit) : false;
     const rows = hasMore ? all.slice(0, targetLimit) : all;
     return withPage(rows, { has_more: hasMore, next_cursor: hasMore ? String(offset + targetLimit) : null });
   };

@@ -10,7 +10,7 @@ let sweepInFlight = null;
 
 export const sweepOverdue = async (force = false) => {
   const now = Date.now();
-  if (!force && now - lastSweepAt < SWEEP_COOLDOWN_MS) return;
+  if (!force && now - lastSweepAt < SWEEP_COOLDOWN_MS) return 0;
   if (sweepInFlight) return sweepInFlight;
 
   const today = todayStr();
@@ -23,17 +23,23 @@ export const sweepOverdue = async (force = false) => {
           { limit: 200 }
         );
         const ids = (page.items || []).filter((r) => !r.deleted).map((r) => r.id);
+        let updated = 0;
         for (let i = 0; i < ids.length; i += 150) {
-          await base44.entities[name].updateMany({ id: { $in: ids.slice(i, i + 150) } }, { $set: { status: "Overdue" } });
+          const res = await base44.entities[name].updateMany({ id: { $in: ids.slice(i, i + 150) } }, { $set: { status: "Overdue" } });
+          updated += res?.updated || 0;
         }
+        return updated;
       } catch {
         // Skip an entity the caller cannot read.
+        return 0;
       }
     })
-  ).finally(() => {
-    lastSweepAt = Date.now();
-    sweepInFlight = null;
-  });
+  )
+    .then((counts) => counts.reduce((sum, n) => sum + (Number(n) || 0), 0))
+    .finally(() => {
+      lastSweepAt = Date.now();
+      sweepInFlight = null;
+    });
 
   return sweepInFlight;
 };

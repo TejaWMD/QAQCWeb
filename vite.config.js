@@ -17,6 +17,13 @@ export default defineConfig({
       includeAssets: ['wmd-logo.jpg', 'favicon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
       injectManifest: {
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+        globIgnores: [
+          '**/vendor-xlsx*',
+          '**/vendor-jspdf*',
+          '**/vendor-html2canvas*',
+          '**/vendor-qr*',
+          '**/vendor-dnd*',
+        ],
       },
       manifest: {
         short_name: 'QCWeb',
@@ -56,8 +63,6 @@ export default defineConfig({
       'recharts',
       'date-fns',
       'sonner',
-      'xlsx',
-      'html2canvas',
     ],
   },
   resolve: {

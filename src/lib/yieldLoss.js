@@ -102,11 +102,27 @@ export const loadIssues = async () => {
   return activeRows(rows);
 };
 const inFlightLists = new Map();
-const dedupedList = (key, fetcher) => {
-  if (inFlightLists.has(key)) return inFlightLists.get(key);
+const cachedLists = new Map();
+const LIST_CACHE_TTL_MS = 5000;
+
+const dedupedList = (key, fetcher, { force = false, throwOnError = false } = {}) => {
+  if (!force) {
+    const cached = cachedLists.get(key);
+    if (cached && Date.now() - cached.at < LIST_CACHE_TTL_MS) {
+      return Promise.resolve(cached.rows);
+    }
+    if (inFlightLists.has(key)) return inFlightLists.get(key);
+  }
   const promise = fetcher()
-    .then(activeRows)
-    .catch(() => [])
+    .then((rows) => {
+      const cleaned = activeRows(rows);
+      cachedLists.set(key, { rows: cleaned, at: Date.now() });
+      return cleaned;
+    })
+    .catch((err) => {
+      if (throwOnError) throw err;
+      return [];
+    })
     .finally(() => {
       inFlightLists.delete(key);
     });
@@ -114,10 +130,10 @@ const dedupedList = (key, fetcher) => {
   return promise;
 };
 
-export const loadShiftEntries = () =>
-  dedupedList("ShiftLog", () => base44.entities.ShiftLog.list("-shift_date", 1500));
-export const loadOperationLogs = () =>
-  dedupedList("OperationLog", () => base44.entities.OperationLog.list("-ot_date", 1500));
+export const loadShiftEntries = (opts = {}) =>
+  dedupedList("ShiftLog", () => base44.entities.ShiftLog.list({ sort: "-shift_date", limit: 1500, throwOnError: Boolean(opts?.throwOnError) }), opts);
+export const loadOperationLogs = (opts = {}) =>
+  dedupedList("OperationLog", () => base44.entities.OperationLog.list({ sort: "-ot_date", limit: 1500, throwOnError: Boolean(opts?.throwOnError) }), opts);
 
 // Normalize batch key so legacy DDMMYYYY codes (e.g. DSJ29102026A) match DDMMYY (DSJ291026A)
 const normBatchKey = (v) => {

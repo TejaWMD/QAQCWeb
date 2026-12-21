@@ -69,7 +69,19 @@ export default function AttentionDashboard() {
   };
 
   useEffect(() => {
-    sweepOverdue().catch(() => {}).finally(() => load());
+    let active = true;
+    sweepOverdue()
+      .then((updated) => {
+        if (active && updated > 0) load(true);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    load();
   }, [filters.date, filters.shift]);
 
   useEffect(() => {

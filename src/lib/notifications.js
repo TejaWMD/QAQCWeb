@@ -288,8 +288,14 @@ function writeLocal(items) {
 }
 
 let inFlightNotifsLoad = null;
+let cachedNotifs = null;
+let cachedNotifsAt = 0;
+const NOTIF_CACHE_TTL_MS = 2000;
 
-export async function loadAllNotifications() {
+export async function loadAllNotifications({ force = false } = {}) {
+  if (!force && cachedNotifs && Date.now() - cachedNotifsAt < NOTIF_CACHE_TTL_MS) {
+    return cachedNotifs;
+  }
   if (inFlightNotifsLoad) return inFlightNotifsLoad;
   inFlightNotifsLoad = (async () => {
     try {
@@ -298,12 +304,17 @@ export async function loadAllNotifications() {
       const items = doc?.required?.items;
       if (Array.isArray(items)) {
         writeLocal(items);
+        cachedNotifs = items;
+        cachedNotifsAt = Date.now();
         return items;
       }
     } catch {
       // fallback to localStorage
     }
-    return readLocal();
+    const local = readLocal();
+    cachedNotifs = local;
+    cachedNotifsAt = Date.now();
+    return local;
   })().finally(() => {
     inFlightNotifsLoad = null;
   });
@@ -312,6 +323,8 @@ export async function loadAllNotifications() {
 
 async function saveAllNotifications(items) {
   const trimmed = (Array.isArray(items) ? items : []).slice(0, MAX_NOTIFICATIONS);
+  cachedNotifs = trimmed;
+  cachedNotifsAt = Date.now();
   writeLocal(trimmed);
   const recordPatch = { required: { items: trimmed } };
   const page = await base44.entities.FormConfig.filter({ key: STORAGE_KEY }, { limit: 1, throwOnError: true });
@@ -490,8 +503,9 @@ function startSharedNotificationWatchers() {
   notifUnsubRealtime = base44.entities.FormConfig.subscribe((payload) => {
     const changedKey = payload?.new?.key || payload?.old?.key;
     if (changedKey && changedKey !== STORAGE_KEY) return;
+    cachedNotifsAt = 0;
     dispatchNotificationChange();
-  }, 0);
+  }, 200);
 }
 
 function stopSharedNotificationWatchers() {

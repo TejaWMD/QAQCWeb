@@ -67,13 +67,32 @@ export const saveProductionSettings = async ({ settings, user }) => {
 };
 
 const inFlightOrders = new Map();
+const cachedOrders = new Map();
+const ORDERS_CACHE_TTL_MS = 5000;
 
-export const loadOrders = async ({ includeDeleted = false } = {}) => {
+export const invalidateOrdersCache = () => {
+  cachedOrders.clear();
+};
+
+export const loadOrders = async ({ includeDeleted = false, force = false, throwOnError = false } = {}) => {
   const key = includeDeleted ? "all" : "active";
-  if (inFlightOrders.has(key)) return inFlightOrders.get(key);
-  const promise = base44.entities.ProductionOrder.list({ sort: "-created_date", limit: 1000, includeDeleted })
-    .then((rows) => (Array.isArray(rows) ? rows : []))
-    .catch(() => [])
+  if (!force) {
+    const cached = cachedOrders.get(key);
+    if (cached && Date.now() - cached.at < ORDERS_CACHE_TTL_MS) {
+      return cached.rows;
+    }
+    if (inFlightOrders.has(key)) return inFlightOrders.get(key);
+  }
+  const promise = base44.entities.ProductionOrder.list({ sort: "-created_date", limit: 1000, includeDeleted, throwOnError })
+    .then((rows) => {
+      const normalized = Array.isArray(rows) ? rows : [];
+      cachedOrders.set(key, { rows: normalized, at: Date.now() });
+      return normalized;
+    })
+    .catch((err) => {
+      if (throwOnError) throw err;
+      return [];
+    })
     .finally(() => {
       inFlightOrders.delete(key);
     });

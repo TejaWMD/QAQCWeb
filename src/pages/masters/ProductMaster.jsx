@@ -211,7 +211,7 @@ export default function ProductMaster() {
 
           {admin && (
             <TabsContent value="imports" className="mt-0">
-              <ImportsTab imports={imports} user={user} onReload={load} />
+              <ImportsTab imports={imports} />
             </TabsContent>
           )}
 

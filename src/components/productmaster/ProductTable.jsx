@@ -17,6 +17,8 @@ const STATUS_STYLE = {
 };
 
 const dash = (value) => (Number(value) > 0 ? value : "—");
+const cookingTimeHr = (p) =>
+  num(p.cooking_time_hr) || (num(p.cooking_time_min) ? Math.round((num(p.cooking_time_min) / 60) * 100) / 100 : 0);
 
 // The master datasheet: one row per Item Code.
 export default function ProductTable({
@@ -51,7 +53,7 @@ export default function ProductTable({
       .filter((p) => brand === "all" || (p.brand || "") === brand)
       .filter((p) => customer === "all" || (p.customer || "") === customer)
       .filter((p) => status === "all" || productStatus(p) === status)
-      .filter((p) => !needle || `${p.brand} ${p.product_code} ${productDisplayName(p)} ${p.product_name} ${p.recipe_name} ${p.barcode} ${p.carton_barcode} ${p.remarks}`.toLowerCase().includes(needle));
+      .filter((p) => !needle || `${p.brand} ${p.product_code} ${productDisplayName(p)} ${p.product_name} ${p.recipe_name} ${p.default_machine} ${p.line_type} ${p.batch_prefix} ${p.barcode} ${p.carton_barcode} ${p.remarks}`.toLowerCase().includes(needle));
   }, [products, search, brand, customer, status]);
 
   const exportCsv = () =>
@@ -95,20 +97,26 @@ export default function ProductTable({
 
       <div className={`${panelClass} overflow-hidden`}>
         <TableScrollBox>
-        <table className="w-full min-w-[1280px] text-sm">
+        <table className="w-full min-w-[2100px] text-sm">
           <thead>
             <tr className="text-[11px] uppercase tracking-wider text-[#64748B] border-b border-[#E2E8F0]">
               <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">Brand</th>
               <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">Item Code</th>
               <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">Product Name</th>
               <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">Carton Description</th>
+              <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">Recipe Name</th>
+              <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">Machine (Tank)</th>
+              <th className="text-right font-semibold px-3 py-2.5 whitespace-nowrap">Cooking Time (hr)</th>
               <th className="text-right font-semibold px-3 py-2.5 whitespace-nowrap">Batch Output (kg)</th>
               <th className="text-right font-semibold px-3 py-2.5 whitespace-nowrap">Pcs/Ctn</th>
               <th className="text-right font-semibold px-3 py-2.5 whitespace-nowrap">Net Wt (kg)</th>
               <th className="text-right font-semibold px-3 py-2.5 whitespace-nowrap">Net Fill</th>
               <th className="text-right font-semibold px-3 py-2.5 whitespace-nowrap">Ctn/Batch</th>
+              <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">Packaging Line</th>
               <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">Batch Code</th>
               <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">Shelf Life</th>
+              <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">SKU Barcode</th>
+              <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">Carton Barcode</th>
               <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">Customer</th>
               <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">Remarks</th>
               <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">Status</th>
@@ -118,7 +126,7 @@ export default function ProductTable({
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={15} className="px-3 py-8 text-center text-[#64748B]">
+                <td colSpan={21} className="px-3 py-8 text-center text-[#64748B]">
                   {products.length === 0 ? "No products yet." : "No matching products."}
                 </td>
               </tr>
@@ -129,6 +137,9 @@ export default function ProductTable({
                   <td className="px-3 py-2 text-[#0F294A] font-semibold whitespace-nowrap">{p.product_code}</td>
                   <td className="px-3 py-2 text-[#0F294A] font-medium max-w-[240px] truncate" title={productDisplayName(p)}>{productDisplayName(p) || "—"}</td>
                   <td className="px-3 py-2 text-[#64748B] max-w-[260px] truncate" title={p.product_name}>{p.product_name}</td>
+                  <td className="px-3 py-2 text-[#64748B] max-w-[220px] truncate" title={p.recipe_name || ""}>{p.recipe_name || "—"}</td>
+                  <td className="px-3 py-2 text-[#64748B] whitespace-nowrap">{p.default_machine || "—"}</td>
+                  <td className="px-3 py-2 text-right text-[#64748B] whitespace-nowrap">{dash(cookingTimeHr(p))}</td>
                   <td className="px-3 py-2 text-right text-[#0F294A] font-medium whitespace-nowrap">
                     {canEdit && onQuickUpdate ? (
                       <div className="inline-flex justify-end">
@@ -148,8 +159,11 @@ export default function ProductTable({
                   <td className="px-3 py-2 text-right text-[#64748B] whitespace-nowrap">{dash(num(p.net_weight_kg))}</td>
                   <td className="px-3 py-2 text-right text-[#64748B] whitespace-nowrap">{dash(num(p.net_filling_kg))}</td>
                   <td className="px-3 py-2 text-right text-[#64748B] whitespace-nowrap">{dash(num(p.cartons_per_batch))}</td>
+                  <td className="px-3 py-2 text-[#64748B] whitespace-nowrap">{p.line_type || "—"}</td>
                   <td className="px-3 py-2 text-[#64748B] whitespace-nowrap">{p.batch_prefix || "—"}</td>
                   <td className="px-3 py-2 text-[#64748B] whitespace-nowrap">{num(p.shelf_life_months) ? `${num(p.shelf_life_months)} mo` : "—"}</td>
+                  <td className="px-3 py-2 text-[#64748B] font-mono text-xs whitespace-nowrap">{p.barcode || "—"}</td>
+                  <td className="px-3 py-2 text-[#64748B] font-mono text-xs whitespace-nowrap">{p.carton_barcode || "—"}</td>
                   <td className="px-3 py-2 text-[#64748B] whitespace-nowrap">{p.customer || "—"}</td>
                   <td className="px-3 py-2 max-w-[200px] truncate" title={p.remarks?.trim() || ""}>
                     {p.remarks?.trim() ? (
