@@ -114,28 +114,49 @@ async function fetchItemsForOrderIds(orderIds: string[]): Promise<Record<string,
   return grouped;
 }
 
+async function fetchPaginatedRows<T = any>(
+  buildQuery: () => any,
+  maxRows = 5000
+): Promise<{ data: T[]; error: any }> {
+  const PAGE = 1000;
+  const collected: T[] = [];
+  for (let offset = 0; collected.length < maxRows; offset += PAGE) {
+    const batchSize = Math.min(PAGE, maxRows - collected.length);
+    const { data, error } = await buildQuery().range(offset, offset + batchSize - 1);
+    if (error) return { data: [], error };
+    const rows = (data || []) as T[];
+    collected.push(...rows);
+    if (rows.length < batchSize) break;
+  }
+  return { data: collected, error: null };
+}
+
 async function resolveBatchOrderIds(batchNumber: string): Promise<string[] | null> {
   const term = batchNumber.trim();
   if (!term) return null;
-  const joined = await supabase
-    .from('ecom_order_items')
-    .select('order_id, ecom_orders!inner(id)')
-    .ilike('batch_number', escapeIlike(term))
-    .neq('deleted', true)
-    .is('ecom_orders.deleted_at', null)
-    .neq('ecom_orders.deleted', true)
-    .limit(5000);
+  const joined = await fetchPaginatedRows(() =>
+    supabase
+      .from('ecom_order_items')
+      .select('order_id, ecom_orders!inner(id)')
+      .ilike('batch_number', escapeIlike(term))
+      .neq('deleted', true)
+      .is('ecom_orders.deleted_at', null)
+      .neq('ecom_orders.deleted', true)
+      .order('id', { ascending: true })
+  );
 
   if (!joined.error) {
     return [...new Set((joined.data || []).map((r: any) => r.order_id).filter(Boolean))];
   }
 
-  const { data, error } = await supabase
-    .from('ecom_order_items')
-    .select('order_id')
-    .ilike('batch_number', escapeIlike(term))
-    .neq('deleted', true)
-    .limit(5000);
+  const { data, error } = await fetchPaginatedRows(() =>
+    supabase
+      .from('ecom_order_items')
+      .select('order_id')
+      .ilike('batch_number', escapeIlike(term))
+      .neq('deleted', true)
+      .order('id', { ascending: true })
+  );
 
   if (error) throw formatSupabaseError('Failed to search batch number', error);
   return [...new Set((data || []).map((r: any) => r.order_id).filter(Boolean))];
@@ -600,13 +621,14 @@ export const ecommerceService = {
   // ---------------- PRODUCTS (PRICES & COSTS) ----------------
 
   async listProducts(): Promise<EcomProduct[]> {
-    const { data, error } = await supabase
-      .from('ecom_products')
-      .select('*')
-      .neq('deleted', true)
-      .order('sort_order', { ascending: true })
-      .order('created_at', { ascending: false })
-      .limit(5000);
+    const { data, error } = await fetchPaginatedRows(() =>
+      supabase
+        .from('ecom_products')
+        .select('*')
+        .neq('deleted', true)
+        .order('sort_order', { ascending: true })
+        .order('created_at', { ascending: false })
+    );
 
     if (error) throw formatSupabaseError('Failed to load product prices', error);
     return ((data || []) as EcomProduct[]).map((p) => ({
@@ -701,15 +723,16 @@ export const ecommerceService = {
         : monthEndUTC(params.month);
 
     const [ordersRes, products] = await Promise.all([
-      supabase
-        .from('ecom_orders')
-        .select('*')
-        .is('deleted_at', null)
-        .neq('deleted', true)
-        .gte('created_at', startUtc)
-        .lt('created_at', endUtc)
-        .order('created_at', { ascending: false })
-        .limit(5000),
+      fetchPaginatedRows<EcomOrder>(() =>
+        supabase
+          .from('ecom_orders')
+          .select('*')
+          .is('deleted_at', null)
+          .neq('deleted', true)
+          .gte('created_at', startUtc)
+          .lt('created_at', endUtc)
+          .order('created_at', { ascending: false })
+      ),
       this.listProducts(),
     ]);
 

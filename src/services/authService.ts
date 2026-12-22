@@ -489,11 +489,13 @@ export async function submitRegistrationRequest(args: {
 }) {
   const email = args.email.trim().toLowerCase();
   const { data, error } = await supabase
-    .from('user_invites')
+    .from('registration_requests')
     .insert({
       email,
-      role: args.requested_role || 'staff',
+      full_name: args.full_name?.trim() || '',
+      requested_role: args.requested_role || 'user',
       status: 'pending',
+      note: args.note?.trim() || '',
     })
     .select()
     .single();

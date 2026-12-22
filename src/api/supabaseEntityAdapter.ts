@@ -256,6 +256,7 @@ const colName = (key: string) =>
 
 // PostgREST filter values inside .or() must not contain reserved characters.
 const orSafe = (v: any) => String(v).replace(/[,()*]/g, ' ').trim();
+const quoteOrVal = (v: any) => (typeof v === 'string' ? `"${orSafe(v).replace(/"/g, '\\"')}"` : orSafe(v));
 
 function regexToLike(pattern: string): string {
   const anchoredStart = pattern.startsWith('^');
@@ -389,14 +390,20 @@ function applyQueryFilters(qb: any, query: Record<string, any> = {}) {
               subParts.push(`or(${col}.is.null,${col}.neq.${neVal})`);
             }
           }
-          else if (v && typeof v === 'object' && '$eq' in v) subParts.push(v.$eq === null ? `${col}.is.null` : `${col}.eq.${orSafe(v.$eq)}`);
+          else if (v && typeof v === 'object' && '$eq' in v) subParts.push(v.$eq === null ? `${col}.is.null` : `${col}.eq.${quoteOrVal(v.$eq)}`);
           else if (v && typeof v === 'object' && '$gt' in v) subParts.push(`${col}.gt.${orSafe(dateBound(col, '$gt', v.$gt))}`);
           else if (v && typeof v === 'object' && '$gte' in v) subParts.push(`${col}.gte.${orSafe(dateBound(col, '$gte', v.$gte))}`);
           else if (v && typeof v === 'object' && '$lt' in v) subParts.push(`${col}.lt.${orSafe(dateBound(col, '$lt', v.$lt))}`);
           else if (v && typeof v === 'object' && '$lte' in v) subParts.push(`${col}.lte.${orSafe(dateBound(col, '$lte', v.$lte))}`);
-          else if (v && typeof v === 'object' && '$in' in v && Array.isArray(v.$in) && v.$in.length > 0) {
-            const list = v.$in.map((x: any) => (typeof x === 'string' ? `"${orSafe(x).replace(/"/g, '\\"')}"` : orSafe(x))).join(',');
-            subParts.push(`${col}.in.(${list})`);
+          else if (v && typeof v === 'object' && '$in' in v) {
+            const arr = Array.isArray(v.$in) ? v.$in : [v.$in];
+            if (arr.length > 0) {
+              const list = arr.map((x: any) => (typeof x === 'string' ? `"${orSafe(x).replace(/"/g, '\\"')}"` : orSafe(x))).join(',');
+              subParts.push(`${col}.in.(${list})`);
+            } else {
+              // Empty $in cannot match any row; emit an impossible PostgREST condition rather than `${col}.eq.[object Object]`.
+              subParts.push('id.is.null');
+            }
           } else if (v && typeof v === 'object' && '$nin' in v) {
             const rawList = Array.isArray(v.$nin) ? v.$nin : [v.$nin];
             const excludesNull = rawList.some((x: any) => x === null);
@@ -412,7 +419,7 @@ function applyQueryFilters(qb: any, query: Record<string, any> = {}) {
           } else if (v === null) subParts.push(`${col}.is.null`);
           else if (DATE_ONLY_COLS.has(col) && typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) {
             subParts.push(`and(${col}.gte.${v}T00:00:00.000Z,${col}.lte.${v}T23:59:59.999Z)`);
-          } else subParts.push(`${col}.eq.${orSafe(v)}`);
+          } else subParts.push(`${col}.eq.${quoteOrVal(v)}`);
         }
         if (subParts.length === 1) parts.push(subParts[0]);
         else if (subParts.length > 1) parts.push(`and(${subParts.join(',')})`);
@@ -488,7 +495,7 @@ export function createSupabaseEntity(entityName: string) {
       return await q;
     };
 
-    const wantsPaginationMeta = opts.cursor !== undefined || (targetLimit > 0 && targetLimit % PAGE_SIZE !== 0);
+    const wantsPaginationMeta = targetLimit > 0;
 
     const fetchAllPages = async (withOrder: boolean) => {
       const targetTotal = targetLimit > 0 ? (wantsPaginationMeta ? targetLimit + 1 : targetLimit) : PAGE_SIZE;

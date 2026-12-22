@@ -111,6 +111,19 @@ function invalidateActiveProductsCache() {
   cachedActiveProductsAt = 0;
 }
 
+async function fetchAllProductPages<T = any>(buildQuery: () => any): Promise<T[]> {
+  const PAGE = 1000;
+  const rows: T[] = [];
+  for (let offset = 0; ; offset += PAGE) {
+    const { data, error } = await buildQuery().range(offset, offset + PAGE - 1);
+    if (error) throw error;
+    const pageRows = (data || []) as T[];
+    rows.push(...pageRows);
+    if (pageRows.length < PAGE) break;
+  }
+  return rows;
+}
+
 export const productService = {
   // Fetch active products (coalesces concurrent in-flight requests, 5s cache, paginates past 1000 rows)
   async getActiveProducts(force = false): Promise<Product[]> {
@@ -198,19 +211,20 @@ export const productService = {
     return data ? normalizeProductRow(data) : null;
   },
 
-  // Check if item code or barcode clashes with existing records
+  // Check if item code or barcode clashes with existing records (paginated past PostgREST 1000-row cap)
   async validateProductUnique(
     productCode: string,
     barcodes: string[],
     excludeId?: string
   ): Promise<{ valid: boolean; message?: string }> {
-    const { data, error } = await supabase
-      .from('products')
-      .select('id, product_code, product_name, barcode, carton_barcode')
-      .neq('deleted', true);
-
-    if (error) throw error;
-    const existing = (data || []).filter((p) => p.id !== excludeId);
+    const rows = await fetchAllProductPages(() =>
+      supabase
+        .from('products')
+        .select('id, product_code, product_name, barcode, carton_barcode')
+        .neq('deleted', true)
+        .order('id', { ascending: true })
+    );
+    const existing = rows.filter((p) => p.id !== excludeId);
 
     // Check item code uniqueness
     const codeClash = existing.find(
@@ -454,12 +468,17 @@ export const productService = {
     const dedupedInputs = Array.from(byCodeInput.values());
     if (dedupedInputs.length === 0) return { count: 0 };
 
-    const { data: existingRows, error: fetchErr } = await supabase
-      .from('products')
-      .select('id, product_code');
-    if (fetchErr) {
+    let existingRows: any[];
+    try {
+      existingRows = await fetchAllProductPages(() =>
+        supabase
+          .from('products')
+          .select('id, product_code')
+          .order('id', { ascending: true })
+      );
+    } catch (fetchErr: any) {
       console.error('Error reading existing products for bulk upsert:', fetchErr);
-      throw new Error(fetchErr.message);
+      throw new Error(fetchErr?.message || 'Failed to read existing products.');
     }
 
     const existingIdByCode = new Map<string, string>();
