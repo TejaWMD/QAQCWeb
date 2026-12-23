@@ -11,7 +11,7 @@ import { num } from "@/lib/planning";
 import { eventStamp, todayStr } from "@/lib/warehouse";
 import { actingUserName } from "@/lib/permissions";
 import {
-  addMinutes, buildBatchCodes, fmtDateTime, fromLocalInput, isUnderMaintenance, localDateStr, logProductionAudit, overlapsOnMachine, runMinutes,
+  addMinutes, buildBatchCodes, fmtDateTime, fromLocalInput, invalidateOrdersCache, isUnderMaintenance, localDateStr, logProductionAudit, overlapsOnMachine, runMinutes,
 } from "@/lib/production";
 import { inputClass, selectClass, primaryButton, subtleButton, labelClass } from "@/components/planning/styles";
 
@@ -151,6 +151,7 @@ export default function PlanChangeDialog({ open, onClose, order, target, machine
         });
       }
       await base44.entities.ProductionOrder.update(order.id, patch);
+      invalidateOrdersCache();
       await logProductionAudit({
         user,
         action: "Rescheduled",

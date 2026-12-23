@@ -140,7 +140,7 @@ export default function ReworkDialog({ open, onClose, settings, records = [], pr
   };
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+    <Dialog open={open} onOpenChange={(v) => !v && !saving && onClose()}>
       <DialogContent className={dialogClass}>
         <DialogHeader>
           <DialogTitle className="text-[#0F294A]">New Rework Record · {lotId}</DialogTitle>

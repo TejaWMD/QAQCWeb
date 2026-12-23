@@ -126,7 +126,7 @@ export default function OperationLogModal({ open, onClose, onSave, editData }) {
   };
 
   return (
-    <Dialog open={open} onOpenChange={onClose}>
+    <Dialog open={open} onOpenChange={(o) => { if (!o && !saving) onClose(); }}>
       <DialogContent className="max-w-3xl max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{editData ? "Edit Operation Record" : "New Operation Record"}</DialogTitle>

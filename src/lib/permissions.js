@@ -134,6 +134,12 @@ export const effectiveModuleKeys = (user) => {
 // of the six modules it now contains, so no one loses access in the reorg.
 const MODULE_ALIASES = {
   production_line_logs: ["dashboard", "operation_record", "overtime_record", "wastage_records", "baseline_capacity", "activity_logs", "shift_log"],
+  dashboard: ["production_line_logs"],
+  operation_record: ["production_line_logs"],
+  overtime_record: ["production_line_logs"],
+  wastage_records: ["production_line_logs"],
+  baseline_capacity: ["production_line_logs"],
+  shift_log: ["production_line_logs"],
   create_batch: ["batch_records"],
   traceability: ["create_batch", "batch_scan", "qa_haccp", "yield_loss", "wms_warehouse", "production_orders", "production_line_logs"],
   qa_haccp: ["task_matrix"],

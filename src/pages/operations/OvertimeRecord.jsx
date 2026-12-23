@@ -31,8 +31,8 @@ export default function OvertimeRecord() {
     try {
       const query = batchFilter ? { record_batch: batchFilter } : {};
       const [otRes, opRes, employees] = await Promise.all([
-        base44.entities.OTLog.filter(query, { sort: "-created_date", limit: 2000 }),
-        base44.entities.OperationLog.filter(query, { sort: "-created_date", limit: 1000 }),
+        base44.entities.OTLog.filter(query, { sort: "-created_date", limit: 2000, throwOnError: true }),
+        base44.entities.OperationLog.filter(query, { sort: "-created_date", limit: 1000, throwOnError: true }),
         loadEmployees().catch(() => DEFAULT_EMPLOYEES),
       ]);
       const rawOtRows = otRes.items || otRes || [];

@@ -67,8 +67,8 @@ export default function RequestsStoppages() {
     if (!silent) setLoading(true);
     try {
       const [down, req] = await Promise.all([
-        base44.entities.Downtime.list("-created_date", 500),
-        base44.entities.Request.list("-created_date", 500),
+        base44.entities.Downtime.list({ sort: "-created_date", limit: 500, throwOnError: true }),
+        base44.entities.Request.list({ sort: "-created_date", limit: 500, throwOnError: true }),
       ]);
       setDowntime(Array.isArray(down) ? down : down?.items || []);
       setRequests(Array.isArray(req) ? req : req?.items || []);

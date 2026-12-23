@@ -146,7 +146,7 @@ export const productService = {
           if (error) {
             console.warn('Error fetching active products:', error.message);
             notifyProductReadError('products', error.message);
-            return all.map(normalizeProductRow);
+            return cachedActiveProducts || [];
           }
           const rows = data || [];
           all.push(...rows);
@@ -182,7 +182,7 @@ export const productService = {
         if (error) {
           console.warn('Error fetching all products:', error.message);
           notifyProductReadError('products', error.message);
-          return all.map(normalizeProductRow);
+          throw new Error(error.message);
         }
         const rows = data || [];
         all.push(...rows);
@@ -192,7 +192,7 @@ export const productService = {
     } catch (err: any) {
       console.warn('Network error loading products:', err?.message || err);
       notifyProductReadError('products', err?.message);
-      return [];
+      throw err instanceof Error ? err : new Error(String(err || 'Failed to load products'));
     }
   },
 
@@ -522,58 +522,63 @@ export const productService = {
 
     let totalSaved = 0;
 
+    const CHUNK = 200;
     if (toInsert.length > 0) {
-      let rows = toInsert;
-      let insData: any = null;
-      let insErr: any = null;
-      for (let attempt = 0; attempt < 15; attempt++) {
-        const res = await supabase.from('products').insert(rows).select('id');
-        if (!res.error) {
-          insData = res.data;
-          insErr = null;
+      for (let i = 0; i < toInsert.length; i += CHUNK) {
+        let rows = toInsert.slice(i, i + CHUNK);
+        let insData: any = null;
+        let insErr: any = null;
+        for (let attempt = 0; attempt < 15; attempt++) {
+          const res = await supabase.from('products').insert(rows).select('id');
+          if (!res.error) {
+            insData = res.data;
+            insErr = null;
+            break;
+          }
+          insErr = res.error;
+          const missingCol = extractMissingColumn(res.error);
+          if (missingCol && rows.some((r) => missingCol in r)) {
+            console.warn(`[productService] Dropping unknown column "${missingCol}" during bulk insert.`);
+            rows = rows.map((r) => dropMissingColumnRow(r, missingCol));
+            continue;
+          }
           break;
         }
-        insErr = res.error;
-        const missingCol = extractMissingColumn(res.error);
-        if (missingCol && rows.some((r) => missingCol in r)) {
-          console.warn(`[productService] Dropping unknown column "${missingCol}" during bulk insert.`);
-          rows = rows.map((r) => dropMissingColumnRow(r, missingCol));
-          continue;
+        if (insErr) {
+          console.error('Error inserting new products in bulk:', insErr);
+          throw new Error(insErr.message);
         }
-        break;
+        totalSaved += insData?.length || rows.length;
       }
-      if (insErr) {
-        console.error('Error inserting new products in bulk:', insErr);
-        throw new Error(insErr.message);
-      }
-      totalSaved += insData?.length || toInsert.length;
     }
 
     if (toUpdate.length > 0) {
-      let rows = toUpdate;
-      let updData: any = null;
-      let updErr: any = null;
-      for (let attempt = 0; attempt < 15; attempt++) {
-        const res = await supabase.from('products').upsert(rows, { onConflict: 'id' }).select('id');
-        if (!res.error) {
-          updData = res.data;
-          updErr = null;
+      for (let i = 0; i < toUpdate.length; i += CHUNK) {
+        let rows = toUpdate.slice(i, i + CHUNK);
+        let updData: any = null;
+        let updErr: any = null;
+        for (let attempt = 0; attempt < 15; attempt++) {
+          const res = await supabase.from('products').upsert(rows, { onConflict: 'id' }).select('id');
+          if (!res.error) {
+            updData = res.data;
+            updErr = null;
+            break;
+          }
+          updErr = res.error;
+          const missingCol = extractMissingColumn(res.error);
+          if (missingCol && rows.some((r) => missingCol in r)) {
+            console.warn(`[productService] Dropping unknown column "${missingCol}" during bulk upsert.`);
+            rows = rows.map((r) => dropMissingColumnRow(r, missingCol));
+            continue;
+          }
           break;
         }
-        updErr = res.error;
-        const missingCol = extractMissingColumn(res.error);
-        if (missingCol && rows.some((r) => missingCol in r)) {
-          console.warn(`[productService] Dropping unknown column "${missingCol}" during bulk upsert.`);
-          rows = rows.map((r) => dropMissingColumnRow(r, missingCol));
-          continue;
+        if (updErr) {
+          console.error('Error updating existing products in bulk:', updErr);
+          throw new Error(updErr.message);
         }
-        break;
+        totalSaved += updData?.length || rows.length;
       }
-      if (updErr) {
-        console.error('Error updating existing products in bulk:', updErr);
-        throw new Error(updErr.message);
-      }
-      totalSaved += updData?.length || toUpdate.length;
     }
 
     const uniqueMachines = [...new Set(dedupedInputs.map((p) => p.default_machine).filter(Boolean))] as string[];

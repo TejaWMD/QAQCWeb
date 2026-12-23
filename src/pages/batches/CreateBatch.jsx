@@ -243,7 +243,6 @@ export default function CreateBatch() {
       if (!cleanSuffix) return toast({ title: "Alphabet suffix required", variant: "destructive" });
       if (!batch) return toast({ title: "Batch number missing", variant: "destructive" });
     }
-    if (duplicate) return toast({ title: "Duplicate batch", description: `${batch} already exists.`, variant: "destructive" });
     if (!expiryDate) return toast({ title: "Expiry date missing", variant: "destructive" });
     if (overrideOpen && !overrideReason.trim()) return toast({ title: "Override reason required", variant: "destructive" });
 
@@ -312,7 +311,7 @@ export default function CreateBatch() {
         user,
         action: "Created",
         recordId: created?.id || "",
-        details: `Batch ${batch} for ${product.product_name}${selectedOrder ? ` (${selectedOrder.order_number})` : ""} · ${count} label(s)`,
+        details: `Batch ${batch}${duplicate ? " (duplicate)" : ""} for ${product.product_name}${selectedOrder ? ` (${selectedOrder.order_number})` : ""} · ${count} label(s)`,
       });
       setRecords((list) => [created || payload, ...list]);
       setRecordsVersion((v) => v + 1);
@@ -324,7 +323,10 @@ export default function CreateBatch() {
         pcsPerCarton,
       };
       setSavedPrintView({ layout, copies: count, data: printData });
-      toast({ title: "Batch saved", description: `${batch} ready to print.` });
+      toast({
+        title: duplicate ? "Duplicate batch saved" : "Batch saved",
+        description: `${batch} ready to print.`,
+      });
       setAlphabetSuffix("");
       setProductionDate("");
       setManualBatch("");
@@ -551,8 +553,8 @@ export default function CreateBatch() {
                   className={`${inputClass} h-10 ${isPapadam ? "bg-white" : "bg-[#F8FAFC] cursor-default"} font-mono font-semibold text-[#0F294A]`}
                 />
                 {duplicate && (
-                  <p className="text-[11px] text-rose-600 flex items-center gap-1">
-                    <AlertTriangle className="w-3 h-3 shrink-0" /> Duplicate batch number.
+                  <p className="text-[11px] text-amber-600 flex items-center gap-1">
+                    <AlertTriangle className="w-3 h-3 shrink-0" /> Duplicate batch number — already exists. You can still save &amp; print.
                   </p>
                 )}
               </div>
@@ -661,7 +663,7 @@ export default function CreateBatch() {
 
               <Button
                 onClick={saveAndPrint}
-                disabled={saving || !!duplicate}
+                disabled={saving}
                 className="w-full min-h-[44px] bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold"
               >
                 <Save className="w-4 h-4 mr-2" />

@@ -48,7 +48,7 @@ export default function OperationLogs() {
         if (dateTo) query.ot_date.$lte = dateTo;
       }
       if (batchFilter) query.record_batch = batchFilter;
-      const { items } = await base44.entities.OperationLog.filter(query, { sort: "-ot_date", limit: 1000 });
+      const { items } = await base44.entities.OperationLog.filter(query, { sort: "-ot_date", limit: 1000, throwOnError: true });
       const scoped = lineFilter ? items.filter((r) => matchesProductionLineFilter(r.production_line, lineFilter)) : items;
       setLogs(scoped);
     } catch (err) {
@@ -97,7 +97,7 @@ export default function OperationLogs() {
       toast.success(editLog ? "Operation log updated." : "Operation log added.");
       const warnings = res?.data?.syncWarnings || res?.syncWarnings;
       if (warnings?.length) {
-        toast.warning(`Overtime sync note: ${warnings[0]}`);
+        toast.warning(`Overtime sync note: ${warnings.join(" | ")}`);
       }
       setModalOpen(false);
       setEditLog(null);

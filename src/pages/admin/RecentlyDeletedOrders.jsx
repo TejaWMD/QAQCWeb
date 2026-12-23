@@ -7,7 +7,7 @@ import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@
 import { RotateCcw, ShieldAlert } from "lucide-react";
 import useProductionData from "@/hooks/useProductionData";
 import { isEffectiveAdmin } from "@/lib/permissions";
-import { canRestoreOrders, fmtDateTime, fmtQty, logProductionAudit } from "@/lib/production";
+import { canRestoreOrders, fmtDateTime, fmtQty, invalidateOrdersCache, logProductionAudit } from "@/lib/production";
 import { subtleButton, panelClass } from "@/components/planning/styles";
 
 // Deleted orders are kept here so an Admin can restore one.
@@ -25,6 +25,7 @@ export default function RecentlyDeletedOrders() {
     setBusyId(order.id);
     try {
       await base44.entities.ProductionOrder.update(order.id, { deleted: false, deleted_by: "", deleted_date: null });
+      invalidateOrdersCache();
       await logProductionAudit({ user, action: "Restored", recordId: order.id, details: `${order.order_number} restored from Recently Deleted` });
       toast({ title: "Order restored", description: `${order.order_number} · ${order.product_name}` });
       await reload();

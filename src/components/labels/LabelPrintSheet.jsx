@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useMemo, useRef } from "react";
 import LabelPreview from "@/components/labels/LabelPreview";
 import { printCss } from "@/lib/labels";
 
@@ -7,16 +7,23 @@ import { printCss } from "@/lib/labels";
 // page, at the exact template or layout size with no margins.
 export default function LabelPrintSheet({ job, onDone }) {
   const hasPageImage = Boolean(job?.pageImageUrl);
-  const layout = hasPageImage
-    ? { width_mm: job.pageWidthMm || 150, height_mm: job.pageHeightMm || 100 }
-    : job?.layout;
+  const onDoneRef = useRef(onDone);
+  onDoneRef.current = onDone;
+
+  const layout = useMemo(
+    () =>
+      hasPageImage
+        ? { width_mm: job.pageWidthMm || 150, height_mm: job.pageHeightMm || 100 }
+        : job?.layout || null,
+    [hasPageImage, job?.pageWidthMm, job?.pageHeightMm, job?.layout]
+  );
   const copies = Math.max(1, Math.round(job?.copies || 1));
 
   useEffect(() => {
     if (!job || !layout) return undefined;
     let cancelled = false;
     const handleAfterPrint = () => {
-      if (!cancelled) onDone?.();
+      if (!cancelled) onDoneRef.current?.();
     };
     window.addEventListener("afterprint", handleAfterPrint);
     const images = Array.from(document.querySelectorAll("#label-print-root img"));
@@ -41,7 +48,7 @@ export default function LabelPrintSheet({ job, onDone }) {
       cancelled = true;
       window.removeEventListener("afterprint", handleAfterPrint);
     };
-  }, [job, layout, onDone]);
+  }, [job, layout]);
 
   if (!job || !layout) return null;
 

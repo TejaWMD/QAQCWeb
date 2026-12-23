@@ -1,4 +1,5 @@
-import React, { Suspense, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { lazyWithRetry } from "@/lib/lazyWithRetry";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -32,8 +33,11 @@ const STORAGE_KEY = "production_line_logs_active_tab";
 
 export default function ProductionLineLogs() {
   const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get("tab");
   const canImportCsv = canAccess(user, "data_import");
   const [tab, setTab] = useState(() => {
+    if (requestedTab && TABS.some((t) => t.value === requestedTab)) return requestedTab;
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (TABS.some((t) => t.value === saved)) return saved;
@@ -41,12 +45,23 @@ export default function ProductionLineLogs() {
     return "overview";
   });
 
+  useEffect(() => {
+    if (requestedTab && TABS.some((t) => t.value === requestedTab) && requestedTab !== tab) {
+      setTab(requestedTab);
+    }
+  }, [requestedTab, tab]);
+
   const [importOpen, setImportOpen] = useState(false);
   const [destination, setDestination] = useState(IMPORT_ENTITY_CONFIGS[0]?.entity || "OperationLog");
   const [refreshTick, setRefreshTick] = useState(0);
 
   const onTabChange = (value) => {
     setTab(value);
+    if (searchParams.has("tab")) {
+      const next = new URLSearchParams(searchParams);
+      next.set("tab", value);
+      setSearchParams(next, { replace: true });
+    }
     try {
       localStorage.setItem(STORAGE_KEY, value);
     } catch { /* ignore unavailable storage */ }

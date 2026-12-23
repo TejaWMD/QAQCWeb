@@ -34,10 +34,10 @@ export default function Home() {
     if (!silent) setLoading(true);
     try {
       const [shiftData, opData, wastageData, baselineData] = await Promise.all([
-        base44.entities.ShiftLog.list("-created_date", 1000),
-        base44.entities.OperationLog.list("-ot_date", 1000),
-        base44.entities.WastageLog.list("-date", 1000),
-        base44.entities.BaselineCapacity.list("product_name", 1000).catch(() => []),
+        base44.entities.ShiftLog.list({ sort: "-created_date", limit: 1000, throwOnError: true }),
+        base44.entities.OperationLog.list({ sort: "-ot_date", limit: 1000, throwOnError: true }),
+        base44.entities.WastageLog.list({ sort: "-date", limit: 1000, throwOnError: true }),
+        base44.entities.BaselineCapacity.list({ sort: "product_name", limit: 1000 }).catch(() => []),
         loadEmployees().catch(() => null),
       ]);
       const shifts = Array.isArray(shiftData) ? shiftData : shiftData?.items || [];

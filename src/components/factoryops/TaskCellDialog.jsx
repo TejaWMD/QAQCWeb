@@ -72,7 +72,7 @@ export default function TaskCellDialog({ task, onOpenChange, onUpdated }) {
   };
 
   return (
-    <Dialog open={!!task} onOpenChange={onOpenChange}>
+    <Dialog open={!!task} onOpenChange={(next) => { if (!busy) onOpenChange(next); }}>
       <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="text-[#0F294A]">{task.title}</DialogTitle>

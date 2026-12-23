@@ -322,18 +322,28 @@ const sameValue = (a, b) => display(a) === display(b);
 export const auditFieldChanges = async ({ user, recordId, before = {}, after = {}, fields }) => {
   const keys = fields || Object.keys(after);
   const changed = keys.filter((key) => !sameValue(before[key], after[key]));
-  await Promise.all(
-    changed.map((key) =>
-      logProductAudit({
-        user,
-        action: "Updated",
-        recordId,
-        details: `${FIELD_LABELS[key] || key} changed`,
-        oldValue: display(before[key]),
-        newValue: display(after[key]),
-      })
-    )
-  );
+  if (changed.length > 0) {
+    try {
+      const nowIso = new Date().toISOString();
+      const stamp = eventStamp();
+      const userName = actingUserName(user);
+      await base44.entities.AuditLog.bulkCreate(
+        changed.map((key) => ({
+          event_time: nowIso,
+          event_stamp: stamp,
+          user_name: userName,
+          module: "Product Master",
+          action: "Updated",
+          record_id: recordId || "",
+          details: `${FIELD_LABELS[key] || key} changed`,
+          old_value: display(before[key]),
+          new_value: display(after[key]),
+        }))
+      );
+    } catch {
+      // The saved product stands even if the audit entries cannot be written.
+    }
+  }
   return changed;
 };
 

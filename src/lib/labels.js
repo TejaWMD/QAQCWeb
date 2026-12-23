@@ -222,8 +222,8 @@ export const printCss = (layout) => `
 `;
 
 // ---- records ---------------------------------------------------------------
-export const loadBatchRecords = async () => {
-  const rows = await base44.entities.BatchRecord.list("-created_date", 2000);
+export const loadBatchRecords = async ({ throwOnError = true } = {}) => {
+  const rows = await base44.entities.BatchRecord.list({ sort: "-created_date", limit: 2000, throwOnError });
   return (Array.isArray(rows) ? rows : []).filter((r) => !r.deleted);
 };
 

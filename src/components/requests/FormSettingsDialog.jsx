@@ -196,7 +196,7 @@ export default function FormSettingsDialog({ open, onOpenChange, config = DEFAUL
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(next) => { if (!saving) onOpenChange(next); }}>
       <DialogContent className="bg-[#131926] border-[#1e2740] text-slate-100 flex flex-col p-0 gap-0 max-h-[90dvh] overflow-hidden sm:max-w-3xl">
         <DialogHeader className="shrink-0 px-4 sm:px-6 pt-5 pb-3.5 pr-12 border-b border-[#1e2740]">
           <DialogTitle className="text-white">Form Settings</DialogTitle>

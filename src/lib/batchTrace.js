@@ -4,7 +4,7 @@
 import { base44 } from "@/api/base44Client";
 import { actingUserName } from "@/lib/permissions";
 import { num } from "@/lib/planning";
-import { loadReceipts, localDateStr } from "@/lib/production";
+import { invalidateOrdersCache, loadReceipts, localDateStr } from "@/lib/production";
 import { todayStr } from "@/lib/warehouse";
 
 const upper = (v) => (v || "").trim().toUpperCase();
@@ -24,9 +24,10 @@ const findOrderForBatch = async (record) => {
   return null;
 };
 
-const sameRecordedBatch = (entry, record) =>
-  (record.id && entry?.record_id && entry.record_id === record.id) ||
-  (record.batch_number && upper(entry?.batch_number) === upper(record.batch_number));
+const sameRecordedBatch = (entry, record) => {
+  if (record?.id && entry?.record_id) return entry.record_id === record.id;
+  return Boolean(record?.batch_number && upper(entry?.batch_number) === upper(record.batch_number));
+};
 
 // Keeps ProductionOrder.recorded_batches and produced_cartons synced when a batch is edited.
 export const syncBatchOnOrder = async ({ record, cartons }) => {
@@ -44,6 +45,7 @@ export const syncBatchOnOrder = async ({ record, cartons }) => {
   if (!changed) return order;
   const produced_cartons = recorded_batches.reduce((sum, e) => sum + num(e.cartons), 0);
   const updated = await base44.entities.ProductionOrder.update(order.id, { recorded_batches, produced_cartons });
+  invalidateOrdersCache();
   return updated || { ...order, recorded_batches, produced_cartons };
 };
 
@@ -56,6 +58,7 @@ export const removeBatchFromOrder = async ({ record }) => {
   if (recorded_batches.length === entries.length) return order;
   const produced_cartons = recorded_batches.reduce((sum, e) => sum + num(e.cartons), 0);
   const updated = await base44.entities.ProductionOrder.update(order.id, { recorded_batches, produced_cartons });
+  invalidateOrdersCache();
   return updated || { ...order, recorded_batches, produced_cartons };
 };
 
@@ -64,7 +67,13 @@ export const recordBatchOnOrder = async ({ order, batchNumber, cartons, recordId
   if (!order) return null;
   const freshOrder = (await findOrderForBatch({ order_id: order.id, order_number: order.order_number })) || order;
   const entries = freshOrder.recorded_batches || [];
-  if (entries.some((e) => upper(e.batch_number) === upper(batchNumber))) return freshOrder;
+  if (
+    recordId
+      ? entries.some((e) => e.record_id && e.record_id === recordId)
+      : entries.some((e) => upper(e.batch_number) === upper(batchNumber))
+  ) {
+    return freshOrder;
+  }
   const recorded_batches = [
     ...entries,
     {
@@ -77,6 +86,7 @@ export const recordBatchOnOrder = async ({ order, batchNumber, cartons, recordId
   ];
   const produced_cartons = recorded_batches.reduce((sum, e) => sum + num(e.cartons), 0);
   const updated = await base44.entities.ProductionOrder.update(freshOrder.id, { recorded_batches, produced_cartons });
+  invalidateOrdersCache();
   return updated || { ...freshOrder, recorded_batches, produced_cartons };
 };
 

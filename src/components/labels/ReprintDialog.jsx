@@ -17,7 +17,7 @@ export default function ReprintDialog({ open, record, busy, onClose, onConfirm }
   if (!record) return null;
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+    <Dialog open={open} onOpenChange={(v) => !v && !busy && onClose()}>
       <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] max-w-md">
         <DialogHeader>
           <DialogTitle className="text-[#0F294A]">Reprint Labels</DialogTitle>

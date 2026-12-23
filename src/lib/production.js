@@ -100,9 +100,15 @@ export const loadOrders = async ({ includeDeleted = false, force = false, throwO
   return promise;
 };
 
-export const loadReceipts = async () => {
-  const rows = await base44.entities.GoodsReceipt.list("-created_date", 500).catch(() => []);
-  return (Array.isArray(rows) ? rows : []).filter((r) => !r.deleted);
+export const loadReceipts = async ({ throwOnError = false } = {}) => {
+  try {
+    const rows = await base44.entities.GoodsReceipt.list({ sort: "-created_date", limit: 500, throwOnError });
+    return (Array.isArray(rows) ? rows : []).filter((r) => !r.deleted);
+  } catch (err) {
+    console.warn("[production] Could not load goods receipts:", err?.message || err);
+    if (throwOnError) throw err;
+    return [];
+  }
 };
 
 export const liveOrders = (orders = []) => orders.filter((o) => !o.deleted);

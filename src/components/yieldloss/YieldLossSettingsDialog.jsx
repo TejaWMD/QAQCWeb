@@ -63,7 +63,7 @@ export default function YieldLossSettingsDialog({ open, onClose, settings, onSav
   };
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+    <Dialog open={open} onOpenChange={(v) => !v && !saving && onClose()}>
       <DialogContent className={dialogClass}>
         <DialogHeader>
           <DialogTitle className="text-[#0F294A]">Rework Settings</DialogTitle>

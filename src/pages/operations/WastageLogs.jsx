@@ -28,8 +28,8 @@ export default function WastageLogs() {
     if (!silent) setLoading(true);
     try {
       const [shiftRes, wastageRes] = await Promise.all([
-        base44.entities.ShiftLog.filter({}, { sort: "-shift_date", limit: 1000 }),
-        base44.entities.WastageLog.filter({}, { sort: "-date", limit: 1000 }),
+        base44.entities.ShiftLog.filter({}, { sort: "-shift_date", limit: 1000, throwOnError: true }),
+        base44.entities.WastageLog.filter({}, { sort: "-date", limit: 1000, throwOnError: true }),
       ]);
       const shiftItems = shiftRes.items || shiftRes || [];
       const wasteItems = wastageRes.items || wastageRes || [];

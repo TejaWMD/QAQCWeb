@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { actingUserName } from "@/lib/permissions";
 import { eventStamp, todayStr } from "@/lib/warehouse";
@@ -387,7 +388,7 @@ export default function RequestFormDialog({ open, onOpenChange, user, config = D
           });
           await audit("Created", hold?.id, "Affected product automatically placed on Hold (Labelling / Packaging Error)");
         } catch {
-          // Non-blocking: the request itself is already saved.
+          toast.warning("Request saved, but automatic Product Hold creation failed. Please add a Product Hold manually.");
         }
       }
 
@@ -525,7 +526,7 @@ export default function RequestFormDialog({ open, onOpenChange, user, config = D
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(next) => { if (!saving) onOpenChange(next); }}>
       <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] max-h-[90dvh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle className="text-[#0F294A]">{isEdit ? "Edit Request" : "New Request"}</DialogTitle>

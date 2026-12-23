@@ -12,7 +12,7 @@ import OrderDetailDialog from "@/components/production/OrderDetailDialog";
 import useProductionData from "@/hooks/useProductionData";
 import { fmtDay } from "@/lib/labels";
 import {
-  ORDER_STATUSES, buildRisks, canEditProductionSettings, canPlanOrders, canRunOrders, fmtDateTime, fmtQty, liveOrders,
+  ORDER_STATUSES, buildRisks, canEditProductionSettings, canPlanOrders, canRunOrders, fmtDateTime, fmtQty, invalidateOrdersCache, liveOrders,
   localDateStr, logProductionAudit,
 } from "@/lib/production";
 import { inputClass, selectClass, primaryButton, subtleButton, panelClass, labelClass } from "@/components/planning/styles";
@@ -49,15 +49,16 @@ export default function ProductionOrders() {
   const counting = (status) => active.filter((o) => o.status === status).length;
 
   // Stock risk per order, computed once for the visible rows.
+  const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
   const riskById = useMemo(() => {
     const map = {};
     rows.forEach((o) => {
-      const product = products.find((p) => p.id === o.product_id) || null;
+      const product = productById.get(o.product_id) || null;
       const risk = buildRisks({ order: o, product, packagingItems, receipts });
       map[o.id] = { materials: risk.materialsShort.length, packaging: risk.packagingShort.length };
     });
     return map;
-  }, [rows, products, packagingItems, receipts]);
+  }, [rows, productById, packagingItems, receipts]);
   const detail = active.find((o) => o.id === detailId) || null;
 
   const quickRun = async (order, finish) => {
@@ -72,6 +73,7 @@ export default function ProductionOrders() {
             produced_cartons: Number(order.produced_cartons) > 0 ? Number(order.produced_cartons) : Number(order.quantity_cartons) || 0,
           }
         : { status: "In Progress", actual_start: order.actual_start || now });
+      invalidateOrdersCache();
       await logProductionAudit({
         user,
         action: finish ? "Completed" : "Started",

@@ -81,7 +81,7 @@ export default function MasterSettingsDialog({ open, onClose, settings, onSaved 
   };
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+    <Dialog open={open} onOpenChange={(v) => !v && !saving && onClose()}>
       <DialogContent className={dialogClass}>
         <DialogHeader>
           <DialogTitle className="text-[#0F294A]">Product Master Settings</DialogTitle>

@@ -1,13 +1,15 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
 import { effectiveModuleKeys, isEffectiveAdmin } from '@/lib/permissions';
-import EcomRunnerTab from '@/components/ecommerce/EcomRunnerTab';
-import EcomPackerTab from '@/components/ecommerce/EcomPackerTab';
-import EcomRecordsTab from '@/components/ecommerce/EcomRecordsTab';
-import EcomPriceEntryTab from '@/components/ecommerce/EcomPriceEntryTab';
-import EcomAnalysisTab from '@/components/ecommerce/EcomAnalysisTab';
-import EcomDeletedTab from '@/components/ecommerce/EcomDeletedTab';
+import { lazyWithRetry } from '@/lib/lazyWithRetry';
+
+const EcomRunnerTab = lazyWithRetry(() => import('@/components/ecommerce/EcomRunnerTab'));
+const EcomPackerTab = lazyWithRetry(() => import('@/components/ecommerce/EcomPackerTab'));
+const EcomRecordsTab = lazyWithRetry(() => import('@/components/ecommerce/EcomRecordsTab'));
+const EcomPriceEntryTab = lazyWithRetry(() => import('@/components/ecommerce/EcomPriceEntryTab'));
+const EcomAnalysisTab = lazyWithRetry(() => import('@/components/ecommerce/EcomAnalysisTab'));
+const EcomDeletedTab = lazyWithRetry(() => import('@/components/ecommerce/EcomDeletedTab'));
 
 export default function EcommerceHub() {
   const { user } = useAuth();
@@ -94,18 +96,26 @@ export default function EcommerceHub() {
         })}
       </div>
 
-      {tab === 'runner' && access.runner && <EcomRunnerTab />}
-      {tab === 'packer' && access.packer && <EcomPackerTab />}
-      {tab === 'records' && access.records && (
-        <EcomRecordsTab
-          canDelete={access.canDeleteOrder}
-          canViewDeleted={access.deleted}
-          onOpenDeleted={() => handleTabChange('deleted')}
-        />
-      )}
-      {tab === 'prices' && access.prices && <EcomPriceEntryTab canViewCost={access.cost} />}
-      {tab === 'analysis' && access.analysis && <EcomAnalysisTab />}
-      {tab === 'deleted' && access.deleted && <EcomDeletedTab />}
+      <Suspense
+        fallback={
+          <div className="py-12 flex items-center justify-center text-sm text-slate-400">
+            Loading module...
+          </div>
+        }
+      >
+        {tab === 'runner' && access.runner && <EcomRunnerTab />}
+        {tab === 'packer' && access.packer && <EcomPackerTab />}
+        {tab === 'records' && access.records && (
+          <EcomRecordsTab
+            canDelete={access.canDeleteOrder}
+            canViewDeleted={access.deleted}
+            onOpenDeleted={() => handleTabChange('deleted')}
+          />
+        )}
+        {tab === 'prices' && access.prices && <EcomPriceEntryTab canViewCost={access.cost} />}
+        {tab === 'analysis' && access.analysis && <EcomAnalysisTab />}
+        {tab === 'deleted' && access.deleted && <EcomDeletedTab />}
+      </Suspense>
     </div>
   );
 }

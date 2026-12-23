@@ -48,7 +48,7 @@ export default function AuditTrailLog() {
     loadUserOptions().then((opts) => { if (active) setUserOpts(opts); }).catch(() => {});
     const load = async () => {
       try {
-        const data = await base44.entities.AuditLog.list("-created_date", 1000);
+        const data = await base44.entities.AuditLog.list({ sort: "-created_date", limit: 1000, throwOnError: true });
         if (active) setLogs(data);
       } catch (err) {
         if (active) toast.error(err?.message || "Failed to load audit trail logs.");

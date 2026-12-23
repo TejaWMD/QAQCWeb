@@ -89,7 +89,7 @@ export default function BaselineCapacityModal({ open, onClose, onSave, editData 
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={open} onOpenChange={(o) => !o && !saving && onClose()}>
       <DialogContent className="max-w-2xl p-0 gap-0 flex flex-col max-h-[90dvh] overflow-hidden [&>button:last-of-type]:hidden">
         <DialogHeader className="shrink-0 bg-gray-900 px-4 sm:px-6 py-3.5 sm:py-4 pr-3 sm:pr-5 flex flex-row items-center justify-between space-y-0 border-b border-slate-800">
           <DialogTitle className="text-white flex items-center gap-2 text-base font-semibold">

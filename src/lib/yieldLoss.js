@@ -105,6 +105,10 @@ const inFlightLists = new Map();
 const cachedLists = new Map();
 const LIST_CACHE_TTL_MS = 5000;
 
+export const invalidateYieldLossCache = () => {
+  cachedLists.clear();
+};
+
 const dedupedList = (key, fetcher, { force = false, throwOnError = false } = {}) => {
   if (!force) {
     const cached = cachedLists.get(key);

@@ -17,10 +17,11 @@ export default function useProductionData({ includeDeleted = false } = {}) {
   });
   const [loading, setLoading] = useState(true);
 
-  const reload = useCallback(async () => {
+  const reload = useCallback(async (forceArg = true) => {
+    const force = forceArg !== false;
     try {
       const [orders, products, rawMachines, packagingItems, receipts, settings] = await Promise.all([
-        loadOrders({ includeDeleted }),
+        loadOrders({ includeDeleted, force, throwOnError: true }),
         loadProducts(),
         loadMachines(),
         loadPackagingItems(),
@@ -68,13 +69,13 @@ export default function useProductionData({ includeDeleted = false } = {}) {
   }, [includeDeleted]);
 
   useEffect(() => {
-    reload();
+    reload(false);
     let timer = null;
     const debouncedReload = () => {
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
         timer = null;
-        reload();
+        reload(true);
       }, 350);
     };
     const unsubs = [

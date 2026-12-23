@@ -96,6 +96,7 @@ export default function BarcodeLookup() {
             .select('*')
             .ilike('batch_number', batchNeedle)
             .neq('deleted', true)
+            .order('created_at', { ascending: false })
             .limit(1)
             .maybeSingle();
           if (batchHitErr) throw new Error(batchHitErr.message);

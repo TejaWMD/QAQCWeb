@@ -10,7 +10,7 @@ import { actingUserName } from "@/lib/permissions";
 import { todayStr } from "@/lib/warehouse";
 import {
   PRIORITIES, ORDER_STATUSES, addMinutes, batchCount, buildBatchCodes, buildRisks, canDeleteOrders, canPlanOrders, canRunOrders,
-  fmtDateTime, fmtDuration, fmtQty, fmtRange, fmtTime, fromLocalInput, isUnderMaintenance, localDateStr, logProductionAudit,
+  fmtDateTime, fmtDuration, fmtQty, fmtRange, fmtTime, fromLocalInput, invalidateOrdersCache, isUnderMaintenance, localDateStr, logProductionAudit,
   overlapsOnMachine, toLocalInput,
 } from "@/lib/production";
 import { fmtDay } from "@/lib/labels";
@@ -311,6 +311,7 @@ export default function OrderDetailDialog({
     setBusy(true);
     try {
       await base44.entities.ProductionOrder.update(order.id, patch);
+      invalidateOrdersCache();
       await logProductionAudit({ user, action, recordId: order.id, details });
       toast({ title: details });
       onChanged?.();

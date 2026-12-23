@@ -20,11 +20,14 @@ export const productText = (record) =>
 export const batchesForProduct = (records = [], productId) =>
   !productId
     ? []
-    : records
-        .filter((r) => r.product_id === productId)
-        .map((r) => r.batch_number)
-        .filter(Boolean)
-        .sort();
+    : Array.from(
+        new Set(
+          records
+            .filter((r) => r.product_id === productId)
+            .map((r) => r.batch_number)
+            .filter(Boolean)
+        )
+      ).sort();
 
 export const loadProductLinkData = async () => {
   const [products, records] = await Promise.all([loadProducts(), loadBatchRecords()]);

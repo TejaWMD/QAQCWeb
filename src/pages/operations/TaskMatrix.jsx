@@ -159,7 +159,7 @@ export default function TaskMatrix({ embedded = false } = {}) {
   const load = async (silent = false) => {
     if (!silent) setLoading(true);
     try {
-      const data = await base44.entities.Task.list("-created_date", 300);
+      const data = await base44.entities.Task.list({ sort: "-created_date", limit: 300, throwOnError: true });
       setTasks(Array.isArray(data) ? data : []);
     } catch (err) {
       if (!silent) toast.error(err?.message || "Failed to load tasks.");

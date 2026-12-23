@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { panelClass, inputClass, selectClass, subtleButton, labelClass } from "@/components/planning/styles";
 import { TableScrollBox } from "@/components/ui/TableScrollBox";
-import { loadOrders } from "@/lib/production";
+import { invalidateOrdersCache, loadOrders } from "@/lib/production";
 import { loadProducts } from "@/lib/planning";
 import { fmtDay } from "@/lib/labels";
 import { downloadCsv } from "@/lib/warehouse";
@@ -14,6 +14,7 @@ import {
   computeResidualProductLoss,
   fmtKg,
   fmtPct,
+  invalidateYieldLossCache,
   loadOperationLogs,
   loadShiftEntries,
 } from "@/lib/yieldLoss";
@@ -48,13 +49,18 @@ export default function ResidualLossTab() {
   const [toDate, setToDate] = useState("");
 
   const load = async (isRefresh = false) => {
-    if (isRefresh) setRefreshing(true);
-    else setLoading(true);
+    if (isRefresh) {
+      setRefreshing(true);
+      invalidateOrdersCache();
+      invalidateYieldLossCache();
+    } else {
+      setLoading(true);
+    }
     try {
       const [orders, shiftLogs, operationLogs, products] = await Promise.all([
-        loadOrders(),
-        loadShiftEntries(),
-        loadOperationLogs(),
+        loadOrders({ force: isRefresh, throwOnError: true }),
+        loadShiftEntries({ force: isRefresh, throwOnError: true }),
+        loadOperationLogs({ force: isRefresh, throwOnError: true }),
         loadProducts(),
       ]);
       setRows(computeResidualProductLoss({ orders, shiftLogs, operationLogs, products }));

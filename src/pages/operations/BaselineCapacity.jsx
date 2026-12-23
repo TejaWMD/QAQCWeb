@@ -61,7 +61,7 @@ export default function BaselineCapacity() {
   const load = async ({ silent = false } = {}) => {
     if (!silent) setLoading(true);
     try {
-      const { items } = await base44.entities.BaselineCapacity.filter({}, { sort: "product_name", limit: 500 });
+      const { items } = await base44.entities.BaselineCapacity.filter({}, { sort: "product_name", limit: 500, throwOnError: true });
       setRecords(items);
     } catch (err) {
       if (!silent) toast.error(err?.message || "Failed to load baseline capacity.");

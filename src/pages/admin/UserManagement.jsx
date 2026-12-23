@@ -136,15 +136,19 @@ export default function UserManagement() {
   };
 
   useEffect(() => {
+    let active = true;
     loadUsers(false);
     let timer = null;
     const unsub = base44.entities.User.subscribe(() => {
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
-        listAllUsers().then(setUsers).catch(() => {});
+        listAllUsers().then((list) => {
+          if (active) setUsers(list);
+        }).catch(() => {});
       }, 350);
     });
     return () => {
+      active = false;
       if (timer) clearTimeout(timer);
       unsub?.();
     };

@@ -192,7 +192,7 @@ export default function IncompleteRecordEditModal({ record, open, onClose, onSav
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={open} onOpenChange={(o) => !o && !saving && onClose()}>
       <DialogContent className="sm:max-w-2xl max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-slate-800">Edit Shift Log</DialogTitle>

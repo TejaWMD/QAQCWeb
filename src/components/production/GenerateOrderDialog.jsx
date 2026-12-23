@@ -9,13 +9,14 @@ import {
   Loader2, Plus, Trash2, Clock, ListOrdered, Flame, Save,
   Pencil, Check, RotateCcw, AlertTriangle, ArrowLeft, CheckCircle2,
 } from "lucide-react";
-import { todayStr } from "@/lib/warehouse";
+import { eventStamp, todayStr } from "@/lib/warehouse";
+import { actingUserName } from "@/lib/permissions";
 import { fmtDay } from "@/lib/labels";
 import { num } from "@/lib/planning";
 import { productDisplayName } from "@/lib/productMaster";
 import {
   addMinutes, batchCount, buildBatchCodes, capacityOf, fmtDateTime, fmtQty, fmtTime,
-  fromLocalInput, localDateStr, logProductionAudit, nextOrderNumber, runMinutes, suggestedMachine,
+  fromLocalInput, invalidateOrdersCache, localDateStr, nextOrderNumber, runMinutes, suggestedMachine,
 } from "@/lib/production";
 import { inputClass, primaryButton, subtleButton, labelClass } from "@/components/planning/styles";
 
@@ -467,17 +468,29 @@ export default function GenerateOrderDialog({
       }
 
       const createdRows = await base44.entities.ProductionOrder.bulkCreate(payloads);
-      await Promise.all(
-        auditMeta.map((meta, idx) =>
-          logProductionAudit({
-            user,
-            action: "Created",
-            recordId: createdRows?.[idx]?.id || "",
-            details: `${meta.orderNumber} · ${meta.productName} · ${fmtQty(meta.cartons)} cartons · ${meta.batches} batch(es) · Batch: ${meta.codes.join(", ")}`,
-            newValue: `${fmtDateTime(meta.tankStart)} → ${fmtDateTime(meta.endIso)}`,
-          }).catch(() => {})
-        )
-      );
+      invalidateOrdersCache();
+      if (auditMeta.length > 0) {
+        try {
+          const nowIso = new Date().toISOString();
+          const stamp = eventStamp();
+          const actorName = actingUserName(user);
+          await base44.entities.AuditLog.bulkCreate(
+            auditMeta.map((meta, idx) => ({
+              event_time: nowIso,
+              event_stamp: stamp,
+              user_name: actorName,
+              module: "Production Orders",
+              action: "Created",
+              record_id: createdRows?.[idx]?.id || "",
+              details: `${meta.orderNumber} · ${meta.productName} · ${fmtQty(meta.cartons)} cartons · ${meta.batches} batch(es) · Batch: ${meta.codes.join(", ")}`,
+              old_value: "",
+              new_value: `${fmtDateTime(meta.tankStart)} → ${fmtDateTime(meta.endIso)}`,
+            }))
+          );
+        } catch {
+          // Non-blocking audit log
+        }
+      }
 
       toast({
         title: `${sequence.length} Order(s) generated`,

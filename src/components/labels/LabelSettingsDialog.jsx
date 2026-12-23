@@ -40,7 +40,7 @@ export default function LabelSettingsDialog({ open, onClose, settings, user, onS
   };
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+    <Dialog open={open} onOpenChange={(v) => !v && !saving && onClose()}>
       <DialogContent className="bg-white border-[#E2E8F0] text-[#0F294A] max-w-3xl max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-[#0F294A]">Label Settings</DialogTitle>
