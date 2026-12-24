@@ -229,13 +229,6 @@ export default function CreateBatch() {
     if (!product) return toast({ title: "Pick a product", variant: "destructive" });
     const blocked = labelBlock(product);
     if (blocked) return toast({ title: "Product blocked", description: blocked, variant: "destructive" });
-    if (!cartonBarcode) {
-      return toast({
-        title: "Carton barcode required",
-        description: "Set the Carton Barcode for this product in Product Master before generating batch labels.",
-        variant: "destructive",
-      });
-    }
     if (!productionDate) return toast({ title: "Production date required", variant: "destructive" });
     if (isPapadam) {
       if (!batch) return toast({ title: "Batch number required", variant: "destructive" });
@@ -454,7 +447,7 @@ export default function CreateBatch() {
         </div>
 
         <p className="text-center text-xs text-[#64748B]">
-          60 × 40 mm · {activeLayout.name} · Print at 100% scale
+          60 × 40 mm · {activeLayout.name} · Print at 100% scale{!d.cartonBarcode ? " · No barcode" : ""}
         </p>
 
         <LabelPrintSheet job={job} onDone={() => setJob(null)} />
@@ -513,8 +506,8 @@ export default function CreateBatch() {
                         {cartonBarcode}
                       </span>
                     ) : (
-                      <span className="font-semibold text-rose-600 truncate">
-                        Barcode missing
+                      <span className="font-medium text-amber-700 truncate">
+                        No barcode
                       </span>
                     )}
                   </div>
@@ -531,9 +524,9 @@ export default function CreateBatch() {
                     Prefix: <span className="font-mono font-semibold text-[#0F294A]">{isPapadam ? "Manual" : batchPrefix || "—"}</span>
                   </div>
                   {!cartonBarcode && (
-                    <div className="col-span-2 text-[11px] text-rose-600 flex items-center gap-1 pt-0.5">
+                    <div className="col-span-2 text-[11px] text-amber-700 flex items-center gap-1 pt-0.5">
                       <AlertTriangle className="w-3 h-3 shrink-0" />
-                      Set Carton Barcode in Product Master first.
+                      No carton barcode set in Product Master — label will print without barcode.
                     </div>
                   )}
                 </div>
@@ -706,7 +699,7 @@ export default function CreateBatch() {
                         className="w-16 h-16 shrink-0"
                       />
                     </div>
-                    {cartonBarcode ? (
+                    {cartonBarcode && (
                       <div className="pt-1 border-t border-slate-100 text-center">
                         <img
                           src={barcodeImageUrl(cartonBarcode)}
@@ -718,14 +711,13 @@ export default function CreateBatch() {
                           {cartonBarcode}
                         </p>
                       </div>
-                    ) : product ? (
-                      <div className="pt-1 border-t border-slate-100 text-center">
-                        <p className="text-[10px] font-medium" style={{ color: "#b91c1c" }}>
-                          Carton barcode not set in Product Master
-                        </p>
-                      </div>
-                    ) : null}
+                    )}
                   </div>
+                  {product && !cartonBarcode && (
+                    <p className="text-[11px] text-amber-700 text-center mt-2.5">
+                      No carton barcode set — label will print without barcode.
+                    </p>
+                  )}
                 </div>
               </div>
 

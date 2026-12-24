@@ -39,25 +39,19 @@ export default function LabelPreview({ layout, data }) {
         <div style={{ fontWeight: 700, wordBreak: "break-all" }}>Batch: {batch}</div>
         <div>Prod: {fmtDay(data.productionDate)}</div>
         <div>Exp: {fmtDay(data.expiryDate)}</div>
-        <div style={{ marginTop: "auto", paddingTop: "0.6mm" }}>
-          {barcodeVal ? (
-            <>
-              <img
-                src={barcodeImageUrl(barcodeVal)}
-                alt={`Carton Barcode ${barcodeVal}`}
-                crossOrigin="anonymous"
-                style={{ display: "block", width: "100%", height: portrait ? "8mm" : "6mm" }}
-              />
-              <div style={{ fontSize: `${Math.max(5, fontSize * 0.78)}pt`, textAlign: "center", fontFamily: "monospace" }}>
-                {barcodeVal}
-              </div>
-            </>
-          ) : (
-            <div style={{ fontSize: `${Math.max(5, fontSize * 0.72)}pt`, textAlign: "center", color: "#b91c1c" }}>
-              Carton barcode not set
+        {barcodeVal && (
+          <div style={{ marginTop: "auto", paddingTop: "0.6mm" }}>
+            <img
+              src={barcodeImageUrl(barcodeVal)}
+              alt={`Carton Barcode ${barcodeVal}`}
+              crossOrigin="anonymous"
+              style={{ display: "block", width: "100%", height: portrait ? "8mm" : "6mm" }}
+            />
+            <div style={{ fontSize: `${Math.max(5, fontSize * 0.78)}pt`, textAlign: "center", fontFamily: "monospace" }}>
+              {barcodeVal}
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
       <div
         style={{

@@ -137,7 +137,7 @@ export function parseQRPayload(rawInput: string): { ok: true; data: ParsedQR } |
     }
 
     // Fallback for batchQrPayload layout `[barcode, name, desc, code, batch, exp]` when batch is custom (e.g. Papadam)
-    if (!batchNumber && parts.length >= 5 && normalizeDate(parts[parts.length - 1])) {
+    if (!batchNumber && parts.length >= 4 && normalizeDate(parts[parts.length - 1])) {
       const candidate = parts[parts.length - 2];
       if (candidate && !/\s/.test(candidate) && candidate !== barcode) {
         batchNumber = candidate.toUpperCase();

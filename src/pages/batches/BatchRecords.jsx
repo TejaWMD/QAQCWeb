@@ -206,14 +206,6 @@ export default function BatchRecords({ embedded = false, onChanged } = {}) {
   const reprint = async (copies) => {
     if (!reprintTarget) return;
     const resolvedBarcode = cartonBarcodeForRecord(reprintTarget);
-    if (!resolvedBarcode) {
-      toast({
-        title: "Carton barcode required",
-        description: "Set the Carton Barcode for this product in Product Master before printing labels.",
-        variant: "destructive",
-      });
-      return;
-    }
     setBusy(true);
     try {
       const entry = { user_name: actingUserName(user), user_id: user?.id || "", date: new Date().toISOString(), copies };
@@ -534,23 +526,22 @@ export default function BatchRecords({ embedded = false, onChanged } = {}) {
                       className="w-20 h-20 shrink-0"
                     />
                   </div>
-                  <div className="pt-1 text-center">
-                    {viewCartonBarcode ? (
-                      <>
-                        <img
-                          src={barcodeImageUrl(viewCartonBarcode)}
-                          alt={`Carton Barcode ${viewCartonBarcode}`}
-                          className="w-full h-10 object-contain"
-                        />
-                        <p className="text-[11px] font-mono break-all">{viewCartonBarcode}</p>
-                      </>
-                    ) : (
-                      <p className="text-[11px] text-rose-600 font-medium">
-                        Carton barcode not set in Product Master
-                      </p>
-                    )}
-                  </div>
+                  {viewCartonBarcode && (
+                    <div className="pt-1 text-center">
+                      <img
+                        src={barcodeImageUrl(viewCartonBarcode)}
+                        alt={`Carton Barcode ${viewCartonBarcode}`}
+                        className="w-full h-10 object-contain"
+                      />
+                      <p className="text-[11px] font-mono break-all">{viewCartonBarcode}</p>
+                    </div>
+                  )}
                 </div>
+                {!viewCartonBarcode && (
+                  <p className="text-[11px] text-amber-700 text-center mt-2">
+                    No carton barcode set — label will print without barcode.
+                  </p>
+                )}
               </div>
               <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 text-xs pt-1">
                 <Link

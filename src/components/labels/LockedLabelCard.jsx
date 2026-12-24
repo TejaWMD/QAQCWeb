@@ -48,9 +48,7 @@ export default function LockedLabelCard({ id, data, qrEcc = "M", className = "" 
             </p>
           </>
         ) : (
-          <p className="text-[11px] font-medium" style={{ color: "#b91c1c" }}>
-            Carton barcode not set in Product Master
-          </p>
+          <div className="h-[62px]" aria-hidden="true" />
         )}
       </div>
     </div>
