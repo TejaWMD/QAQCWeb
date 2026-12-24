@@ -141,7 +141,7 @@ export default function ProductPositiveRelease() {
     setLoading(true);
     try {
       const [relData, products, bats, batchRecList, machineRows, itemRows, settingsDoc] = await Promise.all([
-        loadQaSection('positive_releases', DEFAULT_POSITIVE_RELEASES),
+        loadQaSection('positive_releases', DEFAULT_POSITIVE_RELEASES, { throwOnError: true }),
         productService.getActiveProducts(),
         loadBatchOptions(),
         base44.entities.BatchRecord.list({ sort: '-created_at', limit: 2000, throwOnError: true }),
@@ -183,11 +183,13 @@ export default function ProductPositiveRelease() {
       if (changedKey && changedKey !== 'wmg_qa_haccp_positive_releases') return;
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
-        loadQaSection('positive_releases', DEFAULT_POSITIVE_RELEASES)
+        loadQaSection('positive_releases', DEFAULT_POSITIVE_RELEASES, { throwOnError: true })
           .then((relData) => {
             if (Array.isArray(relData)) setReleases(relData);
           })
-          .catch(() => {});
+          .catch((err) => {
+            console.warn('[ProductPositiveRelease] Realtime reload failed:', err?.message || err);
+          });
       }, 300);
     }, 0);
     return () => {
@@ -433,7 +435,7 @@ export default function ProductPositiveRelease() {
     try {
       const existing = await base44.entities.ProductHold.filter(
         { batch_number: item.batch_number, deleted: { $ne: true } },
-        { limit: 5 }
+        { limit: 5, throwOnError: true }
       );
       const active = (existing?.items || []).find(
         (h: any) => !['Released', 'Completed', 'Verified'].includes(h.status)

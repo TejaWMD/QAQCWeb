@@ -86,7 +86,9 @@ export const loadOrders = async ({ includeDeleted = false, force = false, throwO
   const promise = base44.entities.ProductionOrder.list({ sort: "-created_date", limit: 1000, includeDeleted, throwOnError })
     .then((rows) => {
       const normalized = Array.isArray(rows) ? rows : [];
-      cachedOrders.set(key, { rows: normalized, at: Date.now() });
+      if (!rows?.error) {
+        cachedOrders.set(key, { rows: normalized, at: Date.now() });
+      }
       return normalized;
     })
     .catch((err) => {

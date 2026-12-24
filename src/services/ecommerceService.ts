@@ -687,18 +687,40 @@ export const ecommerceService = {
   ): Promise<void> {
     if (!updates.length) return;
     const now = new Date().toISOString();
-    const BATCH = 8;
-    for (let i = 0; i < updates.length; i += BATCH) {
-      const chunk = updates.slice(i, i + BATCH);
-      await Promise.all(
-        chunk.map(async ({ id, ...patch }) => {
-          const { error } = await supabase
-            .from('ecom_products')
-            .update({ ...patch, updated_at: now })
-            .eq('id', id);
-          if (error) throw formatSupabaseError('Failed to save product updates', error);
-        })
-      );
+    const CHUNK = 100;
+    for (let i = 0; i < updates.length; i += CHUNK) {
+      const chunk = updates.slice(i, i + CHUNK);
+      const ids = chunk.map((u) => u.id).filter(Boolean);
+      if (!ids.length) continue;
+
+      const { data: existingRows, error: fetchErr } = await supabase
+        .from('ecom_products')
+        .select('id, item_name, shopee_price, tiktok_price, cost, sort_order, deleted')
+        .in('id', ids);
+      if (fetchErr) throw formatSupabaseError('Failed to save product updates', fetchErr);
+
+      const byId = new Map((existingRows || []).map((row: any) => [row.id, row]));
+      const mergedRows = chunk
+        .filter((u) => byId.has(u.id))
+        .map(({ id, ...patch }) => {
+          const prev = byId.get(id);
+          return {
+            id,
+            item_name: patch.item_name !== undefined ? patch.item_name : prev.item_name,
+            shopee_price: patch.shopee_price !== undefined ? patch.shopee_price : prev.shopee_price,
+            tiktok_price: patch.tiktok_price !== undefined ? patch.tiktok_price : prev.tiktok_price,
+            cost: patch.cost !== undefined ? patch.cost : prev.cost,
+            sort_order: patch.sort_order !== undefined ? patch.sort_order : prev.sort_order,
+            deleted: prev.deleted ?? false,
+            updated_at: now,
+          };
+        });
+
+      if (!mergedRows.length) continue;
+      const { error } = await supabase
+        .from('ecom_products')
+        .upsert(mergedRows, { onConflict: 'id' });
+      if (error) throw formatSupabaseError('Failed to save product updates', error);
     }
   },
 

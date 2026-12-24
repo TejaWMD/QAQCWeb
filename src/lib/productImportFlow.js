@@ -471,6 +471,7 @@ export const undoImport = async ({ record, user }) => {
   for (const chunk of chunks(restores, 100)) {
     await base44.entities.Product.bulkUpdate(chunk);
   }
+  productService.invalidateActiveProductsCache();
   await base44.entities.ProductImport.update(record.id, {
     undone: true,
     undone_by: actingUserName(user),

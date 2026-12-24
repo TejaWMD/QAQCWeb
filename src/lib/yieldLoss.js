@@ -90,7 +90,7 @@ export const loadPackagingWastes = async () => {
   return activeRows(rows);
 };
 export const loadFillChecks = async () => {
-  const rows = await base44.entities.FillCheck.list("-check_date", 1500).catch(() => []);
+  const rows = await base44.entities.FillCheck.list("-created_date", 1500).catch(() => []);
   return activeRows(rows);
 };
 export const loadReworks = async () => {
@@ -120,7 +120,9 @@ const dedupedList = (key, fetcher, { force = false, throwOnError = false } = {})
   const promise = fetcher()
     .then((rows) => {
       const cleaned = activeRows(rows);
-      cachedLists.set(key, { rows: cleaned, at: Date.now() });
+      if (!rows?.error) {
+        cachedLists.set(key, { rows: cleaned, at: Date.now() });
+      }
       return cleaned;
     })
     .catch((err) => {

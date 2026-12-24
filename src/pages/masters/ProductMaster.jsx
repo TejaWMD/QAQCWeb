@@ -54,7 +54,7 @@ export default function ProductMaster() {
         loadMachines(),
         loadPackagingItems(),
         loadProductSettings(),
-        base44.entities.ProductImport.list("-imported_at", 100),
+        base44.entities.ProductImport.list({ sort: "-imported_at", limit: 100, throwOnError: true }),
       ]);
       setProducts(Array.isArray(productRows) ? productRows : []);
       setMachines(machineRows);

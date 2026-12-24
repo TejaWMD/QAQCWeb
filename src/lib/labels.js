@@ -1,6 +1,7 @@
 // Shared logic for batch labels: layout definitions, expiry calculation, the QR
 // code and barcode images, print CSS, duplicate protection and the audit trail.
 import { base44 } from "@/api/base44Client";
+import { productService } from "@/services/productService";
 import { actingUserName, isAdminUser } from "@/lib/permissions";
 import { eventStamp } from "@/lib/warehouse";
 import { num } from "@/lib/planning";
@@ -79,8 +80,11 @@ export const layoutOfRecord = (record) => cleanLayout({
   qr_ecc: record?.qr_ecc,
 });
 
-export const saveDefaultLayoutForProduct = async (productId, layoutId) =>
-  base44.entities.Product.update(productId, { default_label_layout: layoutId || "" });
+export const saveDefaultLayoutForProduct = async (productId, layoutId) => {
+  const updated = await base44.entities.Product.update(productId, { default_label_layout: layoutId || "" });
+  productService.invalidateActiveProductsCache();
+  return updated;
+};
 
 // ---- dates -----------------------------------------------------------------
 const pad2 = (n) => String(n).padStart(2, "0");

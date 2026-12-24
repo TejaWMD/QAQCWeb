@@ -152,7 +152,7 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
   const [longDurationConfirm, setLongDurationConfirm] = useState(null);
 
   useEffect(() => {
-    base44.entities.ShiftLog.filter({}, { sort: "-created_date", limit: 100 })
+    base44.entities.ShiftLog.filter({}, { sort: "-created_date", limit: 100, throwOnError: true })
       .then(({ items }) => setLogRecords(items))
       .catch((err) => {
         toast({
@@ -172,10 +172,24 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
       });
     loadGeneratedBatchOptions()
       .then((batches) => setOpts((prev) => ({ ...prev, batches })))
-      .catch(() => {});
+      .catch((err) => {
+        console.warn("[ShiftLogDraft] Failed to load batch options:", err?.message || err);
+        toast({
+          title: "Could not load batch options",
+          description: err?.message || "Batch dropdown options may be incomplete.",
+          variant: "destructive",
+        });
+      });
     loadEmployees()
       .then((list) => setEmployees(list))
-      .catch(() => {});
+      .catch((err) => {
+        console.warn("[ShiftLogDraft] Failed to load employees:", err?.message || err);
+        toast({
+          title: "Could not load employee list",
+          description: err?.message || "Using default employee list.",
+          variant: "destructive",
+        });
+      });
   }, [toast]);
 
   const handleDeleteLog = async (record) => {

@@ -211,16 +211,17 @@ export const productService = {
     return data ? normalizeProductRow(data) : null;
   },
 
-  // Check if item code or barcode clashes with existing records (paginated past PostgREST 1000-row cap)
+  // Check if item code clashes with existing records (paginated past PostgREST 1000-row cap)
+  // Duplicate SKU/carton barcodes across different item codes are allowed.
   async validateProductUnique(
     productCode: string,
-    barcodes: string[],
+    _barcodes: string[] = [],
     excludeId?: string
   ): Promise<{ valid: boolean; message?: string }> {
     const rows = await fetchAllProductPages(() =>
       supabase
         .from('products')
-        .select('id, product_code, product_name, barcode, carton_barcode')
+        .select('id, product_code, product_name')
         .neq('deleted', true)
         .order('id', { ascending: true })
     );
@@ -235,21 +236,6 @@ export const productService = {
         valid: false,
         message: `Item Code "${productCode}" is already in use by ${codeClash.product_name}.`,
       };
-    }
-
-    // Check barcode uniqueness
-    const cleanBarcodes = barcodes.map(barcodeKey).filter(Boolean);
-    if (cleanBarcodes.length > 0) {
-      const barcodeClash = existing.find((p) => {
-        const pCodes = [p.barcode, p.carton_barcode].map(barcodeKey).filter(Boolean);
-        return pCodes.some((code) => cleanBarcodes.includes(code));
-      });
-      if (barcodeClash) {
-        return {
-          valid: false,
-          message: `Barcode is already in use by ${barcodeClash.product_code} (${barcodeClash.product_name}).`,
-        };
-      }
     }
 
     return { valid: true };

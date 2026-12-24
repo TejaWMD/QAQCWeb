@@ -187,7 +187,16 @@ export default function OvertimeRecord() {
     );
   }
 
-  const fmtTime = (t) => (t ? new Date(`2000-01-01T${t}`).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }) : "—");
+  const fmtTime = (t) => {
+    if (!t) return "—";
+    const s = String(t).trim();
+    const hmMatch = s.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+    const d = hmMatch
+      ? new Date(2000, 0, 1, Number(hmMatch[1]), Number(hmMatch[2]), Number(hmMatch[3] || 0))
+      : new Date(s);
+    if (Number.isNaN(d.getTime())) return s;
+    return d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+  };
 
   return (
     <div className="min-h-screen bg-[#F6F8FC] p-4 sm:p-6 w-full space-y-4 sm:space-y-5">

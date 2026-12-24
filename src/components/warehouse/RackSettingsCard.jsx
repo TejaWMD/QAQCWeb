@@ -19,7 +19,7 @@ export default function RackSettingsCard() {
 
   const load = async () => {
     try {
-      const page = await base44.entities.WarehouseRack.filter({}, { sort: "rack_code", limit: 500 });
+      const page = await base44.entities.WarehouseRack.filter({}, { sort: "rack_code", limit: 500, throwOnError: true });
       setRacks(page.items || []);
     } catch (e) {
       setError(e?.message || "Could not load racks.");

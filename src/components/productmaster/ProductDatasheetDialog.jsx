@@ -66,11 +66,11 @@ export default function ProductDatasheetDialog({
     try {
       const uniqueCheck = await productService.validateProductUnique(
         payload.product_code,
-        [payload.barcode, payload.carton_barcode].filter(Boolean),
+        [],
         product?.id
       );
       if (!uniqueCheck.valid) {
-        setError(uniqueCheck.message || "Duplicate item code or barcode.");
+        setError(uniqueCheck.message || "Duplicate item code.");
         return;
       }
       if (product) {

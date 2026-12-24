@@ -30,7 +30,7 @@ export default function PackagingApprovals({ embedded = false, onChanged } = {})
 
   const load = useCallback(async (silent = false) => {
     try {
-      const page = await base44.entities.PackagingApproval.filter({}, { sort: "-created_date", limit: 200 });
+      const page = await base44.entities.PackagingApproval.filter({}, { sort: "-created_date", limit: 200, throwOnError: true });
       if (mountedRef.current) setRows(page.items || []);
     } catch (e) {
       if (mountedRef.current && !silent) {
