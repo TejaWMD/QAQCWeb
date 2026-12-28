@@ -61,7 +61,10 @@ export default function IncompleteRecordEditModal({ record, open, onClose, onSav
     if (!open || opts.products.length) return;
     Promise.all([loadProductOptions(), loadGeneratedBatchOptions(), loadEmployees().catch(() => DEFAULT_EMPLOYEES)])
       .then(([products, batches, employees]) => setOpts({ products, batches, employees }))
-      .catch(() => {});
+      .catch((err) => {
+        console.warn("[IncompleteRecordEditModal] Failed to load options:", err?.message || err);
+        toast.error(err?.message || "Could not load product and batch options.");
+      });
   }, [open, opts.products.length]);
 
   useEffect(() => {

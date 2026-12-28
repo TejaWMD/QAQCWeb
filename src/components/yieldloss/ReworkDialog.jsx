@@ -33,7 +33,16 @@ export default function ReworkDialog({ open, onClose, settings, records = [], pr
 
   useEffect(() => {
     if (!open || machineLines.length) return;
-    loadMachineOptions().then(setMachineLines).catch(() => {});
+    loadMachineOptions()
+      .then(setMachineLines)
+      .catch((err) => {
+        console.warn("[ReworkDialog] Failed to load machine lines:", err?.message || err);
+        toast({
+          variant: "destructive",
+          title: "Could not load production lines",
+          description: err?.message || "Please try again.",
+        });
+      });
   }, [open, machineLines.length]);
 
   useEffect(() => {

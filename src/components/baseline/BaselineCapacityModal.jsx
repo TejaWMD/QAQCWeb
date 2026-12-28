@@ -56,7 +56,10 @@ export default function BaselineCapacityModal({ open, onClose, onSave, editData 
         ).sort();
         setOpts({ products, lines: merged.map((v) => ({ value: v, label: v })) });
       })
-      .catch(() => {});
+      .catch((err) => {
+        console.warn("[BaselineCapacityModal] Failed to load options:", err?.message || err);
+        toast.error(err?.message || "Could not load product and line options.");
+      });
   }, [open, opts.products.length]);
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));

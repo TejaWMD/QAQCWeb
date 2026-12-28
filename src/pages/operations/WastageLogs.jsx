@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
+import { isOvertimeSyncRunning } from "@/services/shiftLogService";
 import { groupByDate, formatDateHeader } from "@/lib/logGrouping";
 import { wasteComponents } from "@/lib/shiftLogConstants";
 import WastageBreakdownChart from "@/components/wastage/WastageBreakdownChart";
@@ -81,8 +82,11 @@ export default function WastageLogs() {
   useEffect(() => {
     let timer = null;
     const reload = () => {
+      if (isOvertimeSyncRunning()) return;
       if (timer) clearTimeout(timer);
-      timer = setTimeout(() => loadLogs(true), 300);
+      timer = setTimeout(() => {
+        if (!isOvertimeSyncRunning()) loadLogs(true);
+      }, 300);
     };
     const unsubscribes = [
       base44.entities.WastageLog.subscribe(reload),

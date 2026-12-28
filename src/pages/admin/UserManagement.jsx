@@ -142,9 +142,13 @@ export default function UserManagement() {
     const unsub = base44.entities.User.subscribe(() => {
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
-        listAllUsers().then((list) => {
-          if (active) setUsers(list);
-        }).catch(() => {});
+        listAllUsers()
+          .then((list) => {
+            if (active) setUsers(list);
+          })
+          .catch((err) => {
+            console.warn("[UserManagement] Realtime refresh failed:", err?.message || err);
+          });
       }, 350);
     });
     return () => {

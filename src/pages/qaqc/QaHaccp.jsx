@@ -398,28 +398,20 @@ export default function QaHaccp() {
     }
   };
 
-  // Weekly verified documents (includes ALL HACCP docs + custom weekly docs)
+  // Weekly verified documents (custom weekly checks only, independent from HACCP Documentation)
   const weekKey = toIsoLocal(weekMonday);
   const weekChecks = weeklyData.checks?.[weekKey] || {};
-  const allWeeklyDocs = useMemo(() => {
-    const fromHaccp = docs.map((d) => ({
-      id: `haccp:${d.id}`,
-      rawId: d.id,
-      document_name: d.document_name,
-      pic: d.pic || "",
-      defaultRemarks: d.remarks || "",
-      source: "HACCP",
-    }));
-    const fromCustom = (weeklyData.customDocs || []).map((d) => ({
-      id: `weekly:${d.id}`,
-      rawId: d.id,
-      document_name: d.document_name,
-      pic: d.pic || "",
-      defaultRemarks: d.remarks || "",
-      source: "Weekly",
-    }));
-    return [...fromHaccp, ...fromCustom];
-  }, [docs, weeklyData.customDocs]);
+  const allWeeklyDocs = useMemo(
+    () =>
+      (weeklyData.customDocs || []).map((d) => ({
+        id: `weekly:${d.id}`,
+        rawId: d.id,
+        document_name: d.document_name,
+        pic: d.pic || "",
+        defaultRemarks: d.remarks || "",
+      })),
+    [weeklyData.customDocs]
+  );
 
   const verifiedWeeklyCount = allWeeklyDocs.filter((d) => Boolean(weekChecks[d.id]?.verified)).length;
   const weeklyPct = allWeeklyDocs.length ? Math.round((verifiedWeeklyCount / allWeeklyDocs.length) * 100) : 0;
@@ -707,11 +699,6 @@ export default function QaHaccp() {
     if (!window.confirm("Delete this HACCP document?")) return;
     const ok = await persistDocs(docs.filter((d) => d.id !== id));
     if (ok) {
-      const current = weeklyDataRef.current;
-      const { nextChecks, changed } = pruneWeeklyChecksForDocKey(current.checks, `haccp:${id}`);
-      if (changed) {
-        await persistWeeklyData({ ...current, checks: nextChecks });
-      }
       toast.success("Document deleted.");
     }
   };
@@ -1196,14 +1183,14 @@ export default function QaHaccp() {
             </TableScrollBox>
           </div>
 
-          {/* Documents verified weekly (incl. all HACCP documents) */}
+          {/* Documents verified weekly (custom weekly checks) */}
           <div className="rounded-xl bg-[#111827] border border-[#1e293b] overflow-hidden">
             <div className="px-4 py-3 border-b border-[#1e293b] space-y-2.5">
               <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
                 <div>
                   <h3 className="text-sm font-semibold text-white">Weekly Document Verification</h3>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    All HACCP docs + custom weekly checks.
+                    Custom Weekly Checks
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -1258,12 +1245,11 @@ export default function QaHaccp() {
               </div>
             </div>
             <TableScrollBox>
-              <table className="w-full min-w-[820px] text-xs">
+              <table className="w-full min-w-[740px] text-xs">
                 <thead className="bg-[#0b1120]/60 text-slate-400 border-b border-[#1e293b] whitespace-nowrap">
                   <tr>
                     <th className="w-10 px-4 py-2.5 text-center font-medium">Done</th>
                     <th className="text-left px-4 py-2.5 font-medium">Document name</th>
-                    <th className="text-left px-4 py-2.5 font-medium">Source</th>
                     <th className="text-left px-4 py-2.5 font-medium">PIC</th>
                     <th className="text-left px-4 py-2.5 font-medium">Status</th>
                     <th className="text-left px-4 py-2.5 font-medium">Verified</th>
@@ -1274,7 +1260,7 @@ export default function QaHaccp() {
                 <tbody className="divide-y divide-[#1e293b]">
                   {allWeeklyDocs.length === 0 && (
                     <tr>
-                      <td colSpan={canEditQa ? 8 : 7} className="px-4 py-6 text-center text-slate-500">
+                      <td colSpan={canEditQa ? 7 : 6} className="px-4 py-6 text-center text-slate-500">
                         No weekly documents yet.
                       </td>
                     </tr>
@@ -1295,17 +1281,6 @@ export default function QaHaccp() {
                         </td>
                         <td className={`px-4 py-2.5 font-medium ${isVerified ? "text-slate-300" : "text-slate-100"}`}>
                           {row.document_name}
-                        </td>
-                        <td className="px-4 py-2.5 whitespace-nowrap">
-                          <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-medium ${
-                              row.source === "HACCP"
-                                ? "bg-cyan-500/15 text-cyan-300 border border-cyan-500/30"
-                                : "bg-violet-500/15 text-violet-300 border border-violet-500/30"
-                            }`}
-                          >
-                            {row.source}
-                          </span>
                         </td>
                         <td className="px-4 py-2.5 text-slate-200 whitespace-nowrap">{row.pic || "—"}</td>
                         <td className="px-4 py-2.5 whitespace-nowrap">
@@ -1350,28 +1325,22 @@ export default function QaHaccp() {
                         </td>
                         {canEditQa && (
                           <td className="px-4 py-2.5 text-right whitespace-nowrap">
-                            {row.source === "Weekly" ? (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() => openEditWeeklyDoc(row)}
-                                  className="h-8 w-8 inline-flex items-center justify-center rounded text-slate-400 hover:text-cyan-300 hover:bg-[#1e293b] mr-1"
-                                  title="Edit weekly document"
-                                >
-                                  <Pencil className="w-3.5 h-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => deleteWeeklyDoc(row.rawId)}
-                                  className="h-8 w-8 inline-flex items-center justify-center rounded text-slate-400 hover:text-rose-400 hover:bg-[#1e293b]"
-                                  title="Delete weekly document"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              </>
-                            ) : (
-                              <span className="text-[10px] text-slate-500">From HACCP</span>
-                            )}
+                            <button
+                              type="button"
+                              onClick={() => openEditWeeklyDoc(row)}
+                              className="h-8 w-8 inline-flex items-center justify-center rounded text-slate-400 hover:text-cyan-300 hover:bg-[#1e293b] mr-1"
+                              title="Edit weekly document"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => deleteWeeklyDoc(row.rawId)}
+                              className="h-8 w-8 inline-flex items-center justify-center rounded text-slate-400 hover:text-rose-400 hover:bg-[#1e293b]"
+                              title="Delete weekly document"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
                           </td>
                         )}
                       </tr>

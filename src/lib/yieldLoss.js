@@ -81,25 +81,50 @@ export const saveYieldSettings = async ({ settings, user }) => {
 // ---- loaders ---------------------------------------------------------------
 const activeRows = (rows) => (Array.isArray(rows) ? rows.filter((r) => !r?.deleted) : []);
 
-export const loadBatchYields = async () => {
-  const rows = await base44.entities.BatchYield.list("-shift_date", 1500).catch(() => []);
-  return activeRows(rows);
+export const loadBatchYields = async ({ throwOnError = false } = {}) => {
+  try {
+    const rows = await base44.entities.BatchYield.list({ sort: "-shift_date", limit: 1500, throwOnError });
+    return activeRows(rows);
+  } catch (err) {
+    if (throwOnError) throw err;
+    return [];
+  }
 };
-export const loadPackagingWastes = async () => {
-  const rows = await base44.entities.PackagingWaste.list("-waste_date", 1500).catch(() => []);
-  return activeRows(rows);
+export const loadPackagingWastes = async ({ throwOnError = false } = {}) => {
+  try {
+    const rows = await base44.entities.PackagingWaste.list({ sort: "-waste_date", limit: 1500, throwOnError });
+    return activeRows(rows);
+  } catch (err) {
+    if (throwOnError) throw err;
+    return [];
+  }
 };
-export const loadFillChecks = async () => {
-  const rows = await base44.entities.FillCheck.list("-created_date", 1500).catch(() => []);
-  return activeRows(rows);
+export const loadFillChecks = async ({ throwOnError = false } = {}) => {
+  try {
+    const rows = await base44.entities.FillCheck.list({ sort: "-created_date", limit: 1500, throwOnError });
+    return activeRows(rows);
+  } catch (err) {
+    if (throwOnError) throw err;
+    return [];
+  }
 };
-export const loadReworks = async () => {
-  const rows = await base44.entities.ReworkRecord.list("-rework_date", 1500).catch(() => []);
-  return activeRows(rows);
+export const loadReworks = async ({ throwOnError = false } = {}) => {
+  try {
+    const rows = await base44.entities.ReworkRecord.list({ sort: "-rework_date", limit: 1500, throwOnError });
+    return activeRows(rows);
+  } catch (err) {
+    if (throwOnError) throw err;
+    return [];
+  }
 };
-export const loadIssues = async () => {
-  const rows = await base44.entities.PackagingMovement.list("-created_date", 2000).catch(() => []);
-  return activeRows(rows);
+export const loadIssues = async ({ throwOnError = false } = {}) => {
+  try {
+    const rows = await base44.entities.PackagingMovement.list({ sort: "-created_date", limit: 2000, throwOnError });
+    return activeRows(rows);
+  } catch (err) {
+    if (throwOnError) throw err;
+    return [];
+  }
 };
 const inFlightLists = new Map();
 const cachedLists = new Map();

@@ -23,7 +23,11 @@ export default function ReworkTab({ settings }) {
 
   const load = async () => {
     try {
-      const [reworks, records, products] = await Promise.all([loadReworks(), loadBatchRecords(), loadProducts()]);
+      const [reworks, records, products] = await Promise.all([
+        loadReworks({ throwOnError: true }),
+        loadBatchRecords({ throwOnError: true }),
+        loadProducts(),
+      ]);
       setData({ reworks, records, products });
     } catch (e) {
       toast({ variant: "destructive", title: "Could not load rework records", description: e?.message || "Please try again." });

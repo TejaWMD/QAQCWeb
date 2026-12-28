@@ -69,11 +69,18 @@ export default function OperationLogModal({ open, onClose, onSave, editData }) {
 
   useEffect(() => {
     if (!open) return;
-    loadEmployees().then(() => setEmpRev((v) => v + 1)).catch(() => {});
+    loadEmployees()
+      .then(() => setEmpRev((v) => v + 1))
+      .catch((err) => {
+        console.warn("[OperationLogModal] Failed to load employees:", err?.message || err);
+      });
     if (opts.products.length) return;
     loadProductOptions()
       .then((products) => setOpts({ products }))
-      .catch(() => {});
+      .catch((err) => {
+        console.warn("[OperationLogModal] Failed to load products:", err?.message || err);
+        toast.error(err?.message || "Could not load product options.");
+      });
   }, [open, opts.products.length]);
 
   useEffect(() => {

@@ -131,7 +131,10 @@ export default function RequestFormDialog({ open, onOpenChange, user, config = D
       loadProductHoldOptions(),
     ]).then(([products, batches, orders, materials, users, holds]) => {
       setOpts({ products, batches, orders, materials, users, holds });
-    }).catch(() => {});
+    }).catch((err) => {
+      console.warn("[RequestFormDialog] Failed to load form options:", err?.message || err);
+      toast.error(err?.message || "Could not load request form options.");
+    });
   }, [open, opts.products.length]);
 
   const defs = useMemo(() => fieldDefs(config), [config]);

@@ -109,6 +109,7 @@ let inFlightMachines: Promise<Machine[]> | null = null;
 function invalidateActiveProductsCache() {
   cachedActiveProducts = null;
   cachedActiveProductsAt = 0;
+  inFlightActiveProducts = null;
 }
 
 async function fetchAllProductPages<T = any>(buildQuery: () => any): Promise<T[]> {
@@ -988,5 +989,9 @@ export const productService = {
     if (changed) {
       await this.saveProductSettings({ channels: existing });
     }
+  },
+
+  invalidateActiveProductsCache() {
+    invalidateActiveProductsCache();
   },
 };
