@@ -23,8 +23,8 @@ export const loadMachines = async () => {
   return await productService.getMachines();
 };
 
-export const loadProducts = async () => {
-  return await productService.getActiveProducts();
+export const loadProducts = async ({ force = false } = {}) => {
+  return await productService.getActiveProducts(force);
 };
 
 export const loadPackagingItems = async () => {

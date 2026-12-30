@@ -135,7 +135,7 @@ export const base44 = {
         case 'getUserAccess':
           return { data: await getUserAccessState() };
         case 'applyInvite':
-          return { data: await getUserAccessState() };
+          throw new Error('Invite links are managed through WMD Hub SSO.');
         case 'setUserRole':
           return { data: await setUserRoleAndPermissions(args as any) };
         case 'setUserStatus':
@@ -143,8 +143,7 @@ export const base44 = {
         case 'submitRegistrationRequest':
           return { data: await submitRegistrationRequest(args as any) };
         default:
-          console.warn(`[SupabaseFunctions] Unhandled function invoke: ${name}`);
-          return { data: null };
+          throw new Error(`[SupabaseFunctions] Unhandled function invoke: ${name}`);
       }
     },
   },

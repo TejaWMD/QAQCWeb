@@ -18,13 +18,36 @@ const WASTE_COLS = [
   "shrink_label_waste", "label_waste", "extra_sticker_waste", "carton_box_waste",
 ];
 
+function normalizeHHMM(timeVal) {
+  if (!timeVal) return "";
+  const raw = String(timeVal).trim();
+  if (!raw || raw === "—") return "";
+  const ampm = raw.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)$/i);
+  if (ampm) {
+    let h = Number(ampm[1]);
+    const min = Number(ampm[2]);
+    const period = ampm[3].toUpperCase();
+    if (period === "PM" && h < 12) h += 12;
+    if (period === "AM" && h === 12) h = 0;
+    return `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
+  }
+  const hm = raw.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  if (hm) return `${String(Number(hm[1])).padStart(2, "0")}:${hm[2]}`;
+  const d = new Date(raw);
+  if (!Number.isNaN(d.getTime())) {
+    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  }
+  return raw;
+}
+
 function combineDateTime(dateStr, timeVal, startTimeVal) {
   if (!timeVal) return undefined;
   const raw = String(timeVal).trim();
-  if (!raw) return undefined;
+  if (!raw || raw === "—") return undefined;
   // Already ISO datetime
   if (/^\d{4}-\d{2}-\d{2}T/.test(raw)) return raw;
-  const m = raw.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  const normalized = normalizeHHMM(raw);
+  const m = normalized.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
   if (!m || !dateStr) return raw;
   const [y, mo, da] = String(dateStr).slice(0, 10).split("-").map(Number);
   const h = Number(m[1]);
@@ -33,7 +56,7 @@ function combineDateTime(dateStr, timeVal, startTimeVal) {
   const d = new Date(y, mo - 1, da, h, min, sec, 0);
   if (Number.isNaN(d.getTime())) return undefined;
   if (startTimeVal) {
-    const sm = String(startTimeVal).trim().match(/^(\d{1,2}):(\d{2})/);
+    const sm = normalizeHHMM(startTimeVal).match(/^(\d{1,2}):(\d{2})/);
     if (sm) {
       const sMin = Number(sm[1]) * 60 + Number(sm[2]);
       const eMin = h * 60 + min;
@@ -85,6 +108,45 @@ function buildRecords({ entity, fields, required, headers, rows, mapping }) {
     if (isSummaryOrTestRow(row, rec)) {
       ignoredSummary++;
       return;
+    }
+
+    if (entity === "ShiftLog") {
+      const st = String(rec.shift_type || "").trim().toLowerCase();
+      rec.shift_type = st.includes("night") ? "Night" : "Morning";
+      if (rec.start_time) rec.start_time = normalizeHHMM(rec.start_time);
+      if (rec.end_time) rec.end_time = normalizeHHMM(rec.end_time);
+      if (rec.batch_number) rec.batch_number = String(rec.batch_number).trim().toUpperCase();
+      if (rec.staff_name) {
+        const names = String(rec.staff_name)
+          .split(",")
+          .map((n) => n.trim())
+          .filter(Boolean);
+        rec.staff_names = names;
+        if (!rec.staff_count && names.length) rec.staff_count = names.length;
+      }
+      if (!rec.staff_count) rec.staff_count = 1;
+      if (rec.hourly_ot_rate === undefined) rec.hourly_ot_rate = 12;
+      if (rec.break_duration === undefined) rec.break_duration = 1;
+      if (!rec.planned_qty && rec.planned_cartons && rec.pcs_per_carton) {
+        rec.planned_qty = Number(rec.planned_cartons) * Number(rec.pcs_per_carton);
+      }
+      let componentSum = 0;
+      for (const col of WASTE_COLS) {
+        if (rec[col] !== undefined) {
+          rec[col] = Math.max(0, Number(rec[col]) || 0);
+          componentSum += rec[col];
+        }
+      }
+      if (rec.rejected_qty === undefined || Number(rec.rejected_qty) < componentSum) {
+        rec.rejected_qty = componentSum;
+      }
+      const rawStatus = String(rec.status || "").trim().toLowerCase();
+      const allTasks =
+        Boolean(rec.task_filled_packed) &&
+        Boolean(rec.task_capped) &&
+        Boolean(rec.task_label_applied) &&
+        Boolean(rec.task_carton_packed);
+      rec.status = rawStatus === "complete" || allTasks ? "complete" : "incomplete";
     }
 
     if (entity === "OperationLog") {
@@ -235,24 +297,46 @@ export default function CsvImportPanel({ config, onImported }) {
     setProgress({ done: 0, total: toInsert.length });
     let created = 0;
     const rowErrors = [...errors];
-    for (let i = 0; i < toInsert.length; i += CHUNK_SIZE) {
-      const chunk = toInsert.slice(i, i + CHUNK_SIZE);
-      try {
-        await base44.entities[entity].bulkCreate(chunk);
-        created += chunk.length;
-      } catch {
-        // A few bad rows can fail a whole batch: retry them one by one so the
-        // good rows still get in.
-        for (const rec of chunk) {
-          try {
-            await base44.entities[entity].create(rec);
-            created++;
-          } catch (err) {
-            rowErrors.push({ row: null, error: `${err?.message || String(err)} (${required[0]}: ${rec[required[0]]})` });
+    if (entity === "ShiftLog") {
+      // Import via recordShiftLog so every row mirrors cleanly into OperationLog, OTLog & WastageLog.
+      const SHIFT_BATCH = 5;
+      for (let i = 0; i < toInsert.length; i += SHIFT_BATCH) {
+        const slice = toInsert.slice(i, i + SHIFT_BATCH);
+        await Promise.all(
+          slice.map(async (rec) => {
+            try {
+              await base44.functions.invoke("recordShiftLog", { shiftLog: rec });
+              created++;
+            } catch (err) {
+              rowErrors.push({
+                row: null,
+                error: `${err?.message || String(err)} (${rec.shift_date || ""} · ${rec.product_name || ""})`,
+              });
+            }
+          })
+        );
+        setProgress({ done: Math.min(i + SHIFT_BATCH, toInsert.length), total: toInsert.length });
+      }
+    } else {
+      for (let i = 0; i < toInsert.length; i += CHUNK_SIZE) {
+        const chunk = toInsert.slice(i, i + CHUNK_SIZE);
+        try {
+          await base44.entities[entity].bulkCreate(chunk);
+          created += chunk.length;
+        } catch {
+          // A few bad rows can fail a whole batch: retry them one by one so the
+          // good rows still get in.
+          for (const rec of chunk) {
+            try {
+              await base44.entities[entity].create(rec);
+              created++;
+            } catch (err) {
+              rowErrors.push({ row: null, error: `${err?.message || String(err)} (${required[0]}: ${rec[required[0]]})` });
+            }
           }
         }
+        setProgress({ done: Math.min(i + CHUNK_SIZE, toInsert.length), total: toInsert.length });
       }
-      setProgress({ done: Math.min(i + CHUNK_SIZE, toInsert.length), total: toInsert.length });
     }
     if (entity === "OperationLog" && created > 0) {
       await syncOvertimeFromOperationLogs({ force: true, limit: 1500 }).catch(() => {});

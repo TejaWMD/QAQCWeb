@@ -73,7 +73,7 @@ export default function ProductionSchedule() {
         <div>
           <h2 className="text-[#0F294A] text-lg sm:text-xl font-semibold">Production Schedule</h2>
           <p className="text-[#64748B] text-xs sm:text-sm mt-0.5">
-            Drag orders across tanks or time slots to reschedule, or click an order to adjust its start and end time.
+            Orders auto-start and auto-complete according to their allocated time. Drag across tanks or time slots to reschedule, or click an order to edit.
           </p>
         </div>
         <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">

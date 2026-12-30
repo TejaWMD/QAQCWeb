@@ -48,7 +48,6 @@ const ProductMaster = lazyWithRetry(() => import('./pages/masters/ProductMaster'
 
 // System Admin & Governance
 const UserManagement = lazyWithRetry(() => import('./pages/admin/UserManagement'));
-const DataImport = lazyWithRetry(() => import('./pages/admin/DataImport'));
 const AuditTrailLog = lazyWithRetry(() => import('./pages/admin/AuditTrailLog'));
 const RecentlyDeletedOrders = lazyWithRetry(() => import('./pages/admin/RecentlyDeletedOrders'));
 
@@ -100,7 +99,7 @@ const AuthenticatedApp = () => {
           <Route path="/capa-tracker" element={<CapaTracker />} />
           <Route path="/audit-trail" element={<AuditTrailLog />} />
           <Route path="/users" element={<UserManagement />} />
-          <Route path="/data-import" element={<DataImport />} />
+          <Route path="/data-import" element={<Navigate to="/" replace />} />
           <Route path="/overtime-record" element={<OvertimeRecord />} />
           <Route path="/operation-logs" element={<OperationLogs />} />
           <Route path="/wastage-logs" element={<WastageLogs />} />
@@ -125,7 +124,7 @@ const AuthenticatedApp = () => {
           <Route path="/batch-scan" element={<BarcodeLookup />} />
           <Route path="/wms" element={<WmsWarehouse />} />
           <Route path="/ecommerce" element={<EcommerceHub />} />
-          <Route path="/sheet-migration" element={<Navigate to="/data-import" replace />} />
+          <Route path="/sheet-migration" element={<Navigate to="/" replace />} />
           <Route path="/insert-data" element={<Navigate to="/product-master" replace />} />
           <Route path="/recently-deleted" element={<RecentlyDeletedOrders />} />
         </Route>

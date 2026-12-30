@@ -254,9 +254,14 @@ function coerceTimeColumnsToIso(payload: Record<string, any>): Record<string, an
 const colName = (key: string) =>
   key === 'created_date' ? 'created_at' : key === 'updated_date' ? 'updated_at' : key;
 
-// PostgREST filter values inside .or() must not contain reserved characters.
-const orSafe = (v: any) => String(v).replace(/[,()*]/g, ' ').trim();
-const quoteOrVal = (v: any) => (typeof v === 'string' ? `"${orSafe(v).replace(/"/g, '\\"')}"` : orSafe(v));
+// PostgREST filter values inside .or() / .in.(): quote strings with backslash/quote escaping
+// so literals containing commas, parens, or asterisks remain intact inside quotes.
+const quoteOrVal = (v: any) =>
+  typeof v === 'string'
+    ? `"${v.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
+    : String(v);
+const orSafe = (v: any) =>
+  typeof v === 'string' && /[,()*\\\s"]/.test(v) ? quoteOrVal(v) : String(v);
 
 function regexToLike(pattern: string): string {
   const anchoredStart = pattern.startsWith('^');
@@ -282,7 +287,7 @@ function applyOperators(q: any, col: string, val: Record<string, any>) {
           out = out.not(col, 'is', v);
         } else {
           // Preserve NULL rows for string/number $ne filters (PostgREST `.neq` drops NULLs).
-          const neVal = typeof v === 'string' ? `"${orSafe(v).replace(/"/g, '\\"')}"` : String(v);
+          const neVal = typeof v === 'string' ? quoteOrVal(v) : String(v);
           out = out.or(`${col}.is.null,${col}.neq.${neVal}`);
         }
         break;
@@ -301,7 +306,7 @@ function applyOperators(q: any, col: string, val: Record<string, any>) {
         const list = rawList.filter((item) => item !== undefined && item !== null);
         if (list.length > 0) {
           const encoded = list
-            .map((item) => (typeof item === 'string' ? `"${orSafe(item).replace(/"/g, '\\"')}"` : String(item)))
+            .map((item) => (typeof item === 'string' ? quoteOrVal(item) : String(item)))
             .join(',');
           out = excludesNull
             ? out.not(col, 'is', null).not(col, 'in', `(${encoded})`)
@@ -386,7 +391,7 @@ function applyQueryFilters(qb: any, query: Record<string, any> = {}) {
             if (v.$ne === null) subParts.push(`${col}.not.is.null`);
             else if (typeof v.$ne === 'boolean') subParts.push(`${col}.not.is.${v.$ne}`);
             else {
-              const neVal = typeof v.$ne === 'string' ? `"${orSafe(v.$ne).replace(/"/g, '\\"')}"` : orSafe(v.$ne);
+              const neVal = typeof v.$ne === 'string' ? quoteOrVal(v.$ne) : orSafe(v.$ne);
               subParts.push(`or(${col}.is.null,${col}.neq.${neVal})`);
             }
           }
@@ -398,7 +403,7 @@ function applyQueryFilters(qb: any, query: Record<string, any> = {}) {
           else if (v && typeof v === 'object' && '$in' in v) {
             const arr = Array.isArray(v.$in) ? v.$in : [v.$in];
             if (arr.length > 0) {
-              const list = arr.map((x: any) => (typeof x === 'string' ? `"${orSafe(x).replace(/"/g, '\\"')}"` : orSafe(x))).join(',');
+              const list = arr.map((x: any) => (typeof x === 'string' ? quoteOrVal(x) : orSafe(x))).join(',');
               subParts.push(`${col}.in.(${list})`);
             } else {
               // Empty $in cannot match any row; emit an impossible PostgREST condition rather than `${col}.eq.[object Object]`.
@@ -409,7 +414,7 @@ function applyQueryFilters(qb: any, query: Record<string, any> = {}) {
             const excludesNull = rawList.some((x: any) => x === null);
             const list = rawList.filter((x: any) => x !== undefined && x !== null);
             if (list.length > 0) {
-              const encoded = list.map((x: any) => (typeof x === 'string' ? `"${orSafe(x).replace(/"/g, '\\"')}"` : orSafe(x))).join(',');
+              const encoded = list.map((x: any) => (typeof x === 'string' ? quoteOrVal(x) : orSafe(x))).join(',');
               subParts.push(excludesNull ? `and(${col}.not.is.null,${col}.not.in.(${encoded}))` : `or(${col}.is.null,${col}.not.in.(${encoded}))`);
             } else if (excludesNull) {
               subParts.push(`${col}.not.is.null`);
@@ -767,7 +772,7 @@ export function createSupabaseEntity(entityName: string) {
     subscribe(callback: (payload: any) => void, debounceMs = 200) {
       if (typeof callback !== 'function') return () => {};
       let timer: ReturnType<typeof setTimeout> | null = null;
-      let lastPayload: any = null;
+      const pendingByKey = new Map<string, any>();
       let disposed = false;
       const unsubShared = subscribeSharedTable(table, (payload) => {
         if (disposed) return;
@@ -775,16 +780,26 @@ export function createSupabaseEntity(entityName: string) {
           callback(payload);
           return;
         }
-        lastPayload = payload;
+        // Coalesce bursts per config key / record id so distinct keys never overwrite each other.
+        const coalesceKey = String(
+          payload?.new?.key ?? payload?.old?.key ?? payload?.new?.id ?? payload?.old?.id ?? '__default'
+        );
+        pendingByKey.set(coalesceKey, payload);
         if (timer) clearTimeout(timer);
         timer = setTimeout(() => {
           timer = null;
-          if (!disposed) callback(lastPayload);
+          if (disposed) return;
+          const queued = Array.from(pendingByKey.values());
+          pendingByKey.clear();
+          for (const item of queued) {
+            if (!disposed) callback(item);
+          }
         }, debounceMs);
       });
 
       return () => {
         disposed = true;
+        pendingByKey.clear();
         if (timer) clearTimeout(timer);
         unsubShared();
       };

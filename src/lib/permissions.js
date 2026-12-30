@@ -36,7 +36,6 @@ export const MODULES = [
   { key: "ecommerce_deleted", label: "E-commerce: Recently Deleted", path: "/ecommerce?tab=deleted", description: "Restore or permanently delete soft-deleted e-commerce orders" },
   { key: "product_master", label: "Product Master", path: "/product-master", description: "Product codes, carton sizes and packaging used per carton" },
   { key: "user_management", label: "User Management", path: "/users", description: "Members, roles and invitations", adminOnly: true },
-  { key: "data_import", label: "Data Import", path: "/data-import", description: "One-time historical CSV import for Operation & Wastage logs", adminOnly: true },
 ];
 
 // Modules an invitation offers by default; they are only granted once the invitation is
@@ -200,8 +199,7 @@ export const ownsRecord = (user, record) => {
 export const canChangeRecord = (user, record) =>
   isAdminUser(user) ||
   ownsRecord(user, record) ||
-  ["manager", "supervisor", "qa_officer", "operator", "warehouse_supervisor", "warehouse_staff"].includes(appRoleOf(user)) ||
-  (Boolean(user) && appRoleOf(user) !== "sales");
+  ["manager", "supervisor", "qa_officer", "operator", "warehouse_supervisor", "warehouse_staff"].includes(appRoleOf(user));
 
 // Shared status-change rules: an item cannot move to "Verified" without an
 // evidence attachment and a verifier who is not the owner. Optionally closing

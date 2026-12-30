@@ -92,23 +92,34 @@ async function fetchItemsForOrderIds(orderIds: string[]): Promise<Record<string,
   if (!orderIds.length) return grouped;
 
   const CHUNK = 200;
+  const CONCURRENCY = 5;
+  const slices: string[][] = [];
   for (let i = 0; i < orderIds.length; i += CHUNK) {
-    const slice = orderIds.slice(i, i + CHUNK);
-    const { data, error } = await supabase
-      .from('ecom_order_items')
-      .select('*')
-      .in('order_id', slice)
-      .neq('deleted', true)
-      .order('created_at', { ascending: false });
+    slices.push(orderIds.slice(i, i + CHUNK));
+  }
 
-    if (error) throw formatSupabaseError('Failed to load order items', error);
-    for (const row of (data || []) as EcomOrderItem[]) {
-      const normalized: EcomOrderItem = {
-        ...row,
-        quantity: Number(row.quantity) || 0,
-      };
-      if (!grouped[row.order_id]) grouped[row.order_id] = [];
-      grouped[row.order_id].push(normalized);
+  for (let i = 0; i < slices.length; i += CONCURRENCY) {
+    const batch = slices.slice(i, i + CONCURRENCY);
+    const results = await Promise.all(
+      batch.map((slice) =>
+        supabase
+          .from('ecom_order_items')
+          .select('*')
+          .in('order_id', slice)
+          .neq('deleted', true)
+          .order('created_at', { ascending: false })
+      )
+    );
+    for (const { data, error } of results) {
+      if (error) throw formatSupabaseError('Failed to load order items', error);
+      for (const row of (data || []) as EcomOrderItem[]) {
+        const normalized: EcomOrderItem = {
+          ...row,
+          quantity: Number(row.quantity) || 0,
+        };
+        if (!grouped[row.order_id]) grouped[row.order_id] = [];
+        grouped[row.order_id].push(normalized);
+      }
     }
   }
   return grouped;
@@ -562,15 +573,19 @@ export const ecommerceService = {
       .order('created_at', { ascending: false })
       .limit(1);
 
-    if (batchError || !batchRows?.length) return null;
+    if (batchError) throw formatSupabaseError('Failed to look up batch record', batchError);
+    if (!batchRows?.length) return null;
     const rec: any = batchRows[0];
     let prod: any = null;
     if (rec.product_id) {
-      const { data: prodRows } = await supabase
+      const { data: prodRows, error: prodError } = await supabase
         .from('products')
         .select('id, product_code, product_name, display_name, carton_description, carton_barcode, barcode')
         .eq('id', rec.product_id)
         .limit(1);
+      if (prodError) {
+        console.warn('[ecommerceService] Could not enrich product details for batch:', prodError.message);
+      }
       prod = prodRows?.[0] || null;
     }
     return {

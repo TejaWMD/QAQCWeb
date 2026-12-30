@@ -22,7 +22,8 @@ import {
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/components/ui/use-toast";
-import { Calendar, Plus, Trash2, Timer, Save, ClipboardList, AlertTriangle, Recycle, CheckCircle2, Gauge, ChevronsUpDown, Search, Users, X } from "lucide-react";
+import { Calendar, Plus, Trash2, Timer, Save, ClipboardList, AlertTriangle, Recycle, CheckCircle2, Gauge, ChevronsUpDown, Search, Users, X, Download, Upload } from "lucide-react";
+import DailyPackagingImportDialog from "@/components/shiftlog/DailyPackagingImportDialog";
 import {
   ACTUAL_PACKAGING_LINES,
   normalizePackagingLineName,
@@ -36,7 +37,7 @@ import WastageGroupTable from "@/components/shiftlog/WastageGroupTable";
 import WastagePickerRow from "@/components/shiftlog/WastagePickerRow";
 import EmployeeListManager from "@/components/shiftlog/EmployeeListManager";
 import { pcsPerCarton } from "@/lib/packingConfig";
-import { todayStr } from "@/lib/warehouse";
+import { downloadCsv, todayStr } from "@/lib/warehouse";
 import { loadGeneratedBatchOptions, loadProductOptions } from "@/lib/masterOptions";
 import {
   DEFAULT_EMPLOYEES,
@@ -150,6 +151,7 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
   const [outputUnit, setOutputUnit] = useState("units");
   const [opts, setOpts] = useState({ products: [], batches: [] });
   const [longDurationConfirm, setLongDurationConfirm] = useState(null);
+  const [importOpen, setImportOpen] = useState(false);
 
   useEffect(() => {
     base44.entities.ShiftLog.filter({}, { sort: "-created_date", limit: 100, throwOnError: true })
@@ -572,6 +574,51 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
     }
   };
 
+  const reloadRecentShiftLogs = () => {
+    base44.entities.ShiftLog.filter({}, { sort: "-created_date", limit: 100, throwOnError: true })
+      .then(({ items }) => setLogRecords(items))
+      .catch(() => {});
+  };
+
+  const exportCsv = () => {
+    downloadCsv(
+      `daily-packaging-log-entries-${new Date().toISOString().slice(0, 10)}.csv`,
+      [
+        { label: "Date", value: (r) => String(r.shift_date || "").slice(0, 10) },
+        { label: "Shift", key: "shift_type" },
+        { label: "Packaging Line", key: "production_line" },
+        { label: "Product Name", key: "product_name" },
+        { label: "Product Type", key: "product_type" },
+        { label: "Batch Number", key: "batch_number" },
+        { label: "Task", key: "task" },
+        { label: "Status", key: "status" },
+        { label: "Staff Count", key: "staff_count" },
+        {
+          label: "Staff Names",
+          value: (r) => (Array.isArray(r.staff_names) && r.staff_names.length ? r.staff_names.join(", ") : r.staff_name || ""),
+        },
+        { label: "Start Time", key: "start_time" },
+        { label: "End Time", key: "end_time" },
+        { label: "Break (hrs)", key: "break_duration" },
+        { label: "OT Hrs", key: "ot_duration_hours" },
+        { label: "OT Rate (RM)", key: "hourly_ot_rate" },
+        { label: "Pcs / Carton", key: "pcs_per_carton" },
+        { label: "Planned Cartons", key: "planned_cartons" },
+        { label: "Planned Qty (pcs)", key: "planned_qty" },
+        { label: "Actual Output (pcs)", key: "actual_output" },
+        { label: "Total Waste", key: "rejected_qty" },
+        { label: "Downtime (min)", key: "downtime_min" },
+        { label: "Downtime Remarks", key: "downtime_remarks" },
+        ...wasteComponents.map((c) => ({ label: `${c.label} Waste`, value: (r) => Number(r[`${c.key}_waste`]) || 0 })),
+        { label: "Filled & Packed", value: (r) => (r.task_filled_packed ? "Yes" : "No") },
+        { label: "Capped", value: (r) => (r.task_capped ? "Yes" : "No") },
+        { label: "Label Applied", value: (r) => (r.task_label_applied ? "Yes" : "No") },
+        { label: "Carton Packed", value: (r) => (r.task_carton_packed ? "Yes" : "No") },
+      ],
+      logRecords
+    );
+  };
+
   return (
     <div className="min-h-screen bg-[#F6F8FC] p-4 sm:p-6 w-full space-y-4 sm:space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -579,11 +626,28 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
           <ClipboardList className="w-6 h-6 text-[#0F294A] shrink-0" />
           <h1 className="text-xl sm:text-2xl font-bold text-[#0F294A] tracking-tight truncate">Daily Packaging Line Record</h1>
         </div>
-        <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3 w-full sm:w-auto">
+        <div className="flex flex-wrap items-center justify-end gap-2 w-full sm:w-auto">
           <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-full whitespace-nowrap ${status === "complete" ? "text-green-700 bg-green-50 border border-green-200" : "text-amber-700 bg-amber-50 border border-amber-200"}`}>
             <CheckCircle2 className="w-3.5 h-3.5" />
             {status === "complete" ? "Complete" : `Incomplete (${checkedCount}/4)`}
           </span>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setImportOpen(true)}
+            className="min-h-[44px] sm:min-h-[40px] bg-white border-slate-200 text-[#0F294A] hover:bg-slate-50 whitespace-nowrap"
+          >
+            <Upload className="w-4 h-4 mr-1.5" /> Import CSV
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={exportCsv}
+            disabled={logRecords.length === 0}
+            className="min-h-[44px] sm:min-h-[40px] bg-white border-slate-200 text-[#0F294A] hover:bg-slate-50 whitespace-nowrap"
+          >
+            <Download className="w-4 h-4 mr-1.5" /> Export CSV
+          </Button>
           <Button onClick={() => handleSave()} disabled={saving} className="min-h-[44px] sm:min-h-[40px] bg-[#0F294A] hover:bg-[#193B68] text-white whitespace-nowrap">
             <Save className="w-4 h-4 mr-1.5" /> {saving ? "Saving..." : "Save Log"}
           </Button>
@@ -1194,6 +1258,13 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
           />
         </DialogContent>
       </Dialog>
+
+      <DailyPackagingImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        defaultEntity="ShiftLog"
+        onImported={reloadRecentShiftLogs}
+      />
     </div>);
 
 }

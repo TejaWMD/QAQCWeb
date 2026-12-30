@@ -74,7 +74,19 @@ BEGIN
     'production_schedules',
     'suppliers',
     'purchase_requests',
-    'purchase_orders'
+    'purchase_orders',
+    'registration_requests',
+    'user_invites',
+    'label_settings',
+    'product_settings',
+    'production_settings',
+    'packaging_settings',
+    'warehouse_settings',
+    'yield_loss_settings',
+    'ecom_orders',
+    'ecom_order_items',
+    'ecom_packers',
+    'ecom_products'
   ] LOOP
     IF to_regclass('public.' || tbl) IS NOT NULL THEN
       EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', tbl);
@@ -225,7 +237,25 @@ BEGIN
     'halal_verifications',
     'staffing_records',
     'packaging_wastes',
-    'users'
+    'users',
+    'activity_logs',
+    'discipline_cases',
+    'goods_receipts',
+    'label_settings',
+    'packaging_settings',
+    'product_imports',
+    'product_settings',
+    'production_logs',
+    'production_settings',
+    'registration_requests',
+    'user_invites',
+    'warehouse_items',
+    'warehouse_settings',
+    'yield_loss_settings',
+    'ecom_orders',
+    'ecom_order_items',
+    'ecom_packers',
+    'ecom_products'
   ] LOOP
     IF to_regclass('public.' || tbl) IS NOT NULL THEN
       EXECUTE format('ALTER TABLE public.%I REPLICA IDENTITY FULL', tbl);

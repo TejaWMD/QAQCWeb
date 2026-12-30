@@ -207,6 +207,7 @@ export const productService = {
 
     if (error) {
       console.error('Error fetching product by ID:', error);
+      notifyProductReadError('product', error.message);
       return null;
     }
     return data ? normalizeProductRow(data) : null;
@@ -219,18 +220,22 @@ export const productService = {
     _barcodes: string[] = [],
     excludeId?: string
   ): Promise<{ valid: boolean; message?: string }> {
-    const rows = await fetchAllProductPages(() =>
-      supabase
-        .from('products')
-        .select('id, product_code, product_name')
-        .neq('deleted', true)
-        .order('id', { ascending: true })
-    );
-    const existing = rows.filter((p) => p.id !== excludeId);
+    const cleanCode = cleanText(productCode);
+    if (!cleanCode) return { valid: true };
+    const escapedCode = cleanCode.replace(/[\\%_]/g, (m) => `\\${m}`);
+    const { data, error } = await supabase
+      .from('products')
+      .select('id, product_code, product_name')
+      .neq('deleted', true)
+      .ilike('product_code', escapedCode)
+      .limit(10);
 
-    // Check item code uniqueness
-    const codeClash = existing.find(
-      (p) => upper(p.product_code) === upper(productCode)
+    if (error) {
+      throw new Error(error.message || 'Failed to validate item code uniqueness.');
+    }
+
+    const codeClash = (data || []).find(
+      (p) => p.id !== excludeId && upper(p.product_code) === upper(cleanCode)
     );
     if (codeClash) {
       return {
@@ -314,7 +319,10 @@ export const productService = {
     const touchesDerived = DERIVED_TRIGGERS.some((k) => k in input);
     let derived: Record<string, any> = {};
     if (touchesDerived) {
-      const { data: existingRow } = await supabase.from('products').select('*').eq('id', id).maybeSingle();
+      const { data: existingRow, error: fetchErr } = await supabase.from('products').select('*').eq('id', id).maybeSingle();
+      if (fetchErr) {
+        console.warn('[productService] Could not fetch existing product before derived calculation:', fetchErr.message);
+      }
       derived = calculateProductDerivedFields({ ...(existingRow || {}), ...input });
     }
     let payload: any = sanitizeProductWrite({

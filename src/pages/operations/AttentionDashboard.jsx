@@ -12,9 +12,11 @@ import CriticalAttentionTable from "@/components/factoryops/CriticalAttentionTab
 import TodayScheduleSummary from "@/components/dashboard/TodayScheduleSummary";
 import LossTodayTile from "@/components/yieldloss/LossTodayTile";
 import { todayStr } from "@/lib/warehouse";
+import { productionLines } from "@/lib/shiftLogConstants";
 
 const ENTITIES = ["Downtime", "QualityDefect", "ProductHold", "Task", "CAPA"];
 const VERIFIED = ["Verified", "Resolved", "Released", "Completed"];
+const KNOWN_LINE_SET = new Set(productionLines);
 const todayISO = () => todayStr();
 const fmt = (n) => (n || 0).toLocaleString("en-US");
 
@@ -112,18 +114,20 @@ export default function AttentionDashboard() {
     const d = data || EMPTY_DATA;
     const today = date;
     const matchesScope = (r) => (line === "all" || !r.production_line || r.production_line === line);
+    // TaskMatrix uses task.production_line for "Due Label" (e.g. "Today", "8:00"); only line-filter tasks assigned to an actual line.
+    const matchesTaskScope = (r) => (line === "all" || !r.production_line || !KNOWN_LINE_SET.has(r.production_line) || r.production_line === line);
     const matchesStatus = (r) => {
       if (status === "all") return true;
       if (status === "Verified") return isVerified(r);
       if (status === "Overdue") return isOverdue(r, today) || r.status === "Overdue";
       return !isVerified(r) && !isOverdue(r, today);
     };
-    const scope = (list) => (list || []).filter((r) => matchesScope(r) && matchesStatus(r));
+    const scope = (list, fn = matchesScope) => (list || []).filter((r) => fn(r) && matchesStatus(r));
 
     const down = scope(d.down);
     const defects = scope(d.defects);
     const holds = scope(d.holds);
-    const tasks = scope(d.tasks);
+    const tasks = scope(d.tasks, matchesTaskScope);
     const capas = scope(d.capas);
 
     const defectQty = defects.reduce((s, r) => s + (r.defect_qty || 0), 0);

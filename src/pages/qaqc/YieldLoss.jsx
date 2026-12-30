@@ -2,8 +2,8 @@ import React from "react";
 import ResidualLossTab from "@/components/yieldloss/ResidualLossTab";
 
 // Residual Product Loss (product retained in tanks, pipes, and equipment):
-// auto-calculated from Production Schedule planned output (cartons) vs Daily Packaging Data
-// actual quantity produced (using the same batch number).
+// auto-calculated in KG from Production Order planned batch output vs Daily Packaging Data
+// planned & actual output (matched by batch number).
 export default function YieldLoss() {
   return (
     <div className="min-h-screen bg-[#F6F8FC] p-4 sm:p-6 space-y-4 sm:space-y-5">

@@ -6,7 +6,7 @@ import { MODULES, canAccess, isEffectiveAdmin } from "@/lib/permissions";
 import NotificationBell from "@/components/NotificationBell";
 import {
   Radar, Clock, ShieldCheck, AlertTriangle, ScrollText,
-  LayoutDashboard, Users, Upload,
+  LayoutDashboard, Users,
   Package, PackageCheck, ListChecks,
   CalendarDays, Trash2, Tag, Scale, X, PanelLeftClose, PanelLeftOpen, LayoutGrid, QrCode, MessageSquareText, ShoppingBag
 } from "lucide-react";
@@ -41,7 +41,6 @@ const warehouseItems = [
 
 const systemItems = [
   { key: "user_management", label: "Users", icon: Users, adminOnly: true },
-  { key: "data_import", label: "Data Import", icon: Upload, adminOnly: true },
   { key: "recently_deleted", label: "Recently Deleted", icon: Trash2, adminOnly: true },
 ];
 

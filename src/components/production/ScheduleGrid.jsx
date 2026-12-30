@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Clock, Wrench } from "lucide-react";
 import { TableScrollBox } from "@/components/ui/TableScrollBox";
 import { productDisplayName } from "@/lib/productMaster";
@@ -107,6 +107,12 @@ export default function ScheduleGrid({
 }) {
   const draggedRef = useRef(false);
   const [hoverMachine, setHoverMachine] = useState("");
+  const [nowTick, setNowTick] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = setInterval(() => setNowTick(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, []);
 
   const safeStart = Math.max(0, Math.min(23, Number.isFinite(Number(startHour)) ? Number(startHour) : 8));
   const safeEnd = Math.max(safeStart + 1, Math.min(24, Number.isFinite(Number(endHour)) ? Number(endHour) : 22));
@@ -135,8 +141,9 @@ export default function ScheduleGrid({
     return (prod ? productDisplayName(prod) : "") || order.product_name || order.product_code || "—";
   };
 
-  const isToday = dateStr === todayStr();
-  const nowMinutes = isToday ? new Date().getHours() * 60 + new Date().getMinutes() : null;
+  const nowDate = new Date(nowTick);
+  const isToday = dateStr === todayStr(nowDate);
+  const nowMinutes = isToday ? nowDate.getHours() * 60 + nowDate.getMinutes() : null;
   const nowTop =
     nowMinutes != null && nowMinutes >= startMinTotal && nowMinutes <= endMinTotal
       ? (nowMinutes - startMinTotal) * PX_PER_MIN
@@ -211,7 +218,7 @@ export default function ScheduleGrid({
                     className="px-1 py-0.5 rounded text-[9px] font-bold tabular-nums leading-none"
                     style={{ backgroundColor: "#ec532f", color: "#ffffff" }}
                   >
-                    {fmtTime(new Date().toISOString())}
+                    {fmtTime(nowDate.toISOString())}
                   </span>
                   <span className="w-1.5 h-1.5 rounded-full ml-0.5" style={{ backgroundColor: "#ec532f" }} />
                 </div>

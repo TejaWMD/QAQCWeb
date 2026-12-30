@@ -3,7 +3,9 @@ import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Search, Plus, Pencil, Trash2 } from "lucide-react";
+import { Search, Plus, Pencil, Trash2, Download, Upload } from "lucide-react";
+import DailyPackagingImportDialog from "@/components/shiftlog/DailyPackagingImportDialog";
+import { downloadCsv } from "@/lib/warehouse";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import BaselineCapacityModal from "@/components/baseline/BaselineCapacityModal";
 import { BASELINE_CAPACITY_SEED } from "@/lib/baselineCapacityData";
@@ -37,6 +39,7 @@ export default function BaselineCapacity() {
   const [editRec, setEditRec] = useState(null);
   const [seeding, setSeeding] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
+  const [importOpen, setImportOpen] = useState(false);
 
   const handleLoadDefaults = async () => {
     if (seeding) return;
@@ -160,30 +163,72 @@ export default function BaselineCapacity() {
 
   const or = (v) => v === null || v === undefined || v === "" ? "—" : v;
 
+  const exportCsv = () => {
+    downloadCsv(
+      `baseline-capacity-${new Date().toISOString().slice(0, 10)}.csv`,
+      [
+        { label: "Packing Line", key: "packing_line_code" },
+        { label: "Product Name", key: "product_name" },
+        { label: "Thermal State", key: "thermal_state" },
+        { label: "Line Setup", key: "line_setup" },
+        { label: "Packaging Config Type", key: "packaging_config_type" },
+        { label: "Pcs / Carton", value: (r) => pcsPerCarton(r.product_name) || "" },
+        { label: "Next Step", key: "next_step" },
+        { label: "Setup (min)", key: "machine_setup_time_min" },
+        { label: "Downtime (min)", key: "acceptable_downtime_min" },
+        { label: "Manpower", key: "manpower_req" },
+        { label: "UPC", key: "unit_per_cycle" },
+        { label: "UPM", key: "unit_per_minute" },
+        { label: "Theoretical UPH", key: "theoretical_uph" },
+        { label: "Adjusted UPH", key: "adjusted_uph" },
+        { label: "Changeover Complexity", key: "changeover_complexity" },
+        { label: "Remarks Viscosity", key: "remarks_viscosity" },
+        { label: "Remarks Thermal", key: "remarks_thermal" },
+        { label: "Remarks Packaging", key: "remarks_packaging" },
+      ],
+      filtered
+    );
+  };
+
   return (
     <div className="min-h-screen bg-[#F6F8FC] p-4 sm:p-6 space-y-4 sm:space-y-5 w-full">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <h2 className="text-xl sm:text-2xl font-bold text-[#0F294A]">Baseline Capacity</h2>
-        {canEnter && (
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
-            {records.length === 0 && (
-              <Button
-                variant="outline"
-                onClick={handleLoadDefaults}
-                disabled={seeding}
-                className="bg-white border-slate-200 text-[#0F294A] min-h-[44px] sm:min-h-[40px] w-full sm:w-auto"
-              >
-                {seeding ? "Loading..." : "Load Defaults"}
-              </Button>
-            )}
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <Button
+            variant="outline"
+            onClick={() => setImportOpen(true)}
+            className="flex-1 sm:flex-none bg-white border-slate-200 text-[#0F294A] hover:bg-slate-50 min-h-[44px] sm:min-h-[40px]"
+          >
+            <Upload className="w-4 h-4 mr-1.5" /> Import CSV
+          </Button>
+          <Button
+            variant="outline"
+            onClick={exportCsv}
+            disabled={filtered.length === 0}
+            className="flex-1 sm:flex-none bg-white border-slate-200 text-[#0F294A] hover:bg-slate-50 min-h-[44px] sm:min-h-[40px]"
+          >
+            <Download className="w-4 h-4 mr-1.5" /> Export CSV
+          </Button>
+          {canEnter && records.length === 0 && (
+            <Button
+              variant="outline"
+              onClick={handleLoadDefaults}
+              disabled={seeding}
+              className="bg-white border-slate-200 text-[#0F294A] min-h-[44px] sm:min-h-[40px] w-full sm:w-auto"
+            >
+              {seeding ? "Loading..." : "Load Defaults"}
+            </Button>
+          )}
+          {canEnter && (
             <Button
               onClick={() => { setEditRec(null); setModalOpen(true); }}
               className="bg-[#0F294A] hover:bg-[#193B68] text-white min-h-[44px] sm:min-h-[40px] w-full sm:w-auto"
             >
               <Plus className="w-4 h-4" /> Add Record
             </Button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
@@ -307,6 +352,12 @@ export default function BaselineCapacity() {
         onClose={() => {setModalOpen(false);setEditRec(null);}}
         onSave={handleSave}
         editData={editRec} />
+      <DailyPackagingImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        defaultEntity="BaselineCapacity"
+        onImported={() => load({ silent: true })}
+      />
     </div>);
 
 }

@@ -423,6 +423,126 @@ export const isUnderMaintenance = (machine) => machine?.status === "Under Mainte
 export const ordersOnDate = (orders, dateStr) =>
   (orders || []).filter((o) => !o.deleted && localDateStr(o.planned_start) === dateStr);
 
+// ---- auto start & auto complete by allocated schedule time -----------------
+const autoSyncInFlight = new Set();
+
+// Returns the status patch when an active order's allocated time window has
+// started (Planned -> In Progress) or ended (Planned/In Progress -> Completed).
+export const computeAutoStatusPatch = (order, nowMs = Date.now()) => {
+  if (!order || order.deleted) return null;
+  if (order.status === "Cancelled" || order.status === "Completed") return null;
+  if (!order.planned_start) return null;
+
+  const startMs = new Date(order.planned_start).getTime();
+  if (!Number.isFinite(startMs)) return null;
+
+  const endMs = order.planned_end ? new Date(order.planned_end).getTime() : NaN;
+  const hasValidEnd = Number.isFinite(endMs) && endMs > startMs;
+
+  if (hasValidEnd && nowMs >= endMs) {
+    return {
+      action: "Auto-Completed",
+      patch: {
+        status: "Completed",
+        actual_start: order.actual_start || order.planned_start,
+        actual_end: order.actual_end || order.planned_end,
+        produced_cartons:
+          Number(order.produced_cartons) > 0
+            ? Number(order.produced_cartons)
+            : Number(order.quantity_cartons) || 0,
+      },
+    };
+  }
+
+  if (nowMs >= startMs && order.status === "Planned") {
+    return {
+      action: "Auto-Started",
+      patch: {
+        status: "In Progress",
+        actual_start: order.actual_start || order.planned_start,
+      },
+    };
+  }
+
+  return null;
+};
+
+// Milliseconds until the next order's planned_start or planned_end boundary,
+// so the schedule can auto-transition right on time.
+export const nextAutoTransitionMs = (orders = [], nowMs = Date.now()) => {
+  let earliest = Infinity;
+  (orders || []).forEach((o) => {
+    if (!o || o.deleted || o.status === "Cancelled" || o.status === "Completed") return;
+    const s = o.planned_start ? new Date(o.planned_start).getTime() : NaN;
+    const e = o.planned_end ? new Date(o.planned_end).getTime() : NaN;
+    if (o.status === "Planned" && Number.isFinite(s) && s > nowMs && s < earliest) {
+      earliest = s;
+    }
+    if (Number.isFinite(e) && e > nowMs && e < earliest) {
+      earliest = e;
+    }
+  });
+  if (!Number.isFinite(earliest)) return null;
+  return Math.max(1000, earliest - nowMs + 500);
+};
+
+// Automatically starts and completes scheduled orders whose allocated time
+// window has been reached, persisting to Supabase and writing an audit trail.
+export const syncScheduledOrderStatuses = async (orders = [], { user = null, nowMs = Date.now() } = {}) => {
+  const candidates = [];
+  (orders || []).forEach((order) => {
+    const decision = computeAutoStatusPatch(order, nowMs);
+    if (!decision) return;
+    const key = `${order.id}:${decision.patch.status}:${order.planned_start || ""}:${order.planned_end || ""}`;
+    if (autoSyncInFlight.has(key)) return;
+    autoSyncInFlight.add(key);
+    candidates.push({ order, decision, key });
+  });
+
+  if (!candidates.length) {
+    return { changed: false, updatedMap: new Map(), startedCount: 0, completedCount: 0 };
+  }
+
+  const updatedMap = new Map();
+  let startedCount = 0;
+  let completedCount = 0;
+
+  await Promise.all(
+    candidates.map(async ({ order, decision, key }) => {
+      try {
+        const updated = await base44.entities.ProductionOrder.update(order.id, decision.patch);
+        const merged = updated ? { ...order, ...updated, ...decision.patch } : { ...order, ...decision.patch };
+        updatedMap.set(order.id, merged);
+        if (decision.patch.status === "Completed") completedCount += 1;
+        else if (decision.patch.status === "In Progress") startedCount += 1;
+        logProductionAudit({
+          user,
+          action: decision.action,
+          recordId: order.id,
+          details: `${order.order_number || order.id} ${decision.action.toLowerCase()} per allocated schedule (${fmtRange(order.planned_start, order.planned_end)})`,
+          oldValue: order.status || "",
+          newValue: decision.patch.status,
+        }).catch(() => {});
+      } catch (err) {
+        console.warn("[production] Auto status transition failed:", order.order_number || order.id, err?.message || err);
+      } finally {
+        setTimeout(() => autoSyncInFlight.delete(key), 5000);
+      }
+    })
+  );
+
+  if (updatedMap.size > 0) {
+    invalidateOrdersCache();
+  }
+
+  return {
+    changed: updatedMap.size > 0,
+    updatedMap,
+    startedCount,
+    completedCount,
+  };
+};
+
 // ---- stock risk ------------------------------------------------------------
 const receiptStock = (receipts = []) => {
   const map = new Map();

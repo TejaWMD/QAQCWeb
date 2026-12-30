@@ -72,7 +72,7 @@ export default function PackagingStock() {
     if (!silent) setLoading(true);
     try {
       const [itemRows, loadedSettings, pendingRows] = await Promise.all([
-        base44.entities.PackagingItem.list("-created_date", 2000),
+        base44.entities.PackagingItem.list({ sort: "-created_date", limit: 2000, throwOnError: true }),
         loadPackagingSettings().catch(() => ({ id: "", categories: [], threshold: 0 })),
         base44.entities.PackagingApproval.filter({ status: "Pending" }, { limit: 200 }).catch(() => []),
       ]);

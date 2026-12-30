@@ -45,7 +45,25 @@ BEGIN
     'halal_verifications',
     'staffing_records',
     'packaging_wastes',
-    'users'
+    'users',
+    'activity_logs',
+    'discipline_cases',
+    'goods_receipts',
+    'label_settings',
+    'packaging_settings',
+    'product_imports',
+    'product_settings',
+    'production_logs',
+    'production_settings',
+    'registration_requests',
+    'user_invites',
+    'warehouse_items',
+    'warehouse_settings',
+    'yield_loss_settings',
+    'ecom_orders',
+    'ecom_order_items',
+    'ecom_packers',
+    'ecom_products'
   ] LOOP
     IF to_regclass('public.' || tbl) IS NOT NULL THEN
       EXECUTE format('ALTER TABLE public.%I REPLICA IDENTITY FULL', tbl);

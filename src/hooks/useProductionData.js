@@ -1,12 +1,25 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
 import { loadMachines, loadPackagingItems, loadProducts } from "@/lib/planning";
-import { loadOrders, loadProductionSettings, loadReceipts } from "@/lib/production";
+import {
+  loadOrders,
+  loadProductionSettings,
+  loadReceipts,
+  nextAutoTransitionMs,
+  syncScheduledOrderStatuses,
+} from "@/lib/production";
+import { productService } from "@/services/productService";
 
 // Everything the production pages need in one load: orders plus the Product
 // Master, Machines, packaging stock and warehouse receipts they link to.
+// Also automatically starts and completes scheduled orders per their allocated time.
 export default function useProductionData({ includeDeleted = false } = {}) {
+  const { user } = useAuth();
+  const userRef = useRef(user);
+  userRef.current = user;
+
   const [data, setData] = useState({
     orders: [],
     products: [],
@@ -17,17 +30,24 @@ export default function useProductionData({ includeDeleted = false } = {}) {
   });
   const [loading, setLoading] = useState(true);
 
+  const applyAutoStatuses = useCallback(async (rawOrders) => {
+    const { changed, updatedMap } = await syncScheduledOrderStatuses(rawOrders, { user: userRef.current });
+    if (!changed) return rawOrders;
+    return rawOrders.map((o) => updatedMap.get(o.id) || o);
+  }, []);
+
   const reload = useCallback(async (forceArg = true) => {
     const force = forceArg !== false;
     try {
-      const [orders, products, rawMachines, packagingItems, receipts, settings] = await Promise.all([
+      const [rawOrders, products, rawMachines, packagingItems, receipts, settings] = await Promise.all([
         loadOrders({ includeDeleted, force, throwOnError: true }),
-        loadProducts(),
+        loadProducts({ force }),
         loadMachines(),
         loadPackagingItems(),
         loadReceipts(),
         loadProductionSettings(),
       ]);
+      const orders = await applyAutoStatuses(rawOrders);
       // Merge Machine (Tank) values from Master Data Sheet (products) and live orders into machines list (case-insensitive)
       const machineMap = new Map();
       (rawMachines || []).forEach((m) => {
@@ -66,7 +86,7 @@ export default function useProductionData({ includeDeleted = false } = {}) {
     } finally {
       setLoading(false);
     }
-  }, [includeDeleted]);
+  }, [includeDeleted, applyAutoStatuses]);
 
   useEffect(() => {
     reload(false);
@@ -81,7 +101,10 @@ export default function useProductionData({ includeDeleted = false } = {}) {
     const unsubs = [
       base44.entities.ProductionOrder.subscribe(debouncedReload),
       base44.entities.Machine.subscribe(debouncedReload),
-      base44.entities.Product.subscribe(debouncedReload),
+      base44.entities.Product.subscribe(() => {
+        productService.invalidateActiveProductsCache();
+        debouncedReload();
+      }),
     ];
     return () => {
       if (timer) clearTimeout(timer);
@@ -90,6 +113,46 @@ export default function useProductionData({ includeDeleted = false } = {}) {
       });
     };
   }, [reload]);
+
+  // Live auto-transition timer: checks on the exact upcoming planned_start / planned_end
+  // boundary (or every 30s at most) so open Schedule / Orders views transition automatically.
+  const ordersRef = useRef(data.orders);
+  ordersRef.current = data.orders;
+
+  useEffect(() => {
+    if (!data.orders.length) return;
+    let cancelled = false;
+    const nextMs = nextAutoTransitionMs(data.orders);
+    const delay = nextMs != null ? Math.min(30_000, nextMs) : 30_000;
+
+    const timer = setTimeout(async () => {
+      if (cancelled) return;
+      const { changed, updatedMap } = await syncScheduledOrderStatuses(ordersRef.current, { user: userRef.current });
+      if (!cancelled && changed) {
+        setData((prev) => ({
+          ...prev,
+          orders: prev.orders.map((o) => updatedMap.get(o.id) || o),
+        }));
+      }
+    }, delay);
+
+    const interval = setInterval(async () => {
+      if (cancelled) return;
+      const { changed, updatedMap } = await syncScheduledOrderStatuses(ordersRef.current, { user: userRef.current });
+      if (!cancelled && changed) {
+        setData((prev) => ({
+          ...prev,
+          orders: prev.orders.map((o) => updatedMap.get(o.id) || o),
+        }));
+      }
+    }, 30_000);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      clearInterval(interval);
+    };
+  }, [data.orders]);
 
   return { ...data, loading, reload };
 }

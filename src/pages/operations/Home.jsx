@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { productionLines, matchesProductionLineFilter, wasteComponents } from "@/lib/shiftLogConstants";
@@ -8,7 +9,9 @@ import { buildTheoreticalUpmMap, lookupTheoreticalUpm, normalizeProductKey } fro
 import { calculateOTMetrics } from "@/lib/otCalculations";
 import { loadEmployees } from "@/lib/employeeList";
 import { isOvertimeSyncRunning } from "@/services/shiftLogService";
-import { TrendingUp, Package, Trash2, Clock, Gauge, CheckCircle2, AlertCircle } from "lucide-react";
+import { TrendingUp, Package, Trash2, Clock, Gauge, CheckCircle2, AlertCircle, Download, Upload } from "lucide-react";
+import DailyPackagingImportDialog from "@/components/shiftlog/DailyPackagingImportDialog";
+import { downloadCsv } from "@/lib/warehouse";
 import MetricCard from "@/components/dashboard/MetricCard";
 import ScrapBreakdownChart from "@/components/dashboard/ScrapBreakdownChart";
 import LineEfficiencyChart from "@/components/dashboard/LineEfficiencyChart";
@@ -28,6 +31,7 @@ export default function Home() {
   const [lineFilter, setLineFilter] = useState("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
+  const [importOpen, setImportOpen] = useState(false);
   const reloadTimerRef = useRef(null);
 
   const loadLogs = async (silent = false) => {
@@ -37,7 +41,10 @@ export default function Home() {
         base44.entities.ShiftLog.list({ sort: "-created_date", limit: 1000, throwOnError: true }),
         base44.entities.OperationLog.list({ sort: "-ot_date", limit: 1000, throwOnError: true }),
         base44.entities.WastageLog.list({ sort: "-date", limit: 1000, throwOnError: true }),
-        base44.entities.BaselineCapacity.list({ sort: "product_name", limit: 1000 }).catch(() => []),
+        base44.entities.BaselineCapacity.list({ sort: "product_name", limit: 1000 }).catch((err) => {
+          console.warn("[Home] BaselineCapacity load failed:", err?.message || err);
+          return [];
+        }),
         loadEmployees().catch(() => null),
       ]);
       const shifts = Array.isArray(shiftData) ? shiftData : shiftData?.items || [];
@@ -123,16 +130,16 @@ export default function Home() {
     };
   }, []);
 
-  const filtered = logs.filter((l) => {
+  const filtered = useMemo(() => logs.filter((l) => {
     if (lineFilter !== "all" && !matchesProductionLineFilter(l.production_line, lineFilter)) return false;
     if (dateFrom && (l.shift_date || "") < dateFrom) return false;
     if (dateTo && (l.shift_date || "") > dateTo) return false;
     return true;
-  });
+  }), [logs, lineFilter, dateFrom, dateTo]);
 
-  const theoreticalUpmMap = buildTheoreticalUpmMap(baselines);
+  const theoreticalUpmMap = useMemo(() => buildTheoreticalUpmMap(baselines), [baselines]);
 
-  const metrics = filtered.reduce(
+  const metrics = useMemo(() => filtered.reduce(
     (acc, l) => {
       acc.planned += l.planned_qty || 0;
       acc.actual += l.actual_output || 0;
@@ -179,7 +186,7 @@ export default function Home() {
       baselineSum: 0,
       baselineCount: 0,
     }
-  );
+  ), [filtered, theoreticalUpmMap]);
 
   const avgAchieve = metrics.planned > 0 ? metrics.actual / metrics.planned * 100 : 0;
   const totalWaste = metrics.allWaste;
@@ -189,83 +196,126 @@ export default function Home() {
   const upmVsBaselinePct = avgBaselineUpm > 0 ? (avgActualUpm / avgBaselineUpm) * 100 : 0;
 
   const availableLineChoices = productionLines;
-  const lineKeyOf = (raw) => String(raw || "—").replace("Line ", "L").split(" - ")[0].trim() || "—";
-  const lineGroups = new Map();
-  const skuUpmGroups = new Map();
-  filtered.forEach((l) => {
-    const key = lineKeyOf(l.production_line);
-    if (!lineGroups.has(key)) {
-      lineGroups.set(key, {
-        line: key,
-        planned: 0,
-        actual: 0,
-        otHours: 0,
-        upmSum: 0,
-        upmCount: 0,
-        baseSum: 0,
-        baseCount: 0,
-      });
-    }
-    const g = lineGroups.get(key);
-    g.planned += l.planned_qty || 0;
-    g.actual += l.actual_output || 0;
-    g.otHours += l._ot_man_hours ?? (l.ot_duration_hours || 0) * (l.staff_count || 0);
-    const runUpm = Number(l._actual_upm) || 0;
-    const prodLabel = String(l.product_name || l.product_sku || "").trim();
-    const theoUpm = lookupTheoreticalUpm(prodLabel, theoreticalUpmMap);
-    if (runUpm > 0) {
-      g.upmSum += runUpm;
-      g.upmCount += 1;
-    }
-    if (theoUpm > 0) {
-      g.baseSum += theoUpm;
-      g.baseCount += 1;
-    }
-    if (prodLabel && theoUpm > 0) {
-      const pKey = normalizeProductKey(prodLabel);
-      if (!skuUpmGroups.has(pKey)) {
-        skuUpmGroups.set(pKey, { product: prodLabel, theoretical: theoUpm, actualSum: 0, runs: 0 });
+  const { lineData, lineUpmData, skuUpmData } = useMemo(() => {
+    const lineKeyOf = (raw) => String(raw || "—").replace("Line ", "L").split(" - ")[0].trim() || "—";
+    const lineGroups = new Map();
+    const skuUpmGroups = new Map();
+    filtered.forEach((l) => {
+      const key = lineKeyOf(l.production_line);
+      if (!lineGroups.has(key)) {
+        lineGroups.set(key, {
+          line: key,
+          planned: 0,
+          actual: 0,
+          otHours: 0,
+          upmSum: 0,
+          upmCount: 0,
+          baseSum: 0,
+          baseCount: 0,
+        });
       }
-      const sg = skuUpmGroups.get(pKey);
-      sg.actualSum += runUpm;
-      sg.runs += 1;
-    }
-  });
-  const lineData = Array.from(lineGroups.values()).map((g) => {
-    const achieve = g.planned > 0 ? (g.actual / g.planned) * 100 : 0;
-    return {
-      line: g.line,
-      target: 90,
-      actual: Math.round(achieve),
-      otHours: Number(g.otHours.toFixed(1)),
-      achieve: Math.round(achieve),
-    };
-  });
-  const lineUpmData = Array.from(lineGroups.values())
-    .map((g) => ({
-      line: g.line,
-      actual: g.upmCount > 0 ? Number((g.upmSum / g.upmCount).toFixed(2)) : 0,
-      baseline: g.baseCount > 0 ? Number((g.baseSum / g.baseCount).toFixed(2)) : 0,
-    }))
-    .filter((d) => d.actual > 0 || d.baseline > 0)
-    .sort((a, b) => a.line.localeCompare(b.line));
-  const skuUpmData = Array.from(skuUpmGroups.values())
-    .map((sg) => ({
-      product: sg.product,
-      theoretical: Number(sg.theoretical.toFixed(2)),
-      actual: sg.runs > 0 ? Number((sg.actualSum / sg.runs).toFixed(2)) : 0,
-      runs: sg.runs,
-    }))
-    .sort((a, b) => {
-      const aRatio = a.theoretical > 0 ? a.actual / a.theoretical : 1;
-      const bRatio = b.theoretical > 0 ? b.actual / b.theoretical : 1;
-      return aRatio - bRatio || b.theoretical - a.theoretical;
+      const g = lineGroups.get(key);
+      g.planned += l.planned_qty || 0;
+      g.actual += l.actual_output || 0;
+      g.otHours += l._ot_man_hours ?? (l.ot_duration_hours || 0) * (l.staff_count || 0);
+      const runUpm = Number(l._actual_upm) || 0;
+      const prodLabel = String(l.product_name || l.product_sku || "").trim();
+      const theoUpm = lookupTheoreticalUpm(prodLabel, theoreticalUpmMap);
+      if (runUpm > 0) {
+        g.upmSum += runUpm;
+        g.upmCount += 1;
+      }
+      if (theoUpm > 0) {
+        g.baseSum += theoUpm;
+        g.baseCount += 1;
+      }
+      if (prodLabel && theoUpm > 0) {
+        const pKey = normalizeProductKey(prodLabel);
+        if (!skuUpmGroups.has(pKey)) {
+          skuUpmGroups.set(pKey, { product: prodLabel, theoretical: theoUpm, actualSum: 0, runs: 0 });
+        }
+        const sg = skuUpmGroups.get(pKey);
+        sg.actualSum += runUpm;
+        sg.runs += 1;
+      }
     });
+    const nextLineData = Array.from(lineGroups.values()).map((g) => {
+      const achieve = g.planned > 0 ? (g.actual / g.planned) * 100 : 0;
+      return {
+        line: g.line,
+        target: 90,
+        actual: Math.round(achieve),
+        otHours: Number(g.otHours.toFixed(1)),
+        achieve: Math.round(achieve),
+      };
+    });
+    const nextLineUpmData = Array.from(lineGroups.values())
+      .map((g) => ({
+        line: g.line,
+        actual: g.upmCount > 0 ? Number((g.upmSum / g.upmCount).toFixed(2)) : 0,
+        baseline: g.baseCount > 0 ? Number((g.baseSum / g.baseCount).toFixed(2)) : 0,
+      }))
+      .filter((d) => d.actual > 0 || d.baseline > 0)
+      .sort((a, b) => a.line.localeCompare(b.line));
+    const nextSkuUpmData = Array.from(skuUpmGroups.values())
+      .map((sg) => ({
+        product: sg.product,
+        theoretical: Number(sg.theoretical.toFixed(2)),
+        actual: sg.runs > 0 ? Number((sg.actualSum / sg.runs).toFixed(2)) : 0,
+        runs: sg.runs,
+      }))
+      .sort((a, b) => {
+        const aRatio = a.theoretical > 0 ? a.actual / a.theoretical : 1;
+        const bRatio = b.theoretical > 0 ? b.actual / b.theoretical : 1;
+        return aRatio - bRatio || b.theoretical - a.theoretical;
+      });
+    return { lineData: nextLineData, lineUpmData: nextLineUpmData, skuUpmData: nextSkuUpmData };
+  }, [filtered, theoreticalUpmMap]);
 
-  const efficiencyData = buildEfficiencyData(filtered);
-  const downtimeData = buildDowntimeData(filtered);
+  const efficiencyData = useMemo(() => buildEfficiencyData(filtered), [filtered]);
+  const downtimeData = useMemo(() => buildDowntimeData(filtered), [filtered]);
 
-  const recentLogs = [...filtered].sort((a, b) => new Date(b.shift_date || b.created_date) - new Date(a.shift_date || a.created_date)).slice(0, 20);
+  const recentLogs = useMemo(
+    () => [...filtered].sort((a, b) => new Date(b.shift_date || b.created_date) - new Date(a.shift_date || a.created_date)).slice(0, 20),
+    [filtered]
+  );
+
+  const exportCsv = () => {
+    const sortedAll = [...filtered].sort(
+      (a, b) => new Date(b.shift_date || b.created_date) - new Date(a.shift_date || a.created_date)
+    );
+    downloadCsv(
+      `daily-packaging-overview-${new Date().toISOString().slice(0, 10)}.csv`,
+      [
+        { label: "Date", value: (l) => String(l.shift_date || "").slice(0, 10) },
+        { label: "Line", key: "production_line" },
+        { label: "Product", key: "product_name" },
+        { label: "Batch Number", key: "batch_number" },
+        { label: "Status", key: "status" },
+        { label: "Pcs / Carton", key: "pcs_per_carton" },
+        { label: "Planned Cartons", key: "planned_cartons" },
+        { label: "Planned Qty (pcs)", key: "planned_qty" },
+        { label: "Actual Output (pcs)", key: "actual_output" },
+        { label: "Actual UPM", value: (l) => (Number(l._actual_upm) || 0).toFixed(2) },
+        {
+          label: "Baseline UPM",
+          value: (l) => {
+            const b = lookupTheoreticalUpm(l.product_name || l.product_sku, theoreticalUpmMap);
+            return b ? b.toFixed(2) : "";
+          },
+        },
+        {
+          label: "Achieve %",
+          value: (l) => (l.planned_qty > 0 ? `${((l.actual_output / l.planned_qty) * 100).toFixed(1)}%` : "0%"),
+        },
+        { label: "Staff Count", key: "staff_count" },
+        { label: "OT Hrs", value: (l) => Number(l.ot_duration_hours || 0).toFixed(2) },
+        { label: "Downtime (min)", key: "downtime_min" },
+        { label: "Total Waste", key: "rejected_qty" },
+      ],
+      sortedAll
+    );
+  };
 
   if (loading) {
     return (
@@ -280,38 +330,57 @@ export default function Home() {
       <main className="p-4 sm:p-6 space-y-4 sm:space-y-5 w-full">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4">
           <h2 className="text-xl sm:text-2xl text-[#0F294A] font-bold">Operations &amp; Loss Overview</h2>
-          {logs.length > 0 && (
-            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 w-full lg:w-auto">
-              <div className="w-full sm:w-56">
-                <Select value={lineFilter} onValueChange={setLineFilter}>
-                  <SelectTrigger className="rounded-full bg-white"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Lines</SelectItem>
-                    {availableLineChoices.map((l) => (
-                      <SelectItem key={l} value={l}>{l}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
-                <Input
-                  type="date"
-                  aria-label="From date"
-                  value={dateFrom}
-                  onChange={(e) => setDateFrom(e.target.value)}
-                  className="w-full sm:w-40 rounded-full bg-white"
-                />
-                <span className="text-slate-500 text-xs shrink-0 hidden sm:inline">to</span>
-                <Input
-                  type="date"
-                  aria-label="To date"
-                  value={dateTo}
-                  onChange={(e) => setDateTo(e.target.value)}
-                  className="w-full sm:w-40 rounded-full bg-white"
-                />
-              </div>
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 w-full lg:w-auto">
+            {logs.length > 0 && (
+              <>
+                <div className="w-full sm:w-52">
+                  <Select value={lineFilter} onValueChange={setLineFilter}>
+                    <SelectTrigger className="rounded-full bg-white"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Lines</SelectItem>
+                      {availableLineChoices.map((l) => (
+                        <SelectItem key={l} value={l}>{l}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
+                  <Input
+                    type="date"
+                    aria-label="From date"
+                    value={dateFrom}
+                    onChange={(e) => setDateFrom(e.target.value)}
+                    className="w-full sm:w-40 rounded-full bg-white"
+                  />
+                  <span className="text-slate-500 text-xs shrink-0 hidden sm:inline">to</span>
+                  <Input
+                    type="date"
+                    aria-label="To date"
+                    value={dateTo}
+                    onChange={(e) => setDateTo(e.target.value)}
+                    className="w-full sm:w-40 rounded-full bg-white"
+                  />
+                </div>
+              </>
+            )}
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <Button
+                variant="outline"
+                onClick={() => setImportOpen(true)}
+                className="flex-1 sm:flex-none bg-white border-slate-200 text-[#0F294A] hover:bg-slate-50 min-h-[44px] sm:min-h-[40px]"
+              >
+                <Upload className="w-4 h-4 mr-1.5" /> Import CSV
+              </Button>
+              <Button
+                variant="outline"
+                onClick={exportCsv}
+                disabled={filtered.length === 0}
+                className="flex-1 sm:flex-none bg-white border-slate-200 text-[#0F294A] hover:bg-slate-50 min-h-[44px] sm:min-h-[40px]"
+              >
+                <Download className="w-4 h-4 mr-1.5" /> Export CSV
+              </Button>
             </div>
-          )}
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3 sm:gap-4">
@@ -442,6 +511,12 @@ export default function Home() {
           </>
         }
       </main>
+      <DailyPackagingImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        defaultEntity="ShiftLog"
+        onImported={() => loadLogs(true)}
+      />
     </div>);
 
 }

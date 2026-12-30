@@ -31,7 +31,7 @@ export default function BarcodeLookup() {
     if (!force && productsCacheRef.current.items.length > 0 && now - productsCacheRef.current.loadedAt < 60_000) {
       return productsCacheRef.current.items;
     }
-    const items = await productService.getActiveProducts();
+    const items = await productService.getActiveProducts(force || productsCacheRef.current.loadedAt === 0);
     productsCacheRef.current = { items, loadedAt: now };
     return items;
   };
@@ -42,6 +42,7 @@ export default function BarcodeLookup() {
     });
     const unsubscribe = base44.entities.Product.subscribe(() => {
       productsCacheRef.current.loadedAt = 0;
+      productService.invalidateActiveProductsCache();
     });
     return () => {
       if (typeof unsubscribe === 'function') unsubscribe();

@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { ArrowRight, CalendarDays } from "lucide-react";
 import { loadMachines } from "@/lib/planning";
-import { loadOrders } from "@/lib/production";
+import { loadOrders, syncScheduledOrderStatuses } from "@/lib/production";
 import { todaysSchedule } from "@/lib/batchTrace";
 
 const TILES = [
@@ -23,8 +23,10 @@ export default function TodayScheduleSummary() {
     const load = async (force = false) => {
       try {
         const [orderRows, machineRows] = await Promise.all([loadOrders({ force }), loadMachines()]);
+        const { changed, updatedMap } = await syncScheduledOrderStatuses(orderRows);
+        const syncedOrders = changed ? orderRows.map((o) => updatedMap.get(o.id) || o) : orderRows;
         if (!active) return;
-        setOrders(orderRows);
+        setOrders(syncedOrders);
         setMachines(machineRows);
       } catch {
         // Non-blocking dashboard summary card

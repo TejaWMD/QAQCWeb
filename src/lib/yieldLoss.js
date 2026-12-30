@@ -176,9 +176,12 @@ const normBatchKey = (v) => {
 };
 
 // Auto-calculate Residual Product Loss (product retained in tanks, pipes, and equipment)
-// by matching planned output (cartons) in Production Schedule (ProductionOrder) against
-// actual quantity produced (cartons) from Daily Packaging Data (ShiftLog / OperationLog)
-// using the same batch number.
+// by matching Production Orders against Daily Packaging Data (ShiftLog / OperationLog)
+// using the same batch number:
+// - Planned Qty from Production Order (kg) = Product Master batch_output_kg × batches
+// - Planned Qty from Daily Packaging Data (kg) = Net filling per unit (kg) × Planned Qty (pcs)
+// - Actual Qty from Daily Packaging Data (kg) = Net filling per unit (kg) × Actual Qty (pcs)
+// - Loss (kg) = Actual Qty from Daily Packaging Data (kg) − Planned Qty from Production Order (kg)
 export const computeResidualProductLoss = ({
   orders = [],
   shiftLogs = [],
@@ -192,6 +195,7 @@ export const computeResidualProductLoss = ({
     if (p?.id) productById.set(p.id, p);
     if (p?.product_code) productByCode.set(upper(p.product_code), p);
     if (p?.product_name) productByName.set(upper(p.product_name), p);
+    if (p?.product_name_original) productByName.set(upper(p.product_name_original), p);
     const dn = productDisplayName(p);
     if (dn) productByName.set(upper(dn), p);
   });
@@ -202,12 +206,22 @@ export const computeResidualProductLoss = ({
     (product_name && productByName.get(upper(product_name))) ||
     null;
 
-  // Parse single-unit weight (in kg) from product size fields or product description (e.g. "200G", "1 LITRE", "750ML", "900G+100G")
-  const parseUnitWeightKg = (product, fallbackName = "") => {
+  // Net filling per single unit (kg/pc) from Product Master (net_weight_kg),
+  // falling back to target_net_weight_g, net_filling_kg / carton_size, or size/name parsing.
+  const unitNetFillingKgFor = (product, fallbackPpc = 0, fallbackName = "") => {
     const directKg = num(product?.net_weight_kg);
     if (directKg > 0) return directKg;
     const targetG = num(product?.target_net_weight_g);
     if (targetG > 0) return targetG / 1000;
+    const directCartonFillKg = num(product?.net_filling_kg);
+    const cs =
+      num(product?.carton_size) ||
+      num(fallbackPpc) ||
+      num(parsePcsPerCarton(product?.product_name || fallbackName)) ||
+      0;
+    if (directCartonFillKg > 0 && cs > 0) {
+      return Math.round((directCartonFillKg / cs) * 100000) / 100000;
+    }
     const sizeVal = num(product?.size_value);
     const sizeUnit = upper(product?.size_unit);
     if (sizeVal > 0 && sizeUnit) {
@@ -233,27 +247,7 @@ export const computeResidualProductLoss = ({
     return 0;
   };
 
-  const netFillingFor = (product, fallbackPpc = 0, fallbackName = "") => {
-    const direct = num(product?.net_filling_kg);
-    if (direct > 0) return direct;
-    const cs =
-      num(product?.carton_size) ||
-      num(fallbackPpc) ||
-      num(parsePcsPerCarton(product?.product_name || fallbackName)) ||
-      0;
-    const unitKg = parseUnitWeightKg(product, fallbackName);
-    if (cs > 0 && unitKg > 0) {
-      return Math.round(cs * unitKg * 1000) / 1000;
-    }
-    const batchKg = num(product?.batch_output_kg);
-    const cpb = num(product?.cartons_per_batch) || num(product?.standard_batch_cartons);
-    if (batchKg > 0 && cpb > 0) {
-      return Math.round((batchKg / cpb) * 1000) / 1000;
-    }
-    return 0;
-  };
-
-  // 1. Planned output (cartons) per batch number from Production Schedule (ProductionOrder)
+  // 1. Planned output & batch count per batch number from Production Orders
   const plannedMap = new Map();
   (orders || [])
     .filter((o) => !o?.deleted && o?.status !== "Cancelled")
@@ -261,7 +255,9 @@ export const computeResidualProductLoss = ({
       const codes = Array.isArray(o.batch_codes) ? o.batch_codes.filter(Boolean) : [];
       if (!codes.length) return;
       const totalCartons = num(o.quantity_cartons);
-      const perOccurrence = totalCartons > 0 ? totalCartons / codes.length : num(o.batch_cartons);
+      const perOccurrenceCartons = totalCartons > 0 ? totalCartons / codes.length : num(o.batch_cartons);
+      const orderBatches = num(o.batches) || 1;
+      const perOccurrenceBatches = codes.length === 1 ? orderBatches : (orderBatches / codes.length);
       const product = resolveProduct(o);
       const plannedDate = String(o.planned_start || o.due_date || "").slice(0, 10);
 
@@ -274,7 +270,6 @@ export const computeResidualProductLoss = ({
           planned_cartons: 0,
           scheduled_batches: 0,
           planned_date: plannedDate,
-          machine: o.machine || "",
           product_id: o.product_id || product?.id || "",
           product_code: o.product_code || product?.product_code || "",
           product_name: o.product_name || product?.product_name || "",
@@ -283,31 +278,32 @@ export const computeResidualProductLoss = ({
           product,
         };
         if (o.order_number) entry.order_numbers.add(o.order_number);
-        entry.planned_cartons += perOccurrence;
-        entry.scheduled_batches += codes.length === 1 ? (num(o.batches) || 1) : 1;
+        entry.planned_cartons += perOccurrenceCartons;
+        entry.scheduled_batches += perOccurrenceBatches;
         if (!entry.planned_date && plannedDate) entry.planned_date = plannedDate;
-        if (!entry.machine && o.machine) entry.machine = o.machine;
         if (!entry.product && product) entry.product = product;
         plannedMap.set(key, entry);
       });
     });
 
-  // 2. Actual quantity produced (cartons) per batch number from Daily Packaging Data
+  // 2. Planned Qty (pcs) and Actual Qty (pcs) per batch number from Daily Packaging Data
   // Deduplicate OperationLog rows already mirrored from ShiftLog via session_id.
   const seenSessions = new Set();
   const packagingRows = [];
   (shiftLogs || []).forEach((s) => {
     if (s?.session_id) seenSessions.add(String(s.session_id));
     if (normBatchKey(s?.batch_number)) {
+      const ppc = num(s.pcs_per_carton);
+      const plannedPcs = num(s.planned_qty) || (num(s.planned_cartons) * ppc);
       packagingRows.push({
         source: "ShiftLog",
         batch_number: String(s.batch_number).trim().toUpperCase(),
+        planned_pcs: plannedPcs,
         actual_pcs: num(s.actual_output),
         rejected_pcs: num(s.rejected_qty),
-        pcs_per_carton: num(s.pcs_per_carton),
+        pcs_per_carton: ppc,
         shift_date: String(s.shift_date || "").slice(0, 10),
         shift_type: s.shift_type || "",
-        production_line: s.production_line || "",
         product_name: s.product_name || "",
       });
     }
@@ -315,16 +311,18 @@ export const computeResidualProductLoss = ({
   (operationLogs || []).forEach((op) => {
     if (op?.session_id && seenSessions.has(String(op.session_id))) return;
     if (normBatchKey(op?.batch_number)) {
+      const ppc = num(op.pcs_per_carton);
+      const plannedPcs = num(op.planned_ot_qty) || (num(op.planned_cartons) * ppc);
       packagingRows.push({
         source: "OperationLog",
         batch_number: String(op.batch_number).trim().toUpperCase(),
+        planned_pcs: plannedPcs,
         actual_pcs: num(op.actual_good_output),
         rejected_pcs: num(op.rejected_wasted_qty),
-        pcs_per_carton: num(op.pcs_per_carton),
+        pcs_per_carton: ppc,
         shift_date: String(op.ot_date || op.shift_date || "").slice(0, 10),
         shift_type: op.shift_type || "",
-        production_line: op.production_line || "",
-        product_name: op.product_name || "",
+        product_name: op.product_name || op.product_sku || "",
       });
     }
   });
@@ -345,24 +343,24 @@ export const computeResidualProductLoss = ({
     const entry = actualMap.get(key) || {
       batch_number: row.batch_number,
       actual_cartons: 0,
+      planned_pcs: 0,
       actual_pcs: 0,
       rejected_pcs: 0,
       pcs_per_carton: ppc,
       log_count: 0,
       latest_date: row.shift_date,
-      lines: new Set(),
       shifts: new Set(),
       product_name: row.product_name,
       product,
     };
     entry.actual_cartons += cartons;
+    entry.planned_pcs += row.planned_pcs;
     entry.actual_pcs += row.actual_pcs;
     entry.rejected_pcs += row.rejected_pcs;
     entry.log_count += 1;
     if (row.shift_date && (!entry.latest_date || row.shift_date > entry.latest_date)) {
       entry.latest_date = row.shift_date;
     }
-    if (row.production_line) entry.lines.add(row.production_line);
     if (row.shift_type) entry.shifts.add(row.shift_type);
     if (!entry.product && product) entry.product = product;
     actualMap.set(key, entry);
@@ -378,41 +376,51 @@ export const computeResidualProductLoss = ({
 
     const plannedCartons = Math.round(num(planned?.planned_cartons) * 100) / 100;
     const actualCartons = Math.round(num(actual?.actual_cartons) * 100) / 100;
-    const hasPlanned = !!planned && plannedCartons > 0;
-    const hasActual = !!actual && actual.log_count > 0;
-
-    // Residual loss sign convention: Actual − Planned
-    // When Actual < Planned, residual loss (ctn), loss (kg), and loss % are negative (-).
-    const residualCartons = hasPlanned && hasActual
-      ? Math.round((actualCartons - plannedCartons) * 100) / 100
-      : null;
-    const residualPct =
-      residualCartons !== null && plannedCartons > 0
-        ? Math.round((residualCartons / plannedCartons) * 1000) / 10
-        : null;
+    const scheduledBatches = Math.round(num(planned?.scheduled_batches) * 100) / 100;
+    const batchOutputKg = num(product?.batch_output_kg);
 
     const fallbackName = planned?.product_name || actual?.product_name || "";
     const fallbackPpc = actual?.pcs_per_carton || num(product?.carton_size) || 0;
-    const netFillKg = netFillingFor(product, fallbackPpc, fallbackName);
-    const batchOutputKg = num(product?.batch_output_kg);
-    const scheduledBatches = num(planned?.scheduled_batches);
+    const unitNetFillingKg = unitNetFillingKgFor(product, fallbackPpc, fallbackName);
 
-    let plannedKg = 0;
-    let actualKg = 0;
-    let residualKg = null;
-    if (netFillKg > 0) {
-      plannedKg = Math.round(plannedCartons * netFillKg * 100) / 100;
-      actualKg = Math.round(actualCartons * netFillKg * 100) / 100;
-      if (residualCartons !== null) {
-        residualKg = Math.round((actualKg - plannedKg) * 100) / 100;
-      }
-    } else if (batchOutputKg > 0 && scheduledBatches > 0 && hasPlanned) {
-      plannedKg = Math.round(scheduledBatches * batchOutputKg * 100) / 100;
-      actualKg = plannedCartons > 0 ? Math.round(plannedKg * (actualCartons / plannedCartons) * 100) / 100 : 0;
-      if (residualCartons !== null) {
-        residualKg = Math.round((actualKg - plannedKg) * 100) / 100;
-      }
-    }
+    const plannedPcs = Math.round(num(actual?.planned_pcs));
+    const actualPcs = Math.round(num(actual?.actual_pcs));
+
+    // Planned Qty from Production order (KG): Product Master batch_output_kg × batches
+    const plannedOrderKg =
+      planned && batchOutputKg > 0 && scheduledBatches > 0
+        ? Math.round(batchOutputKg * scheduledBatches * 100) / 100
+        : 0;
+
+    // Planned Qty from Daily Packaging Data (KG): Net filling per unit (kg) × Planned Qty (pcs)
+    const plannedPackagingKg =
+      actual && unitNetFillingKg > 0 && plannedPcs > 0
+        ? Math.round(unitNetFillingKg * plannedPcs * 100) / 100
+        : 0;
+
+    // Actual Qty from Daily Packaging Data (KG): Net filling per unit (kg) × Actual Qty (pcs)
+    const actualPackagingKg =
+      actual && unitNetFillingKg > 0 && actualPcs > 0
+        ? Math.round(unitNetFillingKg * actualPcs * 100) / 100
+        : 0;
+
+    const hasPlanned = !!planned && (plannedOrderKg > 0 || plannedCartons > 0);
+    const hasActual = !!actual && actual.log_count > 0;
+
+    // Loss (kg) = Actual Qty from Daily Packaging Data (kg) − Planned Qty from Production order (kg)
+    const lossKg =
+      hasPlanned && hasActual && plannedOrderKg > 0
+        ? Math.round((actualPackagingKg - plannedOrderKg) * 100) / 100
+        : null;
+    const lossPct =
+      lossKg !== null && plannedOrderKg > 0
+        ? Math.round((lossKg / plannedOrderKg) * 1000) / 10
+        : null;
+
+    const residualCartons =
+      hasPlanned && hasActual && plannedCartons > 0
+        ? Math.round((actualCartons - plannedCartons) * 100) / 100
+        : null;
 
     const matchStatus =
       hasPlanned && hasActual
@@ -427,23 +435,28 @@ export const computeResidualProductLoss = ({
       date: actual?.latest_date || planned?.planned_date || "",
       planned_date: planned?.planned_date || "",
       packaging_date: actual?.latest_date || "",
-      machine: planned?.machine || "",
-      packaging_lines: actual ? Array.from(actual.lines) : [],
       shifts: actual ? Array.from(actual.shifts) : [],
       product_id: planned?.product_id || product?.id || "",
       product_code: planned?.product_code || product?.product_code || "",
       product_name: planned?.product_name || product?.product_name || actual?.product_name || "",
       display_name: productDisplayName(product) || planned?.display_name || actual?.product_name || "",
+      scheduled_batches: scheduledBatches,
+      batch_output_kg: batchOutputKg,
+      unit_net_filling_kg: unitNetFillingKg,
+      planned_order_kg: plannedOrderKg,
+      planned_packaging_kg: plannedPackagingKg,
+      actual_packaging_kg: actualPackagingKg,
+      planned_pcs: plannedPcs,
+      actual_pcs: actualPcs,
       planned_cartons: plannedCartons,
       actual_cartons: actualCartons,
-      actual_pcs: Math.round(num(actual?.actual_pcs)),
       pcs_per_carton: actual?.pcs_per_carton || num(product?.carton_size) || 0,
       log_count: actual?.log_count || 0,
       residual_loss_cartons: residualCartons,
-      residual_loss_pct: residualPct,
-      planned_kg: plannedKg,
-      actual_kg: actualKg,
-      residual_loss_kg: residualKg,
+      residual_loss_pct: lossPct,
+      planned_kg: plannedOrderKg,
+      actual_kg: actualPackagingKg,
+      residual_loss_kg: lossKg,
       match_status: matchStatus,
       order_status: planned?.order_status || "",
     });

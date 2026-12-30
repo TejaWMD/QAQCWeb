@@ -601,6 +601,7 @@ export default function WmsWarehouse() {
           .single();
         if (plErr) {
           console.warn('[WMS] pl_outs insert failed:', plErr.message);
+          toast.warning(`Stock issued, but dispatch log failed to record (${plErr.message}).`);
         } else {
           const { error: plItemErr } = await supabase.from('pl_out_items').insert({
             pl_out_id: plHeader?.id || null,
@@ -618,10 +619,12 @@ export default function WmsWarehouse() {
           });
           if (plItemErr) {
             console.warn('[WMS] pl_out_items insert failed:', plItemErr.message);
+            toast.warning(`Stock issued, but dispatch line item failed to log (${plItemErr.message}).`);
           }
         }
       } catch (dispatchErr: any) {
         console.warn('[WMS] Non-blocking dispatch log error:', dispatchErr?.message || dispatchErr);
+        toast.warning(`Stock issued, but dispatch history could not be saved (${dispatchErr?.message || 'database error'}).`);
       }
 
       await Promise.all([

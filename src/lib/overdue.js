@@ -29,8 +29,9 @@ export const sweepOverdue = async (force = false) => {
           updated += res?.updated || 0;
         }
         return updated;
-      } catch {
-        // Skip an entity the caller cannot read.
+      } catch (err) {
+        // Skip an entity the caller cannot read, while logging unexpected failures for diagnosis.
+        console.warn(`[overdue] Skipped overdue sweep for ${name}:`, err?.message || err);
         return 0;
       }
     })

@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { TableScrollBox } from "@/components/ui/TableScrollBox";
-import { Download, Pencil, Plus, Search, Trash2, Users } from "lucide-react";
+import { Download, Pencil, Plus, Search, Trash2, Upload, Users } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import {
   EMPLOYEE_CONFIG_KEY,
@@ -16,8 +16,10 @@ import {
   canManageEmployees,
   loadEmployees,
   normalizeEmployeeNameKey,
+  normalizeNationality,
   saveEmployees,
 } from "@/lib/employeeList";
+import { parseCsv } from "@/lib/csv";
 import { downloadCsv } from "@/lib/warehouse";
 
 const NATIONALITY_LABEL = {
@@ -40,6 +42,7 @@ export default function EmployeeListManager({ embedded = false, onChanged } = {}
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState({ name: "", nationality: "I", active: true });
+  const importFileRef = useRef(null);
 
   const load = async () => {
     setLoading(true);
@@ -194,6 +197,90 @@ export default function EmployeeListManager({ embedded = false, onChanged } = {}
     }
   };
 
+  const handleImportCsv = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = null;
+    if (!file || !canAdd) return;
+    setSaving(true);
+    try {
+      const text = await file.text();
+      const parsed = parseCsv(text);
+      if (!parsed.headers.length || !parsed.rows.length) {
+        toast({ title: "Invalid CSV", description: "Needs a header row and at least one employee row.", variant: "destructive" });
+        return;
+      }
+      const normH = (h) => String(h || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const nameIdx = parsed.headers.findIndex((h) => ["employeename", "name", "staffname", "staff"].includes(normH(h)));
+      const natIdx = parsed.headers.findIndex((h) => ["nationality", "nat", "type", "otrule"].includes(normH(h)));
+      const statusIdx = parsed.headers.findIndex((h) => ["status", "active"].includes(normH(h)));
+      if (nameIdx === -1) {
+        toast({ title: "Missing Employee Name column", description: 'Include a column named "Employee Name" or "Name".', variant: "destructive" });
+        return;
+      }
+
+      const existingKeys = new Set(employees.map((emp) => normalizeEmployeeNameKey(emp.name)));
+      const toAdd = [];
+      let skipped = 0;
+
+      parsed.rows.forEach((row, idx) => {
+        const rawName = String(row[nameIdx] || "").trim().replace(/\s+/g, " ");
+        if (!rawName) return;
+        const key = normalizeEmployeeNameKey(rawName);
+        if (existingKeys.has(key)) {
+          skipped += 1;
+          return;
+        }
+        existingKeys.add(key);
+        const rawNat = natIdx >= 0 ? String(row[natIdx] || "").trim() : "NI";
+        const nat = /^(i|idn|indonesian|indonesia)\b/i.test(rawNat)
+          ? "I"
+          : normalizeNationality(rawNat);
+        const rawStatus = statusIdx >= 0 ? String(row[statusIdx] || "").trim().toLowerCase() : "active";
+        const active = !["inactive", "no", "false", "0"].includes(rawStatus);
+        toAdd.push({
+          id: `emp-${Date.now()}-${idx}`,
+          name: rawName,
+          nationality: nat,
+          active,
+        });
+      });
+
+      if (!toAdd.length) {
+        toast({
+          title: "No new employees imported",
+          description: skipped > 0 ? `${skipped} duplicate employee(s) skipped.` : "No valid employee rows found.",
+        });
+        return;
+      }
+
+      let saved;
+      if (canEdit) {
+        const merged = [...employees, ...toAdd];
+        saved = await saveEmployees(merged, user, `Imported ${toAdd.length} employee(s) from ${file.name}`);
+      } else {
+        let latest = employees;
+        for (const emp of toAdd) {
+          latest = await addEmployee({ name: emp.name, nationality: emp.nationality }, user);
+        }
+        saved = latest;
+      }
+      setEmployees(saved);
+      onChanged?.(saved);
+      toast({
+        title: `Imported ${toAdd.length} employee(s)`,
+        description: skipped > 0 ? `${skipped} duplicate(s) skipped.` : file.name,
+      });
+    } catch (err) {
+      toast({
+        title: "Import failed",
+        description: err?.message || "Could not import employee CSV.",
+        variant: "destructive",
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const exportCsv = () => {
     downloadCsv(
       `wmg-employee-list-${new Date().toISOString().slice(0, 10)}.csv`,
@@ -227,6 +314,25 @@ export default function EmployeeListManager({ embedded = false, onChanged } = {}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <input
+            ref={importFileRef}
+            type="file"
+            accept=".csv,text/csv"
+            className="hidden"
+            onChange={handleImportCsv}
+            disabled={saving}
+          />
+          {canAdd && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={saving}
+              onClick={() => importFileRef.current?.click()}
+              className="flex-1 sm:flex-none min-h-[44px] sm:min-h-[36px] bg-white border-[#E2E8F0] text-[#0F294A]"
+            >
+              <Upload className="w-4 h-4 mr-1.5" /> Import CSV
+            </Button>
+          )}
           <Button variant="outline" size="sm" onClick={exportCsv} className="flex-1 sm:flex-none min-h-[44px] sm:min-h-[36px] bg-white border-[#E2E8F0] text-[#0F294A]">
             <Download className="w-4 h-4 mr-1.5" /> Export CSV
           </Button>

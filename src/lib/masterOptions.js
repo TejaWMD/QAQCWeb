@@ -1,15 +1,31 @@
+import { toast } from "sonner";
 import { supabase } from "@/api/supabaseClient";
 import { productService } from "@/services/productService";
 import { productionLines } from "@/lib/shiftLogConstants";
 import { DEFAULT_UNITS } from "@/lib/warehouse";
 import { DEFAULT_CATEGORIES } from "@/lib/packaging";
 
-const safeRows = async (promise) => {
+const optionErrorToastTimestamps = new Map();
+function notifyOptionReadError(label, message) {
+  const now = Date.now();
+  if (now - (optionErrorToastTimestamps.get(label) || 0) < 10_000) return;
+  optionErrorToastTimestamps.set(label, now);
+  toast.error(`Failed to load ${label}: ${message || "Database error"}`);
+}
+
+const safeRows = async (promise, label = "options", { silentToast = false } = {}) => {
   try {
     const { data, error } = await promise;
-    if (error || !Array.isArray(data)) return [];
-    return data;
-  } catch {
+    if (error) {
+      console.warn(`[masterOptions] Failed to load ${label}:`, error.message || error);
+      if (!silentToast) notifyOptionReadError(label, error.message);
+      return [];
+    }
+    return Array.isArray(data) ? data : [];
+  } catch (err) {
+    const msg = err?.message || String(err || "Unknown error");
+    console.warn(`[masterOptions] Error loading ${label}:`, msg);
+    if (!silentToast) notifyOptionReadError(label, msg);
     return [];
   }
 };
@@ -20,7 +36,8 @@ export async function loadUserOptions() {
       .from("users")
       .select("id, name, email, role_label, dept, status")
       .neq("deleted", true)
-      .order("name", { ascending: true })
+      .order("name", { ascending: true }),
+    "users"
   );
   return rows
     .filter((u) => u.status !== "suspended" && (u.name || u.email))
@@ -68,7 +85,8 @@ export async function loadSupplierOptions() {
       .from("suppliers")
       .select("id, name, category, contact_person, status")
       .neq("deleted", true)
-      .order("name", { ascending: true })
+      .order("name", { ascending: true }),
+    "suppliers"
   );
   return rows
     .filter((s) => s.name && s.status !== "Inactive")
@@ -86,7 +104,8 @@ export async function loadPurchaseOrderOptions() {
       .select("id, po_number, supplier_name, status")
       .neq("deleted", true)
       .order("created_at", { ascending: false })
-      .limit(300)
+      .limit(300),
+    "purchase orders"
   );
   return rows
     .filter((po) => po.po_number)
@@ -104,7 +123,8 @@ export async function loadProductionOrderOptions() {
       .select("id, order_number, product_code, product_name, machine, batch_codes, status, planned_start")
       .neq("deleted", true)
       .order("planned_start", { ascending: false })
-      .limit(300)
+      .limit(300),
+    "production orders"
   );
   return rows
     .filter((o) => o.order_number)
@@ -123,7 +143,8 @@ export async function loadBatchOptions() {
       .select("id, batch_number, product_id, product_code, product_name, machine, production_date")
       .neq("deleted", true)
       .order("production_date", { ascending: false })
-      .limit(500)
+      .limit(500),
+    "batch records"
   );
   return rows
     .filter((b) => b.batch_number)
@@ -162,7 +183,8 @@ export async function loadGeneratedBatchOptions() {
         .select("id, batch_number, product_id, product_code, product_name, machine, production_date, created_at")
         .neq("deleted", true)
         .order("production_date", { ascending: false })
-        .limit(500)
+        .limit(500),
+      "batch records"
     ),
     safeRows(
       supabase
@@ -170,7 +192,8 @@ export async function loadGeneratedBatchOptions() {
         .select("id, order_number, product_id, product_code, product_name, machine, batch_codes, status, planned_start, created_at")
         .neq("deleted", true)
         .order("planned_start", { ascending: false })
-        .limit(500)
+        .limit(500),
+      "production orders"
     ),
   ]);
 
@@ -269,7 +292,10 @@ export async function loadGeneratedBatchOptions() {
 export async function loadMaterialAndPackagingOptions() {
   const [pkg, wh] = await Promise.all([
     productService.getPackagingItems(),
-    safeRows(supabase.from("warehouse_items").select("id, item_code, description, unit, category").neq("deleted", true).order("item_code")),
+    safeRows(
+      supabase.from("warehouse_items").select("id, item_code, description, unit, category").neq("deleted", true).order("item_code"),
+      "warehouse items"
+    ),
   ]);
   const out = [];
   for (const p of pkg || []) {
@@ -303,7 +329,9 @@ export async function loadMaterialAndPackagingOptions() {
 
 export async function loadUnitOptions() {
   const rows = await safeRows(
-    supabase.from("warehouse_settings").select("units").eq("key", "warehouse").limit(1)
+    supabase.from("warehouse_settings").select("units").eq("key", "warehouse").limit(1),
+    "unit options",
+    { silentToast: true }
   );
   const units = Array.isArray(rows[0]?.units) && rows[0].units.length ? rows[0].units : DEFAULT_UNITS;
   return units.map((u) => ({ value: u, label: u }));
@@ -311,7 +339,9 @@ export async function loadUnitOptions() {
 
 export async function loadPackagingCategoryOptions() {
   const rows = await safeRows(
-    supabase.from("packaging_settings").select("categories").eq("key", "packaging_stock").limit(1)
+    supabase.from("packaging_settings").select("categories").eq("key", "packaging_stock").limit(1),
+    "packaging categories",
+    { silentToast: true }
   );
   const cats =
     Array.isArray(rows[0]?.categories) && rows[0].categories.length
@@ -343,7 +373,8 @@ export async function loadProductHoldOptions() {
       .select("id, batch_number, product_name, hold_reason, status")
       .neq("deleted", true)
       .order("created_at", { ascending: false })
-      .limit(200)
+      .limit(200),
+    "product holds"
   );
   return rows.map((h) => ({
     value: h.batch_number ? `${h.batch_number}${h.product_name ? ` — ${h.product_name}` : ""}` : h.id,
@@ -354,8 +385,8 @@ export async function loadProductHoldOptions() {
 
 export async function loadLineTypeOptions() {
   const [prodRows, baseRows] = await Promise.all([
-    safeRows(supabase.from("products").select("line_type").neq("deleted", true)),
-    safeRows(supabase.from("baseline_capacitys").select("packing_line_code").neq("deleted", true)),
+    safeRows(supabase.from("products").select("line_type").neq("deleted", true), "product line types"),
+    safeRows(supabase.from("baseline_capacitys").select("packing_line_code").neq("deleted", true), "baseline line codes"),
   ]);
   const vals = new Set();
   for (const r of prodRows) if (r.line_type) vals.add(String(r.line_type).trim());

@@ -52,13 +52,13 @@ export default function PackagingMovements({ embedded = false }) {
     (async () => {
       try {
         const [itemRows, settings] = await Promise.all([
-          base44.entities.PackagingItem.list("item_code", 500),
+          base44.entities.PackagingItem.list({ sort: "item_code", limit: 500, throwOnError: true }),
           loadPackagingSettings(),
         ]);
         if (!mounted) return;
         setItems(Array.isArray(itemRows) ? itemRows : []);
         setCategories(settings.categories);
-        const distinct = await base44.entities.PackagingMovement.list({ distinct: "user_name" });
+        const distinct = await base44.entities.PackagingMovement.list({ distinct: "user_name", throwOnError: true });
         if (mounted) setUsers((distinct.items || []).filter(Boolean));
       } catch (err) {
         if (mounted) {
@@ -90,7 +90,7 @@ export default function PackagingMovements({ embedded = false }) {
     if (filterChanged) setLoading(true);
     const timer = setTimeout(async () => {
       try {
-        const page = await base44.entities.PackagingMovement.filter(buildQuery(filters), { sort: "-created_date", limit: 100 });
+        const page = await base44.entities.PackagingMovement.filter(buildQuery(filters), { sort: "-created_date", limit: 100, throwOnError: true });
         if (!alive) return;
         setRows(page.items || []);
         setCursor(page.next_cursor || null);
@@ -108,7 +108,7 @@ export default function PackagingMovements({ embedded = false }) {
     if (!cursor) return;
     setLoadingMore(true);
     try {
-      const page = await base44.entities.PackagingMovement.filter(buildQuery(filters), { sort: "-created_date", limit: 100, cursor });
+      const page = await base44.entities.PackagingMovement.filter(buildQuery(filters), { sort: "-created_date", limit: 100, cursor, throwOnError: true });
       setRows((prev) => [...prev, ...(page.items || [])]);
       setCursor(page.next_cursor || null);
       setHasMore(!!page.has_more);
@@ -122,7 +122,7 @@ export default function PackagingMovements({ embedded = false }) {
   const exportCsv = async () => {
     setExporting(true);
     try {
-      const page = await base44.entities.PackagingMovement.filter(buildQuery(filters), { sort: "-created_date", limit: 1000 });
+      const page = await base44.entities.PackagingMovement.filter(buildQuery(filters), { sort: "-created_date", limit: 1000, throwOnError: true });
       downloadCsv(`stock-movements-${todayStr()}.csv`, MOVEMENT_CSV_COLUMNS, page.items || []);
     } catch (e) {
       toast.error(e?.message || "Could not export stock movements.");

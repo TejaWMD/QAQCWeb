@@ -206,22 +206,37 @@ export default function QaHaccp() {
   };
 
   useEffect(() => {
+    let active = true;
     let remoteWarned = false;
     const warnRemote = (err) => {
       if (remoteWarned) return;
       remoteWarned = true;
       toast.error(err?.message ? `Database unavailable (${err.message}); showing cached QA records.` : "Database unavailable; showing cached QA records.");
     };
+    const warnSecondary = (label) => (err) => {
+      toast.warning(`Could not load ${label} (${err?.message || "database error"}).`);
+      return null;
+    };
     Promise.all([
       loadQaSection("docs", DEFAULT_HACCP_DOCS, { onRemoteError: warnRemote }),
       loadQaSection("dates", DEFAULT_IMPORTANT_DATES, { onRemoteError: warnRemote }),
       loadQaSection("samples", DEFAULT_RETENTION_SAMPLES, { onRemoteError: warnRemote }),
       loadQaSection("weekly_verification", DEFAULT_WEEKLY_VERIFICATION, { onRemoteError: warnRemote }),
-      base44.entities.BatchRecord.list("-production_date", 200).catch(() => []),
-      productService.getActiveProducts().catch(() => []),
-      loadYieldSettings().catch(() => DEFAULT_YIELD_SETTINGS),
+      base44.entities.BatchRecord.list({ sort: "-production_date", limit: 200, throwOnError: true }).catch((err) => {
+        warnSecondary("batch records")(err);
+        return [];
+      }),
+      productService.getActiveProducts().catch((err) => {
+        warnSecondary("products")(err);
+        return [];
+      }),
+      loadYieldSettings().catch((err) => {
+        warnSecondary("yield settings")(err);
+        return DEFAULT_YIELD_SETTINGS;
+      }),
     ])
       .then(([d, dt, smp, wk, br, prodRows, ySettings]) => {
+        if (!active) return;
         setDocs(Array.isArray(d) ? d : DEFAULT_HACCP_DOCS);
         setDates(Array.isArray(dt) ? dt : DEFAULT_IMPORTANT_DATES);
         setSamples(Array.isArray(smp) ? smp : DEFAULT_RETENTION_SAMPLES);
@@ -238,11 +253,51 @@ export default function QaHaccp() {
         setReworkSettings(ySettings || DEFAULT_YIELD_SETTINGS);
       })
       .catch((err) => {
-        toast.error(err?.message || "Failed to load QA & HACCP data.");
+        if (active) toast.error(err?.message || "Failed to load QA & HACCP data.");
       })
       .finally(() => {
-        setLoading(false);
+        if (active) setLoading(false);
       });
+
+    let timer = null;
+    const unsub = base44.entities.FormConfig.subscribe((payload) => {
+      const changedKey = payload?.new?.key || payload?.old?.key;
+      if (changedKey && !["wmg_qa_haccp_docs", "wmg_qa_haccp_dates", "wmg_qa_haccp_samples", "wmg_qa_haccp_weekly_verification"].includes(changedKey)) {
+        return;
+      }
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (!active) return;
+        Promise.all([
+          loadQaSection("docs", DEFAULT_HACCP_DOCS, { throwOnError: true }),
+          loadQaSection("dates", DEFAULT_IMPORTANT_DATES, { throwOnError: true }),
+          loadQaSection("samples", DEFAULT_RETENTION_SAMPLES, { throwOnError: true }),
+          loadQaSection("weekly_verification", DEFAULT_WEEKLY_VERIFICATION, { throwOnError: true }),
+        ])
+          .then(([d, dt, smp, wk]) => {
+            if (!active) return;
+            setDocs(Array.isArray(d) ? d : DEFAULT_HACCP_DOCS);
+            setDates(Array.isArray(dt) ? dt : DEFAULT_IMPORTANT_DATES);
+            setSamples(Array.isArray(smp) ? smp : DEFAULT_RETENTION_SAMPLES);
+            setWeeklyData(
+              wk && typeof wk === "object"
+                ? {
+                    customDocs: Array.isArray(wk.customDocs) ? wk.customDocs : [],
+                    checks: wk.checks && typeof wk.checks === "object" ? wk.checks : {},
+                  }
+                : DEFAULT_WEEKLY_VERIFICATION
+            );
+          })
+          .catch((err) => {
+            console.warn("[QaHaccp] Realtime FormConfig reload failed:", err?.message || err);
+          });
+      }, 350);
+    }, 0);
+    return () => {
+      active = false;
+      if (timer) clearTimeout(timer);
+      unsub?.();
+    };
   }, []);
 
   const packagingLineOptions = useMemo(() => {

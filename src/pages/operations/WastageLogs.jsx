@@ -1,6 +1,10 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
+import { Button } from "@/components/ui/button";
+import { Download, Upload } from "lucide-react";
+import DailyPackagingImportDialog from "@/components/shiftlog/DailyPackagingImportDialog";
+import { downloadCsv } from "@/lib/warehouse";
 import { isOvertimeSyncRunning } from "@/services/shiftLogService";
 import { groupByDate, formatDateHeader } from "@/lib/logGrouping";
 import { wasteComponents } from "@/lib/shiftLogConstants";
@@ -24,6 +28,7 @@ const rowWaste = (log) => compWaste(log) + opOnlyWaste(log);
 export default function WastageLogs() {
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [importOpen, setImportOpen] = useState(false);
 
   const loadLogs = async (silent = false) => {
     if (!silent) setLoading(true);
@@ -98,6 +103,41 @@ export default function WastageLogs() {
     };
   }, []);
 
+  const { totalWaste, componentTotals, topWaste, dailyTrend, dateGroups } = useMemo(() => {
+    const nextTotalWaste = logs.reduce((sum, log) => sum + rowWaste(log), 0);
+    const nextOpWaste = logs.reduce((s, l) => s + opOnlyWaste(l), 0);
+    const nextComponentTotals = [
+      ...wasteColumns.map((c) => ({
+        name: c.label,
+        value: logs.reduce((s, log) => s + (log[c.key] || 0), 0),
+      })),
+      ...(nextOpWaste > 0 ? [{ name: "Rejected / Wasted (operation)", value: nextOpWaste }] : []),
+    ];
+    const nextTopWaste = [...nextComponentTotals].filter((c) => c.value > 0).sort((a, b) => b.value - a.value)[0];
+
+    const dayMap = new Map();
+    logs.forEach((l) => {
+      if (!l.shift_date) return;
+      const datePart = String(l.shift_date).slice(0, 10);
+      const day = new Date(`${datePart}T00:00:00`);
+      if (Number.isNaN(day.getTime())) return;
+      day.setHours(0, 0, 0, 0);
+      const key = day.toISOString();
+      const t = rowWaste(l);
+      if (!dayMap.has(key)) dayMap.set(key, { day, total: 0 });
+      dayMap.get(key).total += t;
+    });
+    const nextDailyTrend = Array.from(dayMap.values()).sort((a, b) => b.day - a.day);
+    const nextDateGroups = groupByDate(logs, "shift_date");
+    return {
+      totalWaste: nextTotalWaste,
+      componentTotals: nextComponentTotals,
+      topWaste: nextTopWaste,
+      dailyTrend: nextDailyTrend,
+      dateGroups: nextDateGroups,
+    };
+  }, [logs]);
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-screen">
@@ -106,36 +146,45 @@ export default function WastageLogs() {
     );
   }
 
-  const totalWaste = logs.reduce((sum, log) => sum + rowWaste(log), 0);
-  const operationWaste = logs.reduce((s, l) => s + opOnlyWaste(l), 0);
-  const componentTotals = [
-    ...wasteColumns.map((c) => ({
-      name: c.label,
-      value: logs.reduce((s, log) => s + (log[c.key] || 0), 0),
-    })),
-    ...(operationWaste > 0 ? [{ name: "Rejected / Wasted (operation)", value: operationWaste }] : []),
-  ];
-  const topWaste = [...componentTotals].filter((c) => c.value > 0).sort((a, b) => b.value - a.value)[0];
-
-  const dayMap = new Map();
-  logs.forEach((l) => {
-    if (!l.shift_date) return;
-    const datePart = String(l.shift_date).slice(0, 10);
-    const day = new Date(`${datePart}T00:00:00`);
-    if (Number.isNaN(day.getTime())) return;
-    day.setHours(0, 0, 0, 0);
-    const key = day.toISOString();
-    const t = rowWaste(l);
-    if (!dayMap.has(key)) dayMap.set(key, { day, total: 0 });
-    dayMap.get(key).total += t;
-  });
-  const dailyTrend = Array.from(dayMap.values()).sort((a, b) => b.day - a.day);
-
-  const dateGroups = groupByDate(logs, "shift_date");
+  const exportCsv = () => {
+    downloadCsv(
+      `wastage-records-${new Date().toISOString().slice(0, 10)}.csv`,
+      [
+        { label: "Date", value: (l) => String(l.shift_date || l.date || "").slice(0, 10) },
+        { label: "Production Line", key: "production_line" },
+        { label: "Product Name", key: "product_name" },
+        { label: "Batch Number", key: "batch_number" },
+        { label: "Product Type", key: "product_type" },
+        ...wasteColumns.map((c) => ({ label: c.label, value: (l) => Number(l[c.key]) || 0 })),
+        { label: "Rejected (Op)", value: (l) => opOnlyWaste(l) },
+        { label: "Total Waste", value: (l) => rowWaste(l) },
+      ],
+      logs
+    );
+  };
 
   return (
     <div className="min-h-screen bg-[#F6F8FC] p-4 sm:p-6 w-full space-y-4 sm:space-y-5">
-      <h2 className="text-xl font-bold text-[#0F294A]">Wastage Record</h2>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <h2 className="text-xl font-bold text-[#0F294A]">Wastage Record</h2>
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <Button
+            variant="outline"
+            onClick={() => setImportOpen(true)}
+            className="flex-1 sm:flex-none bg-white border-slate-200 text-[#0F294A] hover:bg-slate-50 min-h-[44px] sm:min-h-[40px]"
+          >
+            <Upload className="w-4 h-4 mr-1.5" /> Import CSV
+          </Button>
+          <Button
+            variant="outline"
+            onClick={exportCsv}
+            disabled={logs.length === 0}
+            className="flex-1 sm:flex-none bg-white border-slate-200 text-[#0F294A] hover:bg-slate-50 min-h-[44px] sm:min-h-[40px]"
+          >
+            <Download className="w-4 h-4 mr-1.5" /> Export CSV
+          </Button>
+        </div>
+      </div>
 
       {logs.length === 0 ? (
         <div className="bg-white rounded-xl border border-slate-200 p-8 sm:p-10 text-center">
@@ -224,6 +273,13 @@ export default function WastageLogs() {
           </div>
         </>
       )}
+
+      <DailyPackagingImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        defaultEntity="WastageLog"
+        onImported={() => loadLogs(true)}
+      />
     </div>
   );
 }

@@ -4,7 +4,9 @@ import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Trash2, Pencil, Plus, TrendingUp, Package, Clock } from "lucide-react";
+import { Trash2, Pencil, Plus, TrendingUp, Package, Clock, Download, Upload } from "lucide-react";
+import DailyPackagingImportDialog from "@/components/shiftlog/DailyPackagingImportDialog";
+import { downloadCsv } from "@/lib/warehouse";
 import MetricCard from "@/components/dashboard/MetricCard";
 import LineAchievementChart from "@/components/dashboard/LineAchievementChart";
 import OTEfficiencyChart from "@/components/dashboard/OTEfficiencyChart";
@@ -32,6 +34,7 @@ export default function OperationLogs() {
   const [batchFilter, setBatchFilter] = useState("");
   const [empRev, setEmpRev] = useState(0);
   const [deletingId, setDeletingId] = useState(null);
+  const [importOpen, setImportOpen] = useState(false);
   const reloadTimerRef = useRef(null);
 
   useEffect(() => {
@@ -182,6 +185,39 @@ export default function OperationLogs() {
 
   const fmtTime = (dt) => dt ? new Date(dt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }) : "—";
 
+  const exportCsv = () => {
+    downloadCsv(
+      `operation-records-${new Date().toISOString().slice(0, 10)}.csv`,
+      [
+        { label: "Date", value: (l) => String(l.ot_date || "").slice(0, 10) },
+        { label: "Record Batch", key: "record_batch" },
+        { label: "Production Line", key: "production_line" },
+        { label: "Product / SKU", value: (l) => l.product_sku || l.product_name || "" },
+        { label: "Batch Number", key: "batch_number" },
+        { label: "Staff Count", key: "staff_count" },
+        { label: "Staff Name", key: "staff_name" },
+        { label: "Start Time", value: (l) => fmtTime(l.ot_start) },
+        { label: "End Time", value: (l) => fmtTime(l.ot_end) },
+        { label: "OT Hrs", value: (l) => (metricsById.get(l.id)?.ot_duration_hours ?? 0).toFixed(2) },
+        { label: "OT Man-Hrs", value: (l) => (metricsById.get(l.id)?.ot_man_hours ?? 0).toFixed(2) },
+        { label: "Actual UPM", value: (l) => (metricsById.get(l.id)?.actual_upm ?? 0).toFixed(2) },
+        { label: "OT Spend (RM)", value: (l) => (metricsById.get(l.id)?.expenditure_ot_man_hr ?? 0).toFixed(2) },
+        { label: "Pcs / Carton", key: "pcs_per_carton" },
+        { label: "Planned Cartons", key: "planned_cartons" },
+        { label: "Planned Qty", key: "planned_ot_qty" },
+        { label: "Good Output", key: "actual_good_output" },
+        { label: "Rejected", key: "rejected_wasted_qty" },
+        { label: "Yield %", value: (l) => `${(metricsById.get(l.id)?.ot_quality_yield_pct ?? 0).toFixed(1)}%` },
+        { label: "Variance", value: (l) => metricsById.get(l.id)?.output_variance ?? 0 },
+        { label: "Achieve %", value: (l) => `${(metricsById.get(l.id)?.achievement_pct ?? 0).toFixed(1)}%` },
+        { label: "Good/Man-Hr", value: (l) => (metricsById.get(l.id)?.good_output_per_man_hour ?? 0).toFixed(1) },
+        { label: "Downtime (min)", key: "downtime_min" },
+        { label: "Net Prod (hrs)", value: (l) => (metricsById.get(l.id)?.net_productive_ot_hours ?? 0).toFixed(2) },
+      ],
+      logs
+    );
+  };
+
   const OutputTag = ({ n }) => {
     const v = Number(n) || 0;
     return (
@@ -196,12 +232,29 @@ export default function OperationLogs() {
     <div className="min-h-screen bg-[#F6F8FC] p-4 sm:p-6 space-y-4 sm:space-y-5 w-full">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <h2 className="text-xl sm:text-2xl font-bold text-[#0F294A]">Operation Record</h2>
-        <Button
-          onClick={() => { setEditLog(null); setModalOpen(true); }}
-          className="bg-[#0F294A] hover:bg-[#193B68] text-white font-semibold min-h-[44px] sm:min-h-[40px] w-full sm:w-auto"
-        >
-          <Plus className="w-4 h-4" /> Add Record
-        </Button>
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <Button
+            variant="outline"
+            onClick={() => setImportOpen(true)}
+            className="flex-1 sm:flex-none bg-white border-slate-200 text-[#0F294A] hover:bg-slate-50 min-h-[44px] sm:min-h-[40px]"
+          >
+            <Upload className="w-4 h-4 mr-1.5" /> Import CSV
+          </Button>
+          <Button
+            variant="outline"
+            onClick={exportCsv}
+            disabled={logs.length === 0}
+            className="flex-1 sm:flex-none bg-white border-slate-200 text-[#0F294A] hover:bg-slate-50 min-h-[44px] sm:min-h-[40px]"
+          >
+            <Download className="w-4 h-4 mr-1.5" /> Export CSV
+          </Button>
+          <Button
+            onClick={() => { setEditLog(null); setModalOpen(true); }}
+            className="bg-[#0F294A] hover:bg-[#193B68] text-white font-semibold min-h-[44px] sm:min-h-[40px] w-full sm:w-auto"
+          >
+            <Plus className="w-4 h-4" /> Add Record
+          </Button>
+        </div>
       </div>
 
       <div className="bg-white rounded-xl border border-slate-200 p-3 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5">
@@ -382,6 +435,12 @@ export default function OperationLogs() {
       )}
 
       <OperationLogModal open={modalOpen} onClose={handleClose} onSave={handleSave} editData={editLog} />
+      <DailyPackagingImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        defaultEntity="OperationLog"
+        onImported={() => loadLogs(true)}
+      />
     </div>
   );
 }
