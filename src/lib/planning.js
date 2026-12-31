@@ -5,6 +5,7 @@ import { eventStamp } from "@/lib/warehouse";
 
 import { productService } from "@/services/productService";
 import { supabase } from "@/api/supabaseClient";
+import { fetchAllRows } from "@/lib/supabasePagination";
 
 export const PRODUCT_CATEGORIES = ["Sauce", "Paste", "Seasoning", "Honey", "Beverage", "Powder Mix", "OEM", "Other"];
 export const MACHINE_STATUSES = ["Active", "Under Maintenance"];
@@ -34,7 +35,9 @@ export const loadPackagingItems = async () => {
 // Warehouse materials (empty when the warehouse list is unused).
 export const loadMaterials = async () => {
   try {
-    const { data, error } = await supabase.from('warehouse_items').select('*').not('deleted', 'is', true).order('item_code');
+    const { data, error } = await fetchAllRows((from, to) =>
+      supabase.from('warehouse_items').select('*').not('deleted', 'is', true).order('item_code').range(from, to)
+    );
     if (error) {
       console.warn('Could not load warehouse items:', error.message);
       return [];

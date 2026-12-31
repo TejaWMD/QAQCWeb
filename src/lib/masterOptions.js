@@ -4,6 +4,7 @@ import { productService } from "@/services/productService";
 import { productionLines } from "@/lib/shiftLogConstants";
 import { DEFAULT_UNITS } from "@/lib/warehouse";
 import { DEFAULT_CATEGORIES } from "@/lib/packaging";
+import { fetchAllRows } from "@/lib/supabasePagination";
 
 const optionErrorToastTimestamps = new Map();
 function notifyOptionReadError(label, message) {
@@ -293,7 +294,9 @@ export async function loadMaterialAndPackagingOptions() {
   const [pkg, wh] = await Promise.all([
     productService.getPackagingItems(),
     safeRows(
-      supabase.from("warehouse_items").select("id, item_code, description, unit, category").neq("deleted", true).order("item_code"),
+      fetchAllRows((from, to) =>
+        supabase.from("warehouse_items").select("id, item_code, description, unit, category").neq("deleted", true).order("item_code").range(from, to)
+      ),
       "warehouse items"
     ),
   ]);
@@ -385,8 +388,18 @@ export async function loadProductHoldOptions() {
 
 export async function loadLineTypeOptions() {
   const [prodRows, baseRows] = await Promise.all([
-    safeRows(supabase.from("products").select("line_type").neq("deleted", true), "product line types"),
-    safeRows(supabase.from("baseline_capacitys").select("packing_line_code").neq("deleted", true), "baseline line codes"),
+    safeRows(
+      fetchAllRows((from, to) =>
+        supabase.from("products").select("line_type").neq("deleted", true).order("id", { ascending: true }).range(from, to)
+      ),
+      "product line types"
+    ),
+    safeRows(
+      fetchAllRows((from, to) =>
+        supabase.from("baseline_capacitys").select("packing_line_code").neq("deleted", true).order("id", { ascending: true }).range(from, to)
+      ),
+      "baseline line codes"
+    ),
   ]);
   const vals = new Set();
   for (const r of prodRows) if (r.line_type) vals.add(String(r.line_type).trim());

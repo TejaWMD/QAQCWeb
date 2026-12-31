@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { supabase } from "@/api/supabaseClient";
+import { fetchAllRows } from "@/lib/supabasePagination";
 import { loadOrders } from "@/lib/production";
 import { loadBatchRecords } from "@/lib/labels";
 import { loadQaSection } from "@/lib/qaHaccpStore";
@@ -67,8 +68,18 @@ export default function useBatchTrace(batch, lot) {
             captureQuery("batch records", supabase.from("batch_records").select("*").ilike("batch_number", batchNorm).neq("deleted", true).limit(20)),
             captureQuery("product holds", supabase.from("product_holds").select("*").ilike("batch_number", batchNorm).neq("deleted", true).limit(50)),
             captureQuery("quality defects", supabase.from("quality_defects").select("*").ilike("batch_number", batchNorm).neq("deleted", true).limit(50)),
-            captureQuery("WMS stock", supabase.from("wms_stock_items").select("*").ilike("batch_number", batchNorm).neq("deleted", true)),
-            captureQuery("dispatch records", supabase.from("pl_out_items").select("*").ilike("batch_number", batchNorm).neq("deleted", true)),
+            captureQuery(
+              "WMS stock",
+              fetchAllRows((from, to) =>
+                supabase.from("wms_stock_items").select("*").ilike("batch_number", batchNorm).neq("deleted", true).order("id", { ascending: true }).range(from, to)
+              )
+            ),
+            captureQuery(
+              "dispatch records",
+              fetchAllRows((from, to) =>
+                supabase.from("pl_out_items").select("*").ilike("batch_number", batchNorm).neq("deleted", true).order("id", { ascending: true }).range(from, to)
+              )
+            ),
             captureQuery("positive releases", loadQaSection("positive_releases", [], { throwOnError: true })),
           ]);
           const partialError = queryErrors.length ? queryErrors[0] : "";
@@ -163,8 +174,22 @@ export default function useBatchTrace(batch, lot) {
           loadDowntimes(),
           batch ? captureQuery("product holds", supabase.from("product_holds").select("*").ilike("batch_number", batchNorm).neq("deleted", true).limit(50)) : Promise.resolve([]),
           batch ? captureQuery("quality defects", supabase.from("quality_defects").select("*").ilike("batch_number", batchNorm).neq("deleted", true).limit(50)) : Promise.resolve([]),
-          batch ? captureQuery("WMS stock", supabase.from("wms_stock_items").select("*").ilike("batch_number", batchNorm).neq("deleted", true)) : Promise.resolve([]),
-          batch ? captureQuery("dispatch records", supabase.from("pl_out_items").select("*").ilike("batch_number", batchNorm).neq("deleted", true)) : Promise.resolve([]),
+          batch
+            ? captureQuery(
+                "WMS stock",
+                fetchAllRows((from, to) =>
+                  supabase.from("wms_stock_items").select("*").ilike("batch_number", batchNorm).neq("deleted", true).order("id", { ascending: true }).range(from, to)
+                )
+              )
+            : Promise.resolve([]),
+          batch
+            ? captureQuery(
+                "dispatch records",
+                fetchAllRows((from, to) =>
+                  supabase.from("pl_out_items").select("*").ilike("batch_number", batchNorm).neq("deleted", true).order("id", { ascending: true }).range(from, to)
+                )
+              )
+            : Promise.resolve([]),
           batch ? captureQuery("positive releases", loadQaSection("positive_releases", [], { throwOnError: true })) : Promise.resolve([]),
         ]);
         if (!active) return;

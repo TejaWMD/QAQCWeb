@@ -7,23 +7,34 @@ import { fmtQty, isLowStock } from "@/lib/packaging";
 export default function PackagingLowStock() {
   const [low, setLow] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
     let active = true;
     let timer = null;
     const load = async () => {
-      const page = await base44.entities.PackagingItem.filter({ active: true }, { limit: 500 });
+      const page = await base44.entities.PackagingItem.filter({ active: true }, { limit: 500, throwOnError: true });
       if (!active) return;
       setLow((page.items || []).filter(isLowStock).sort((a, b) => Number(a.quantity) - Number(b.quantity)));
+      setLoadError("");
       setLoading(false);
     };
     const debouncedLoad = () => {
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
-        if (active) load().catch(() => {});
+        if (active) {
+          load().catch((err) => {
+            console.warn("[PackagingLowStock] Refresh failed:", err?.message || err);
+          });
+        }
       }, 300);
     };
-    load().catch(() => { if (active) setLoading(false); });
+    load().catch((err) => {
+      if (active) {
+        setLoadError(err?.message || "Could not load material stock.");
+        setLoading(false);
+      }
+    });
     const unsubscribe = base44.entities.PackagingItem.subscribe(debouncedLoad);
     return () => {
       active = false;
@@ -37,16 +48,28 @@ export default function PackagingLowStock() {
   return (
     <div
       className={`rounded-2xl border p-4 shadow-sm ${
-        low.length ? "border-[#ff9f43]/40 bg-[#ff9f43]/10" : "border-[#1e2740] bg-[#131926]"
+        loadError
+          ? "border-rose-500/40 bg-rose-500/10"
+          : low.length
+            ? "border-[#ff9f43]/40 bg-[#ff9f43]/10"
+            : "border-[#1e2740] bg-[#131926]"
       }`}
     >
       <div className="flex flex-wrap items-center gap-2.5">
-        <div className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${low.length ? "bg-[#ff9f43]/20" : "bg-[#00e5ff]/10"}`}>
-          {low.length ? <AlertTriangle className="w-4 h-4 text-[#ff9f43]" /> : <Package className="w-4 h-4 text-[#00e5ff]" />}
+        <div
+          className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${
+            loadError ? "bg-rose-500/20" : low.length ? "bg-[#ff9f43]/20" : "bg-[#00e5ff]/10"
+          }`}
+        >
+          {loadError || low.length ? (
+            <AlertTriangle className={`w-4 h-4 ${loadError ? "text-rose-400" : "text-[#ff9f43]"}`} />
+          ) : (
+            <Package className="w-4 h-4 text-[#00e5ff]" />
+          )}
         </div>
         <h3 className="text-white text-sm font-semibold">Material Stock</h3>
-        <p className={`text-xs ${low.length ? "text-[#ff9f43]" : "text-[#94a3b8]"}`}>
-          {low.length ? `${low.length} low` : "All stocked"}
+        <p className={`text-xs ${loadError ? "text-rose-300" : low.length ? "text-[#ff9f43]" : "text-[#94a3b8]"}`}>
+          {loadError ? "Unavailable" : low.length ? `${low.length} low` : "All stocked"}
         </p>
         <Link
           to="/"

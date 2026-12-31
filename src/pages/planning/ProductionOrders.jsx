@@ -65,12 +65,19 @@ export default function ProductionOrders() {
     setBusyId(order.id);
     try {
       const now = new Date().toISOString();
+      const product = productById.get(order.product_id) || null;
+      const producedCartons = Number(order.produced_cartons) > 0 ? Number(order.produced_cartons) : Number(order.quantity_cartons) || 0;
+      const pcsPerCarton = Number(product?.carton_size) || Number(product?.pcs_per_carton) || 0;
+      const producedQtyPatch = pcsPerCarton > 0 && !(Number(order.produced_qty) > 0)
+        ? { produced_qty: producedCartons * pcsPerCarton }
+        : {};
       await base44.entities.ProductionOrder.update(order.id, finish
         ? {
             status: "Completed",
             actual_start: order.actual_start || now,
             actual_end: now,
-            produced_cartons: Number(order.produced_cartons) > 0 ? Number(order.produced_cartons) : Number(order.quantity_cartons) || 0,
+            produced_cartons: producedCartons,
+            ...producedQtyPatch,
           }
         : { status: "In Progress", actual_start: order.actual_start || now });
       invalidateOrdersCache();

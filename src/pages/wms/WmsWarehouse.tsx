@@ -26,6 +26,7 @@ import { eventStamp, todayStr } from '@/lib/warehouse';
 import { productDisplayName } from '@/lib/productMaster';
 import { DEFAULT_POSITIVE_RELEASES, loadQaSection } from '@/lib/qaHaccpStore';
 import { productService } from '@/services/productService';
+import { fetchAllRows } from '@/lib/supabasePagination';
 
 const EMPTY_SCAN_FORM = {
   item_code: '',
@@ -100,12 +101,16 @@ export default function WmsWarehouse() {
     const prod = productsList.find((p) => normUpper(p.product_code) === cleanCode);
     if (!prod?.id) return;
     try {
-      const { data: liveRows, error: liveErr } = await supabase
-        .from('wms_stock_items')
-        .select('quantity, pcs_per_carton, batch_number, expiry_date, rack')
-        .neq('deleted', true)
-        .neq('status', 'shipped')
-        .ilike('item_code', cleanCode);
+      const { data: liveRows, error: liveErr } = await fetchAllRows((from, to) =>
+        supabase
+          .from('wms_stock_items')
+          .select('quantity, pcs_per_carton, batch_number, expiry_date, rack')
+          .neq('deleted', true)
+          .neq('status', 'shipped')
+          .ilike('item_code', cleanCode)
+          .order('id', { ascending: true })
+          .range(from, to)
+      );
       if (liveErr) {
         console.warn('[WMS] syncFinishedGoodsInventory read failed:', liveErr.message);
         return;
@@ -133,8 +138,8 @@ export default function WmsWarehouse() {
       if (upsertErr) {
         console.warn('[WMS] syncFinishedGoodsInventory upsert failed:', upsertErr.message);
       }
-    } catch {
-      // Non-blocking sync
+    } catch (syncErr: any) {
+      console.warn('[WMS] syncFinishedGoodsInventory failed:', syncErr?.message || syncErr);
     }
   };
 
@@ -142,8 +147,24 @@ export default function WmsWarehouse() {
     try {
       if (stockOnly) {
         const [sRes, holdsRes, prData] = await Promise.all([
-          supabase.from('wms_stock_items').select('*').neq('deleted', true).neq('status', 'shipped').order('scanned_at', { ascending: false }).limit(2000),
-          supabase.from('product_holds').select('id, batch_number, hold_reason, status').neq('deleted', true),
+          fetchAllRows((from, to) =>
+            supabase
+              .from('wms_stock_items')
+              .select('*')
+              .neq('deleted', true)
+              .neq('status', 'shipped')
+              .order('scanned_at', { ascending: false })
+              .order('id', { ascending: true })
+              .range(from, to)
+          ),
+          fetchAllRows((from, to) =>
+            supabase
+              .from('product_holds')
+              .select('id, batch_number, hold_reason, status')
+              .neq('deleted', true)
+              .order('id', { ascending: true })
+              .range(from, to)
+          ),
           loadQaSection('positive_releases', DEFAULT_POSITIVE_RELEASES, {
             onRemoteError: (err: any) => toast.error(`Failed to load QA Positive Release alerts: ${err?.message || 'Database error'}`),
           }),
@@ -166,13 +187,30 @@ export default function WmsWarehouse() {
       }
 
       const [sRes, lRes, stRes, wrRes, prodsList, batchRowsList, holdsRes, prData] = await Promise.all([
-        supabase.from('wms_stock_items').select('*').neq('deleted', true).neq('status', 'shipped').order('scanned_at', { ascending: false }).limit(2000),
-        supabase.from('rack_lines').select('*').neq('deleted', true).order('sort_order'),
-        supabase.from('staging_areas').select('*').neq('deleted', true).order('sort_order'),
-        supabase.from('warehouse_racks').select('rack_code').neq('deleted', true).eq('status', 'Active').order('rack_code'),
+        fetchAllRows((from, to) =>
+          supabase
+            .from('wms_stock_items')
+            .select('*')
+            .neq('deleted', true)
+            .neq('status', 'shipped')
+            .order('scanned_at', { ascending: false })
+            .order('id', { ascending: true })
+            .range(from, to)
+        ),
+        fetchAllRows((from, to) =>
+          supabase.from('rack_lines').select('*').neq('deleted', true).order('sort_order').range(from, to)
+        ),
+        fetchAllRows((from, to) =>
+          supabase.from('staging_areas').select('*').neq('deleted', true).order('sort_order').range(from, to)
+        ),
+        fetchAllRows((from, to) =>
+          supabase.from('warehouse_racks').select('rack_code').neq('deleted', true).eq('status', 'Active').order('rack_code').range(from, to)
+        ),
         productService.getActiveProducts(),
         base44.entities.BatchRecord.list({ sort: '-production_date', limit: 2000, throwOnError: true }),
-        supabase.from('product_holds').select('id, batch_number, hold_reason, status').neq('deleted', true),
+        fetchAllRows((from, to) =>
+          supabase.from('product_holds').select('id, batch_number, hold_reason, status').neq('deleted', true).order('id', { ascending: true }).range(from, to)
+        ),
         loadQaSection('positive_releases', DEFAULT_POSITIVE_RELEASES, {
           onRemoteError: (err: any) => toast.error(`Failed to load QA Positive Release alerts: ${err?.message || 'Database error'}`),
         }),

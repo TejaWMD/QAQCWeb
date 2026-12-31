@@ -40,10 +40,23 @@ export default function StockUseDialog({ open, item, user, threshold = 0, onClos
     setFefoHint(null);
     setError("");
     let active = true;
+    const loadErrors = [];
     Promise.all([
-      loadProductionOrders().catch(() => []),
-      loadMachineOptions().catch(() => []),
-      loadItemBatches(item.id).catch(() => []),
+      loadProductionOrders().catch((e) => {
+        loadErrors.push("orders");
+        console.warn("[StockUseDialog] loadProductionOrders failed:", e?.message || e);
+        return [];
+      }),
+      loadMachineOptions().catch((e) => {
+        loadErrors.push("lines");
+        console.warn("[StockUseDialog] loadMachineOptions failed:", e?.message || e);
+        return [];
+      }),
+      loadItemBatches(item.id).catch((e) => {
+        loadErrors.push("FEFO batches");
+        console.warn("[StockUseDialog] loadItemBatches failed:", e?.message || e);
+        return [];
+      }),
     ]).then(([orders, lines, batches]) => {
       if (!active) return;
       setOrderOptions(orders);
@@ -55,6 +68,9 @@ export default function StockUseDialog({ open, item, user, threshold = 0, onClos
           ...prev,
           rack_location: prev.rack_location || suggested.rack_location,
         }));
+      }
+      if (loadErrors.length > 0) {
+        setError(`Could not load ${loadErrors.join(", ")} options from database.`);
       }
     });
     return () => { active = false; };

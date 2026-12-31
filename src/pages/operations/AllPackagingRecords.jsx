@@ -165,7 +165,7 @@ export default function AllPackagingRecords() {
         const status = shift?.status || "complete";
 
         return {
-          id: shift?.id || op?.id || ot?.id || waste?.id || `${shiftDate}-${Math.random()}`,
+          id: shift?.id || op?.id || ot?.id || waste?.id || `${shiftDate}-${source}-${unified.length}`,
           session_id: shift?.session_id || op?.session_id || ot?.session_id || waste?.session_id || "",
           source,
           shift_date: shiftDate,

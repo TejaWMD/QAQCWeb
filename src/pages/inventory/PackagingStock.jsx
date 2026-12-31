@@ -71,17 +71,37 @@ export default function PackagingStock() {
   const load = async (silent = false) => {
     if (!silent) setLoading(true);
     try {
-      const [itemRows, loadedSettings, pendingRows] = await Promise.all([
+      const [itemRows, settingsRes, approvalRes] = await Promise.all([
         base44.entities.PackagingItem.list({ sort: "-created_date", limit: 2000, throwOnError: true }),
-        loadPackagingSettings().catch(() => ({ id: "", categories: [], threshold: 0 })),
-        base44.entities.PackagingApproval.filter({ status: "Pending" }, { limit: 200 }).catch(() => []),
+        loadPackagingSettings()
+          .then((data) => ({ data, error: null }))
+          .catch((err) => ({ data: null, error: err })),
+        base44.entities.PackagingApproval.filter({ status: "Pending" }, { limit: 500, throwOnError: true })
+          .then((data) => ({ data, error: null }))
+          .catch((err) => ({ data: null, error: err })),
       ]);
       const allItems = Array.isArray(itemRows) ? itemRows : itemRows?.items || [];
-      const pendingList = Array.isArray(pendingRows) ? pendingRows : pendingRows?.items || [];
       setItems(allItems.filter((i) => i.active !== false && !i.deleted));
-      setPendingIds(new Set(pendingList.map((a) => a.item_id).filter(Boolean)));
-      setPendingCount(pendingList.length);
-      setSettings(loadedSettings);
+      if (settingsRes.data) {
+        setSettings(settingsRes.data);
+      } else if (!silent && settingsRes.error) {
+        toast({
+          title: "Packaging settings unavailable",
+          description: settingsRes.error?.message || "Using previously loaded settings.",
+          variant: "destructive",
+        });
+      }
+      if (approvalRes.data) {
+        const pendingList = Array.isArray(approvalRes.data) ? approvalRes.data : approvalRes.data?.items || [];
+        setPendingIds(new Set(pendingList.map((a) => a.item_id).filter(Boolean)));
+        setPendingCount(pendingList.length);
+      } else if (!silent && approvalRes.error) {
+        toast({
+          title: "Pending approvals unavailable",
+          description: approvalRes.error?.message || "Could not load pending approval count.",
+          variant: "destructive",
+        });
+      }
     } catch (e) {
       if (!silent) toast({ title: "Could not load stock", description: e?.message || "Please try again.", variant: "destructive" });
     } finally {

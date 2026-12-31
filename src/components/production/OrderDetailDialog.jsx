@@ -274,7 +274,12 @@ export default function OrderDetailDialog({
     } else if (editForm.status === "Completed") {
       patch.actual_start = patch.actual_start || order.actual_start || nowIso;
       patch.actual_end = order.actual_end || nowIso;
-      if (!Number(order.produced_cartons)) patch.produced_cartons = qty;
+      const producedCartons = Number(order.produced_cartons) > 0 ? Number(order.produced_cartons) : qty;
+      if (!Number(order.produced_cartons)) patch.produced_cartons = producedCartons;
+      const pcsPerCtn = Number(product?.carton_size) || Number(product?.pcs_per_carton) || 0;
+      if (pcsPerCtn > 0 && !(Number(order.produced_qty) > 0)) {
+        patch.produced_qty = producedCartons * pcsPerCtn;
+      }
     }
 
     const dateChanged = localDateStr(startIso) && localDateStr(startIso) !== localDateStr(order.planned_start);
@@ -333,12 +338,15 @@ export default function OrderDetailDialog({
 
   const finish = () => {
     const now = new Date().toISOString();
+    const producedCartons = Number(order.produced_cartons) > 0 ? Number(order.produced_cartons) : Number(order.quantity_cartons) || 0;
+    const pcsPerCtn = Number(product?.carton_size) || Number(product?.pcs_per_carton) || 0;
     return run(
       {
         status: "Completed",
         actual_start: order.actual_start || now,
         actual_end: now,
-        produced_cartons: Number(order.produced_cartons) > 0 ? Number(order.produced_cartons) : Number(order.quantity_cartons) || 0,
+        produced_cartons: producedCartons,
+        ...(pcsPerCtn > 0 && !(Number(order.produced_qty) > 0) ? { produced_qty: producedCartons * pcsPerCtn } : {}),
       },
       "Completed",
       `${order.order_number} finished on ${order.machine}`

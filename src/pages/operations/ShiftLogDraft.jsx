@@ -577,7 +577,14 @@ export default function ShiftLogDraft({ onSavedTab } = {}) {
   const reloadRecentShiftLogs = () => {
     base44.entities.ShiftLog.filter({}, { sort: "-created_date", limit: 100, throwOnError: true })
       .then(({ items }) => setLogRecords(items))
-      .catch(() => {});
+      .catch((err) => {
+        console.warn("[ShiftLogDraft] Failed to reload recent shift logs:", err?.message || err);
+        toast({
+          title: "Could not refresh recent logs",
+          description: err?.message || "Please reload the page.",
+          variant: "destructive",
+        });
+      });
   };
 
   const exportCsv = () => {

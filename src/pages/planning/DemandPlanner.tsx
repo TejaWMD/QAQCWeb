@@ -8,11 +8,13 @@ import {
 } from '@/lib/planningCalc';
 import {
   buildBatchCodes,
+  invalidateOrdersCache,
   loadProductionSettings,
   localDateStr,
   logProductionAudit,
   nextOrderNumber,
 } from '@/lib/production';
+import { fetchAllRows } from '@/lib/supabasePagination';
 import { todayStr } from '@/lib/warehouse';
 import { useAuth } from '@/lib/AuthContext';
 import { Button } from '@/components/ui/button';
@@ -54,11 +56,21 @@ export default function DemandPlanner() {
     setLoading(true);
     try {
       const [prodRes, invRes, wmsRes, planRes, machRes] = await Promise.all([
-        supabase.from('products').select('*').neq('deleted', true),
-        supabase.from('finished_goods_inventory').select('*').neq('deleted', true),
-        supabase.from('wms_stock_items').select('item_code, carton, quantity, pcs_per_carton, status').neq('deleted', true),
-        supabase.from('sales_planning').select('*').neq('deleted', true).order('updated_at', { ascending: false }),
-        supabase.from('machines').select('*').neq('deleted', true).order('name', { ascending: true }),
+        fetchAllRows((from, to) =>
+          supabase.from('products').select('*').neq('deleted', true).order('id', { ascending: true }).range(from, to)
+        ),
+        fetchAllRows((from, to) =>
+          supabase.from('finished_goods_inventory').select('*').neq('deleted', true).order('id', { ascending: true }).range(from, to)
+        ),
+        fetchAllRows((from, to) =>
+          supabase.from('wms_stock_items').select('item_code, carton, quantity, pcs_per_carton, status').neq('deleted', true).order('id', { ascending: true }).range(from, to)
+        ),
+        fetchAllRows((from, to) =>
+          supabase.from('sales_planning').select('*').neq('deleted', true).order('updated_at', { ascending: false }).range(from, to)
+        ),
+        fetchAllRows((from, to) =>
+          supabase.from('machines').select('*').neq('deleted', true).order('name', { ascending: true }).range(from, to)
+        ),
       ]);
       const firstErr = [prodRes, invRes, wmsRes, planRes, machRes].find((r) => r.error)?.error;
       if (firstErr) {
@@ -138,6 +150,7 @@ export default function DemandPlanner() {
     const unsubs = [
       base44.entities.Product.subscribe(schedule),
       base44.entities.FinishedGoodsInventory.subscribe(schedule),
+      base44.entities.WmsStockItem.subscribe(schedule),
       base44.entities.SalesPlanning.subscribe(schedule),
       base44.entities.Machine.subscribe(schedule),
     ];
@@ -268,6 +281,7 @@ export default function DemandPlanner() {
 
       const { error } = await supabase.from('production_orders').insert(inserts);
       if (error) throw error;
+      invalidateOrdersCache();
 
       await logProductionAudit({
         user,
